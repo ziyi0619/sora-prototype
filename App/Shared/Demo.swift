@@ -2,7 +2,7 @@ import Foundation
 
 /// Chosen with a launch argument, for example `-demo walker`. Without one the app runs freely.
 enum DemoMode: String {
-    case walker, help, mom, friend, interactive
+    case walker, help, helpfail, missed, mom, friend, interactive
 
     static var current: DemoMode {
         DemoMode(rawValue: UserDefaults.standard.string(forKey: "demo") ?? "") ?? .interactive

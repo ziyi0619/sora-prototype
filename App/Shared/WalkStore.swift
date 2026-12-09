@@ -43,6 +43,10 @@ enum Haptics {
 @Observable
 final class WalkStore {
     enum Phase: Equatable { case walking, checkInDue, missed, confirmed, helpSent, arrived, ended }
+    /// What a press and hold does: send help, or tell the circle she's safe.
+    enum HoldKind: Equatable { case help, ok }
+    /// Honest delivery of Hold for help. "Delivered" only once the circle's phones confirm it.
+    enum HelpStatus: Equatable { case sending, sent, delivered, failed }
 
     var phase: Phase = .walking
     var clock: Double = Story.walking
@@ -51,7 +55,10 @@ final class WalkStore {
     /// How much of the walked line has been trimmed away after arrival, 0 to 1.
     var trim: Double = 0
     var holdFraction: Double = 0
-    var isHolding = false
+    var holding: HoldKind?
+    var isHolding: Bool { holding != nil }
+    var helpStatus: HelpStatus = .sending
+    var helpSentAt: Double = Story.walking
     var missedAt: Double = Story.missed
     var okAt: Double = Story.imOK
     var arrivalClock: Double = Story.arrival
@@ -70,6 +77,7 @@ final class WalkStore {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = uptime()
     @ObservationIgnored private var holdStarted: Double?
+    @ObservationIgnored private var helpStatusAt: Double = 0
     @ObservationIgnored private var holdTicks = 0
     @ObservationIgnored private var arrivedAt: Double?
     @ObservationIgnored private var confirmedAt: Double?
@@ -95,6 +103,11 @@ final class WalkStore {
     var milesToTurn: Double { Route.milesToTurn(from: progress) }
     var isPastTurn: Bool { Route.isPastTurn(progress) }
     var canHold: Bool { phase == .walking || phase == .checkInDue || phase == .missed }
+    var canSayOK: Bool { phase == .checkInDue || phase == .missed || phase == .helpSent }
+    /// Seconds since the missed check-in, for the one-minute sound and the two-minute step.
+    var secondsSinceMissed: Double { phase == .missed ? max(0, clock - missedAt) : 0 }
+    /// Two minutes after a missed check-in the app offers a Call 911 button. It never calls by itself.
+    var offersEmergencyCall: Bool { secondsSinceMissed >= 120 }
 
     // MARK: Running
 
@@ -111,6 +124,8 @@ final class WalkStore {
         switch mode {
         case .walker: director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self), apply: apply)
         case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self), apply: apply)
+        case .helpfail: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpFailCues(self), apply: apply)
+        case .missed: director.run(track: DemoScripts.missedTrack, cues: DemoScripts.missedCues(self), apply: apply)
         case .mom, .friend, .interactive: break
         }
         lastTick = uptime()
@@ -152,6 +167,7 @@ final class WalkStore {
         }
         let t = now
         updateHold(t)
+        updateHelpStatus(t)
         updateConfirmation(t)
         updateArrival(t)
         logMinuteIfNeeded()
@@ -201,9 +217,10 @@ final class WalkStore {
         Haptics.warning()
     }
 
+    /// Tells the circle she's safe and stops the alert. In the app it's the end of a press and hold.
     func imOK(fromUser: Bool = false) {
         if fromUser { takeOver() }
-        guard phase == .checkInDue || phase == .missed || phase == .helpSent else { return }
+        guard canSayOK else { return }
         okAt = exactClock
         setCountdown(Story.checkInInterval)
         endHold()
@@ -225,10 +242,14 @@ final class WalkStore {
 
     // MARK: Hold for help
 
-    func beginHold(fromUser: Bool = false) {
+    func beginHold(_ kind: HoldKind = .help, fromUser: Bool = false) {
         if fromUser { takeOver() }
-        guard canHold, !isHolding else { return }
-        isHolding = true
+        guard holding == nil else { return }
+        switch kind {
+        case .help: guard canHold else { return }
+        case .ok: guard canSayOK else { return }
+        }
+        holding = kind
         holdStarted = now
         holdTicks = 0
         holdFraction = 0
@@ -236,14 +257,14 @@ final class WalkStore {
     }
 
     func endHold(fromUser: Bool = false) {
-        guard isHolding else { return }
-        isHolding = false
+        guard holding != nil else { return }
+        holding = nil
         holdStarted = nil
         withAnimation(.easeOut(duration: 0.25)) { holdFraction = 0 }
     }
 
     private func updateHold(_ t: Double) {
-        guard isHolding, let s = holdStarted else { return }
+        guard holding != nil, let s = holdStarted else { return }
         let elapsed = t - s
         holdFraction = min(1, elapsed / Self.holdDuration)
         let ticks = Int(elapsed / 0.5)
@@ -255,12 +276,35 @@ final class WalkStore {
     }
 
     private func completeHold() {
-        isHolding = false
+        let kind = holding
+        holding = nil
         holdStarted = nil
         holdFraction = 0
-        phase = .helpSent
-        Haptics.helpSent()
-        BeatLog.shared.write("event help-sent")
+        switch kind {
+        case .help?:
+            phase = .helpSent
+            helpSentAt = exactClock
+            setHelpStatus(.sending)
+            Haptics.helpSent()
+            BeatLog.shared.write("event help-sent")
+        case .ok?:
+            imOK()
+        case nil:
+            break
+        }
+    }
+
+    func setHelpStatus(_ status: HelpStatus) {
+        withAnimation(.smooth(duration: 0.3)) { helpStatus = status }
+        helpStatusAt = now
+        if status == .failed { Haptics.warning() }
+    }
+
+    /// By hand there is no network, so help goes out and is confirmed a moment later.
+    private func updateHelpStatus(_ t: Double) {
+        guard phase == .helpSent, !director.isRunning else { return }
+        if helpStatus == .sending, t - helpStatusAt >= 0.6 { setHelpStatus(.sent) }
+        else if helpStatus == .sent, t - helpStatusAt >= 1.6 { setHelpStatus(.delivered) }
     }
 
     // MARK: Arrival
@@ -379,7 +423,7 @@ enum DemoScripts {
             Cue(t: 9.7, action: shot(s, "walker-2-check-in-due")), // 0:28 left
             Cue(t: 15.5, action: { s.miss() }),
             Cue(t: 18.8, action: shot(s, "walker-3-missed")),
-            Cue(t: 22.4, action: { s.press("imok") { s.imOK() } }),
+            Cue(t: 21.0, action: { s.beginHold(.ok) }), // finishes at 22.5, 10:38
             Cue(t: 24.0, action: shot(s, "walker-4-im-ok")),
             Cue(t: 25.8, action: { s.resumeWalking() }),
             Cue(t: 28.4, action: shot(s, "walker-5-walking-again")),
@@ -402,8 +446,48 @@ enum DemoScripts {
             Cue(t: 2.6, action: shot(s, "help-1-walking")),
             Cue(t: 3.4, action: { s.beginHold() }),
             Cue(t: 4.2, action: shot(s, "help-2-holding")),
-            Cue(t: 7.4, action: shot(s, "help-3-sent")),
-            Cue(t: 9.5, action: { BeatLog.shared.write("end") }),
+            Cue(t: 5.5, action: { s.setHelpStatus(.sent) }),
+            Cue(t: 6.6, action: shot(s, "help-3-sent")),
+            Cue(t: 7.4, action: { s.setHelpStatus(.delivered) }),
+            Cue(t: 8.6, action: shot(s, "help-4-delivered")),
+            Cue(t: 10.0, action: { BeatLog.shared.write("end") }),
+        ]
+    }
+
+    // walking 10:32 → press and hold → it can't be sent, the app keeps trying and offers Call 911
+    static func helpFailCues(_ s: WalkStore) -> [Cue] {
+        [
+            Cue(t: 2.6, action: shot(s, "helpfail-1-walking")),
+            Cue(t: 3.4, action: { s.beginHold() }),
+            Cue(t: 6.2, action: { s.setHelpStatus(.failed) }),
+            Cue(t: 7.6, action: shot(s, "helpfail-2-couldnt-send")),
+            Cue(t: 9.0, action: { BeatLog.shared.write("end") }),
+        ]
+    }
+
+    // due 10:36 → missed 10:37 → loud sound 10:38 → Call 911 offered 10:39 → she holds I'm OK
+    static let missedTrack = Track(keys: [
+        Keyframe(t: 0.0, clock: Story.due, countdown: 28, progress: pDue),
+        Keyframe(t: 2.0, clock: Story.due + 2, countdown: 26, progress: pDue),
+        Keyframe(t: 3.5, clock: Story.missed, countdown: 0, progress: pDue, lapse: true),
+        Keyframe(t: 6.0, clock: Story.missed + 3, countdown: 0, progress: pDue),
+        Keyframe(t: 8.0, clock: Story.missed + 62, countdown: 0, progress: pDue, lapse: true),
+        Keyframe(t: 11.0, clock: Story.missed + 65, countdown: 0, progress: pDue),
+        Keyframe(t: 13.0, clock: Story.missed + 122, countdown: 0, progress: pDue, lapse: true),
+        Keyframe(t: 18.0, clock: Story.missed + 127, countdown: 299, progress: pDue),
+        Keyframe(t: 30.0, clock: Story.missed + 139, countdown: 287, progress: pDue),
+    ])
+
+    static func missedCues(_ s: WalkStore) -> [Cue] {
+        [
+            Cue(t: 0.0, action: { s.checkInDue() }),
+            Cue(t: 3.5, action: { s.miss() }),
+            Cue(t: 5.0, action: shot(s, "missed-1-told")),
+            Cue(t: 9.6, action: shot(s, "missed-2-loud-sound")),
+            Cue(t: 14.6, action: shot(s, "missed-3-call-911")),
+            Cue(t: 15.6, action: { s.beginHold(.ok) }),
+            Cue(t: 18.6, action: shot(s, "missed-4-safe")),
+            Cue(t: 20.0, action: { BeatLog.shared.write("end") }),
         ]
     }
 }

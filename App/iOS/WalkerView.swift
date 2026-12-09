@@ -234,9 +234,7 @@ struct WalkSheet: View {
             Spacer(minLength: 20)
 
             if store.phase == .checkInDue {
-                ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
-                             hint: "Lets Mom and Lia know you're OK and starts the next check-in.",
-                             pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
+                HoldButton(store: store, kind: .ok)
                     .padding(.bottom, 10)
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
@@ -282,13 +280,26 @@ struct WalkSheet: View {
                 .accessibilityAddTraits(.isHeader)
             Text("Mom & Lia were told quietly at \(Story.clock(store.missedAt)).")
                 .font(.body)
-            Text("At \(Story.clock(store.missedAt + 60)) your phone will play a loud sound.")
-                .font(.subheadline)
-                .foregroundStyle(Palette.inkSecondary)
+            if store.secondsSinceMissed >= 60 {
+                Label("Your phone is playing a loud sound.", systemImage: "speaker.wave.3.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.inkSecondary)
+            } else {
+                Text("At \(Story.clock(store.missedAt + 60)) your phone will play a loud sound.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
+            if store.offersEmergencyCall {
+                Text("It's been 2 minutes. If you need help now, you can call 911.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
             Spacer(minLength: 20)
-            ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green, height: 64,
-                         hint: "Lets Mom and Lia know you're OK.",
-                         pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
+            HoldButton(store: store, kind: .ok, height: 64)
+            if store.offersEmergencyCall {
+                CallButton(title: "Call 911", hint: "Calls 911. SORA never calls for you.")
+                    .padding(.top, 4)
+            }
             HoldForHelpButton(store: store)
                 .padding(.top, 4)
         }
@@ -300,7 +311,7 @@ struct WalkSheet: View {
                 .font(.largeTitle)
                 .foregroundStyle(Palette.green)
                 .accessibilityHidden(true)
-            Text("Thanks. Mom & Lia can see you tapped I'm OK.")
+            Text("Mom & Lia know you're safe. The alert has stopped.")
                 .font(.title3.weight(.semibold))
             Text("Tapped at \(Story.clockWithPeriod(store.okAt)). Next check-in 4:59.")
                 .font(.subheadline)
@@ -310,30 +321,56 @@ struct WalkSheet: View {
 
     private var helpSent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.largeTitle)
-                .foregroundStyle(Palette.coral)
-                .accessibilityHidden(true)
-            Text("Help sent quietly")
+            Text(helpTitle)
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Mom & Lia have your live location.")
+            Label(helpLine, systemImage: helpSymbol)
                 .font(.body)
-                .foregroundStyle(Palette.inkSecondary)
+                .foregroundStyle(store.helpStatus == .failed ? Palette.coralDeep : Palette.inkSecondary)
             Spacer(minLength: 20)
-            ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
-                         hint: "Lets Mom and Lia know you're OK.",
-                         pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
-            Button {} label: {
-                Text("Call 911")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Palette.coralDeep)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
+            if store.helpStatus == .failed {
+                CallButton(title: "Call 911", hint: "Calls 911.")
+                    .padding(.bottom, 4)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
-            .accessibilityHint("Calls 911.")
+            HoldButton(store: store, kind: .ok)
+            if store.helpStatus != .failed {
+                Button {} label: {
+                    Text("Call 911")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.coralDeep)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+                .accessibilityHint("Calls 911.")
+            }
+        }
+    }
+
+    private var helpTitle: String {
+        switch store.helpStatus {
+        case .sending: return "Sending help quietly…"
+        case .sent, .delivered: return "Help sent quietly"
+        case .failed: return "Couldn't send. Trying again…"
+        }
+    }
+
+    private var helpLine: String {
+        switch store.helpStatus {
+        case .sending: return "To Mom & Lia"
+        case .sent: return "Sent to Mom & Lia at \(Story.clock(store.helpSentAt))"
+        case .delivered: return "Delivered. Mom & Lia have your live location."
+        case .failed: return "SORA keeps trying. You can call 911 now."
+        }
+    }
+
+    private var helpSymbol: String {
+        switch store.helpStatus {
+        case .sending: return "arrow.up.circle"
+        case .sent: return "checkmark"
+        case .delivered: return "checkmark.circle.fill"
+        case .failed: return "exclamationmark.triangle.fill"
         }
     }
 
@@ -438,23 +475,42 @@ struct MessageRow: View {
 
 // MARK: - Controls
 
-/// Press and hold for 1.5 s. The fill shows progress, ticks get stronger, then help is sent.
-struct HoldForHelpButton: View {
+/// Press and hold for 1.5 s. The fill shows progress and the ticks get stronger.
+/// Hold for help then sends help; I'm OK tells Mom and Lia she's safe and stops the alert.
+struct HoldButton: View {
     var store: WalkStore
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 56
+    var kind: WalkStore.HoldKind
+    @ScaledMetric(relativeTo: .headline) var height: CGFloat = 56
+
+    init(store: WalkStore, kind: WalkStore.HoldKind, height: CGFloat = 56) {
+        self.store = store
+        self.kind = kind
+        _height = ScaledMetric(wrappedValue: height, relativeTo: .headline)
+    }
+
+    private var holding: Bool { store.holding == kind }
+    private var title: String { kind == .help ? "Hold for help" : "I'm OK" }
+    private var symbol: String { kind == .help ? "hand.raised.fill" : "checkmark" }
+    private var fill: Color { kind == .help ? Palette.coral : Palette.green }
+    private var progressFill: Color { kind == .help ? Palette.coralDeep : Palette.greenDeep }
+    private var hint: String {
+        kind == .help
+            ? "Touch and hold to send help quietly to Mom and Lia."
+            : "Touch and hold to tell Mom and Lia you're safe and stop the alert."
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.coral)
+                Capsule().fill(fill)
                 Rectangle()
-                    .fill(Palette.coralDeep)
-                    .frame(width: geo.size.width * store.holdFraction)
+                    .fill(progressFill)
+                    .frame(width: geo.size.width * (holding ? store.holdFraction : 0))
                 HStack(spacing: 8) {
-                    Image(systemName: "hand.raised.fill")
-                    Text(store.isHolding ? "Keep holding" : "Hold for help")
+                    Image(systemName: symbol)
+                    Text(holding ? "Keep holding" : title)
                 }
-                .font(.headline)
+                .font(height > 60 ? .title3.weight(.semibold) : .headline)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
             }
@@ -462,18 +518,40 @@ struct HoldForHelpButton: View {
         }
         .frame(height: height)
         .contentShape(Capsule())
-        .scaleEffect(store.isHolding ? 0.985 : 1)
-        .animation(.easeOut(duration: 0.12), value: store.isHolding)
+        .scaleEffect(holding ? 0.985 : 1)
+        .animation(.easeOut(duration: 0.12), value: holding)
         .onLongPressGesture(minimumDuration: WalkStore.holdDuration, maximumDistance: 12) {
-            // Completion is handled by the store's clock so the demo and a finger behave the same.
+            // The store's clock finishes the hold, so the demo and a finger behave the same.
         } onPressingChanged: { pressing in
-            if pressing { store.beginHold(fromUser: true) } else { store.endHold(fromUser: true) }
+            if pressing { store.beginHold(kind, fromUser: true) } else { store.endHold(fromUser: true) }
         }
         .accessibilityElement()
-        .accessibilityLabel("Hold for help")
-        .accessibilityHint("Touch and hold to send help quietly to Mom and Lia.")
+        .accessibilityLabel(title)
+        .accessibilityHint(hint)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Send help") { store.beginHold(fromUser: true) }
+        .accessibilityAction(named: kind == .help ? "Send help" : "Tell them I'm OK") {
+            store.beginHold(kind, fromUser: true)
+        }
+    }
+}
+
+struct HoldForHelpButton: View {
+    var store: WalkStore
+    var body: some View { HoldButton(store: store, kind: .help) }
+}
+
+/// A call the person makes herself. SORA never places it on its own.
+struct CallButton: View {
+    var title: String
+    var hint: String
+    @State private var calling = false
+
+    var body: some View {
+        ActionButton(title: calling ? "Calling…" : title, systemImage: "phone.fill",
+                     color: Palette.coralDeep, hint: hint) {
+            calling = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { calling = false }
+        }
     }
 }
 

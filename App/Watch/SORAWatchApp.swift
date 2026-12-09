@@ -71,10 +71,8 @@ struct WatchWalkView: View {
                 .lineLimit(1)
             Spacer(minLength: 6)
             HStack(spacing: 6) {
-                WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
-                            hint: "Lets Mom and Lia know you're OK.",
-                            pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
-                WatchHoldButton(store: store)
+                WatchHoldButton(store: store, kind: .ok)
+                WatchHoldButton(store: store, kind: .help)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -85,30 +83,39 @@ struct WatchWalkView: View {
             Text(store.phase == .missed ? "You missed a check-in" : "Check-in")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text(store.phase == .missed
-                 ? "Mom & Lia were told quietly at \(Story.clock(store.missedAt))."
-                 : "Tap I'm OK in the next \(Story.countdown(store.countdown)).")
+            Text(dueLine)
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green, height: 64,
-                        hint: "Lets Mom and Lia know you're OK.",
-                        pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
-            WatchHoldButton(store: store, height: 40, wide: true)
+            WatchHoldButton(store: store, kind: .ok, height: 64)
+            if store.offersEmergencyCall {
+                WatchButton(title: "Call 911", systemImage: "phone.fill", color: Palette.coralDeep,
+                            height: 40, hint: "Calls 911. SORA never calls for you.") {}
+            } else {
+                WatchHoldButton(store: store, kind: .help, height: 40)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private var dueLine: String {
+        if store.phase != .missed { return "Hold I'm OK in the next \(Story.countdown(store.countdown))." }
+        if store.offersEmergencyCall { return "It's been 2 minutes. You can call 911." }
+        if store.secondsSinceMissed >= 60 { return "Your phone is playing a loud sound." }
+        return "Mom & Lia were told quietly at \(Story.clock(store.missedAt))."
+    }
+
     private var holding: some View {
-        VStack(spacing: 8) {
+        let help = store.holding == .help
+        return VStack(spacing: 8) {
             ZStack {
                 Circle().stroke(.white.opacity(0.15), lineWidth: 7)
                 Circle()
                     .trim(from: 0, to: store.holdFraction)
-                    .stroke(Palette.coral, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(help ? Palette.coral : Palette.green, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Image(systemName: "hand.raised.fill")
+                Image(systemName: help ? "hand.raised.fill" : "checkmark")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.white)
             }
@@ -116,7 +123,7 @@ struct WatchWalkView: View {
             Text("Keep holding")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text("Help goes to Mom & Lia")
+            Text(help ? "Help goes to Mom & Lia" : "Tells Mom & Lia you're safe")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.6))
         }
@@ -124,23 +131,37 @@ struct WatchWalkView: View {
     }
 
     private var helpSent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: "checkmark.circle.fill")
+        let failed = store.helpStatus == .failed
+        return VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.title2)
                 .foregroundStyle(Palette.coral)
-            Text("Help sent quietly")
+                .accessibilityHidden(true)
+            Text(failed ? "Couldn't send. Trying again…" : "Help sent quietly")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text("Mom & Lia have your live location")
+                .fixedSize(horizontal: false, vertical: true)
+            Text(helpLine)
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
-                        hint: "Lets Mom and Lia know you're OK.",
-                        pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
+            if failed {
+                WatchButton(title: "Call 911", systemImage: "phone.fill", color: Palette.coralDeep,
+                            height: 40, hint: "Calls 911.") {}
+            }
+            WatchHoldButton(store: store, kind: .ok, height: failed ? 40 : 44)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var helpLine: String {
+        switch store.helpStatus {
+        case .sending: return "Sending to Mom & Lia…"
+        case .sent: return "Sent to Mom & Lia"
+        case .delivered: return "Delivered · Mom & Lia have your live location"
+        case .failed: return "SORA keeps trying"
+        }
     }
 
     private var confirmed: some View {
@@ -148,10 +169,10 @@ struct WatchWalkView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.title2)
                 .foregroundStyle(Palette.green)
-            Text("Thanks")
+            Text("You're safe")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text("Mom & Lia can see you tapped I'm OK")
+            Text("Mom & Lia know. The alert has stopped.")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
@@ -204,29 +225,34 @@ struct WatchButton: View {
     }
 }
 
-/// Hold for 1.5 s to send help. The press starts here and the ring shows progress.
+/// Hold for 1.5 s. Hold for help sends help; I'm OK tells Mom and Lia she's safe and stops
+/// the alert. The press starts here and the ring on the hold screen shows progress.
 struct WatchHoldButton: View {
     var store: WalkStore
+    var kind: WalkStore.HoldKind
     var height: CGFloat = 44
-    var wide: Bool = false
-    @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
+    @ScaledMetric(relativeTo: .footnote) var scale: CGFloat = 1
 
     var body: some View {
-        Text("Hold for help")
-            .font(.footnote.weight(.semibold))
+        let help = kind == .help
+        Label(help ? "Hold for help" : "I'm OK", systemImage: help ? "hand.raised.fill" : "checkmark")
+            .labelStyle(.titleAndIcon)
+            .font(height > 50 ? .title3.weight(.semibold) : .footnote.weight(.semibold))
             .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: height * scale)
-            .background(Palette.coral, in: Capsule())
+            .background(help ? Palette.coral : Palette.green, in: Capsule())
             .contentShape(Capsule())
             .onLongPressGesture(minimumDuration: WalkStore.holdDuration, maximumDistance: 12) {
             } onPressingChanged: { pressing in
-                if pressing { store.beginHold(fromUser: true) } else { store.endHold(fromUser: true) }
+                if pressing { store.beginHold(kind, fromUser: true) } else { store.endHold(fromUser: true) }
             }
-            .accessibilityLabel("Hold for help")
-            .accessibilityHint("Touch and hold to send help quietly to Mom and Lia.")
+            .accessibilityElement()
+            .accessibilityLabel(help ? "Hold for help" : "I'm OK")
+            .accessibilityHint(help ? "Touch and hold to send help quietly to Mom and Lia."
+                                    : "Touch and hold to tell Mom and Lia you're safe and stop the alert.")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: "Send help") { store.beginHold(fromUser: true) }
+            .accessibilityAction(named: help ? "Send help" : "Tell them I'm OK") { store.beginHold(kind, fromUser: true) }
     }
 }

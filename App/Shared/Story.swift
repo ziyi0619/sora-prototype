@@ -19,6 +19,7 @@ enum Palette {
     static let coral = Color(hex: 0xC93F38)    // Hold for help
     static let coralDeep = Color(hex: 0xA3302A) // the hold progress fill
     static let green = Color(hex: 0x1F7A4D)    // I'm OK
+    static let greenDeep = Color(hex: 0x155C39) // the I'm OK hold progress fill
 }
 
 /// Story time is counted in seconds after midnight, so 10:34 PM is `Story.t(22, 34)`.

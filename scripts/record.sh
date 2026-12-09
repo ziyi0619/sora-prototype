@@ -181,6 +181,8 @@ xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 
 demo "$PHONE_UDID" "$PHONE_BUNDLE" walker walker "10:32"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:32"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" helpfail helpfail "10:32"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" missed missed "10:36"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom mom "10:37"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" friend friend "10:55"
 
@@ -221,6 +223,8 @@ xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
 
 demo "$WATCH_UDID" "$WATCH_BUNDLE" walker watch-walker "10:32"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:32"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" helpfail watch-helpfail "10:32"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" missed watch-missed "10:36"
 xcrun simctl shutdown "$WATCH_UDID" || true
 mac_clock_off
 
