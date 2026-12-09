@@ -13,7 +13,8 @@ extension Color {
 /// The only colours SORA uses.
 enum Palette {
     static let ink = Color(hex: 0x171A21)
-    static let inkSecondary = Color(hex: 0x171A21, opacity: 0.62)
+    /// Solid, not see-through, so it keeps its contrast on glass (about 7:1 on white).
+    static let inkSecondary = Color(hex: 0x565B66)
     static let indigo = Color(hex: 0x4A56DB)   // brand and selection
     static let coral = Color(hex: 0xC93F38)    // Hold for help
     static let coralDeep = Color(hex: 0xA3302A) // the hold progress fill

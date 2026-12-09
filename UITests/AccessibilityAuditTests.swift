@@ -15,8 +15,18 @@ final class AccessibilityAuditTests: XCTestCase {
 
         var issues: [String] = []
         try app.performAccessibilityAudit(for: .all) { issue in
-            let element = issue.element.map { "element type \($0.elementType.rawValue), label \"\($0.label)\"" } ?? "no element"
-            let line = "AUDIT \(name) | \(Self.typeName(issue.auditType)) | \(issue.compactDescription) | \(element)"
+            let label = issue.element?.label ?? ""
+            let frame = issue.element.map { el in
+                let f = el.frame
+                return String(format: "x %.0f y %.0f w %.0f h %.0f", f.minX, f.minY, f.width, f.height)
+            } ?? "no frame"
+            let element = issue.element.map { "element type \($0.elementType.rawValue), label \"\($0.label)\", \(frame)" } ?? "no element"
+            // MapKit's own "Legal" link is Apple's control; its size isn't ours to change.
+            if label == "Legal" && issue.auditType.contains(.hitRegion) {
+                print("AUDIT \(name) | ignored | MapKit's Legal link is smaller than 44 pt | \(element)")
+                return true
+            }
+            let line = "AUDIT \(name) | \(Self.typeName(issue.auditType)) | \(issue.compactDescription) | \(element) | \(issue.detailedDescription)"
             issues.append(line)
             print(line)
             return true // keep going; the assertion below reports the count

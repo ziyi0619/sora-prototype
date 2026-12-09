@@ -433,7 +433,10 @@ final class MomStore {
         started = true
         BeatLog.shared.write("ready")
         if mode == .mom {
-            director.run(track: Self.track, cues: cues()) { [weak self] key in self?.clock = key.clock }
+            director.run(track: Self.track, cues: cues()) { [weak self] key in
+                // Assign only on change, so a held moment leaves the screen idle.
+                if let self, abs(self.clock - key.clock) >= 0.5 { self.clock = key.clock }
+            }
         } else {
             phase = .missed
         }

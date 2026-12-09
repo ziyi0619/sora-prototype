@@ -120,17 +120,8 @@ struct NotificationCard: View {
                 }
             }
             if let action = note.action {
-                Button {
-                    onCall()
-                } label: {
-                    Label(calling ? "Calling Mei…" : action, systemImage: "phone.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Palette.indigo)
-                .controlSize(.large)
-                .accessibilityHint("Calls Mei.")
+                ActionButton(title: calling ? "Calling Mei…" : action, systemImage: "phone.fill",
+                             color: Palette.indigo, height: 48, hint: "Calls Mei.", action: onCall)
             }
         }
         .padding(14)
@@ -202,21 +193,16 @@ struct CircleHomeView: View {
             .padding(.top, 72)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
         .safeAreaInset(edge: .bottom) {
-            Button(action: onLove) {
-                Label(loveSent ? "Love sent to \(name)" : "Send love",
-                      systemImage: loveSent ? "checkmark" : "heart.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(Palette.indigo)
-            .controlSize(.large)
-            .accessibilityHint(loveSent ? "" : "Sends a heart to \(name).")
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            ActionButton(title: loveSent ? "Love sent to \(name)" : "Send love",
+                         systemImage: loveSent ? "checkmark" : "heart.fill",
+                         color: Palette.indigo,
+                         hint: loveSent ? "" : "Sends a heart to \(name).",
+                         action: onLove)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
         }
         .background(Color.white.ignoresSafeArea())
-        .foregroundStyle(Palette.ink)
     }
 }

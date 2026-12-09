@@ -30,8 +30,12 @@ final class FriendStore {
         logMinute()
         if mode == .friend {
             director.run(track: Self.track, cues: cues()) { [weak self] key in
-                self?.clock = key.clock
-                self?.progress = key.progress
+                // Assign only on change, so a held moment leaves the screen idle.
+                guard let self else { return }
+                if self.clock != key.clock { self.clock = key.clock }
+                if abs(self.progress - key.progress) >= 0.0004 || (key.progress >= 1 && self.progress < 1) {
+                    self.progress = key.progress
+                }
             }
         }
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -168,22 +172,14 @@ struct FriendSheet: View {
                     .accessibilityLabel(store.loveSent ? "Love sent to Ana" : "Send love")
                     .accessibilityHint(store.loveSent ? "" : "Sends a heart to Ana.")
 
-                    Button {
-                        store.callAna()
-                    } label: {
-                        Label(store.calling ? "Calling Ana…" : "Call Ana", systemImage: "phone.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Palette.indigo)
-                    .controlSize(.large)
-                    .accessibilityHint("Calls Ana.")
+                    ActionButton(title: store.calling ? "Calling Ana…" : "Call Ana", systemImage: "phone.fill",
+                                 color: Palette.indigo, hint: "Calls Ana.") { store.callAna() }
                 }
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 12)
+            .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight(min($0, 740)) }
         }

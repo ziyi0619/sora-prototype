@@ -182,6 +182,7 @@ struct WalkSheet: View {
     @Bindable var store: WalkStore
     var onHeight: (CGFloat) -> Void
     @State private var confirmEnd = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         GeometryReader { screen in
@@ -198,6 +199,7 @@ struct WalkSheet: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 24)
                 .padding(.bottom, 12)
+                .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     onHeight(min(height, 740))
@@ -218,9 +220,10 @@ struct WalkSheet: View {
     // Walking: ETA once, the check-in, Mom's message, Hold for help, End walk.
     private var walking: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center) { eta; Spacer(); CheckInTimer(store: store) }
+            if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 12) { eta; CheckInTimer(store: store) }
+            } else {
+                HStack(alignment: .center) { eta; Spacer(); CheckInTimer(store: store) }
             }
 
             Divider().padding(.vertical, 16)
@@ -239,12 +242,18 @@ struct WalkSheet: View {
 
             HoldForHelpButton(store: store)
 
-            Button("End walk") { confirmEnd = true }
-                .font(.body)
-                .foregroundStyle(Palette.inkSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.top, 12)
-                .accessibilityHint("Stops sharing your location with Mom and Lia.")
+            Button {
+                confirmEnd = true
+            } label: {
+                Text("End walk")
+                    .font(.body)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 12)
+            .accessibilityHint("Stops sharing your location with Mom and Lia.")
         }
     }
 
@@ -314,12 +323,16 @@ struct WalkSheet: View {
             ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
                          hint: "Lets Mom and Lia know you're OK.",
                          pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
-            Button("Call 911") {}
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Palette.coral)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.top, 8)
-                .accessibilityHint("Calls 911.")
+            Button {} label: {
+                Text("Call 911")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.coral)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+            .accessibilityHint("Calls 911.")
         }
     }
 
@@ -343,19 +356,11 @@ struct WalkSheet: View {
                 .foregroundStyle(Palette.inkSecondary)
                 .padding(.top, 2)
             Spacer(minLength: 20)
-            Button {
-                store.sendLove(fromUser: true)
-            } label: {
-                Label(store.loveSent ? "Love sent to Mom & Lia" : "Send love back",
-                      systemImage: store.loveSent ? "checkmark" : "heart.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(Palette.indigo)
-            .controlSize(.large)
-            .scaleEffect(store.pressed == "love" ? 0.97 : 1)
-            .accessibilityHint(store.loveSent ? "" : "Sends a heart to Mom and Lia.")
+            ActionButton(title: store.loveSent ? "Love sent to Mom & Lia" : "Send love back",
+                         systemImage: store.loveSent ? "checkmark" : "heart.fill",
+                         color: Palette.indigo,
+                         hint: store.loveSent ? "" : "Sends a heart to Mom and Lia.",
+                         pressed: store.pressed == "love") { store.sendLove(fromUser: true) }
         }
     }
 }
@@ -405,6 +410,7 @@ struct MessageRow: View {
                 }
                 Text(Story.momMessage)
                     .font(.body)
+                    .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let reply = store.lastReply {
                     Text("You: \(reply)")
@@ -479,7 +485,7 @@ struct ActionButton: View {
     var pressed: Bool = false
     var action: () -> Void
 
-    @ScaledMetric(relativeTo: .headline) private var scale: CGFloat = 1
+    @ScaledMetric(relativeTo: .headline) var scale: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
