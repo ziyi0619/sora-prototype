@@ -14,6 +14,29 @@ final class AccessibilityAuditTests: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
 
         var issues: [String] = []
+        // The audit sometimes runs out of time on a busy runner; try once more before failing.
+        for attempt in 1...2 {
+            do {
+                issues = []
+                try runAudit(app, name, &issues)
+                break
+            } catch let error as NSError where error.code == -56 && attempt == 1 {
+                print("AUDIT \(name) | retry | audit ran out of time, trying again")
+                Thread.sleep(forTimeInterval: 3)
+            }
+        }
+        print("AUDIT \(name) | total | \(issues.count) issue(s)")
+        let attachment = XCTAttachment(string: issues.isEmpty ? "No issues" : issues.joined(separator: "\n"))
+        attachment.name = "audit-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.terminate()
+        XCTAssertTrue(issues.isEmpty, "\(issues.count) accessibility issue(s) on \(name)")
+    }
+
+    private func runAudit(_ app: XCUIApplication, _ name: String, _ issues: inout [String]) throws {
+        var found: [String] = []
+        defer { issues = found }
         try app.performAccessibilityAudit(for: .all) { issue in
             let label = issue.element?.label ?? ""
             let frame = issue.element.map { el in
@@ -27,17 +50,10 @@ final class AccessibilityAuditTests: XCTestCase {
                 return true
             }
             let line = "AUDIT \(name) | \(Self.typeName(issue.auditType)) | \(issue.compactDescription) | \(element) | \(issue.detailedDescription)"
-            issues.append(line)
+            found.append(line)
             print(line)
-            return true // keep going; the assertion below reports the count
+            return true // keep going; the assertion reports the count
         }
-        print("AUDIT \(name) | total | \(issues.count) issue(s)")
-        let attachment = XCTAttachment(string: issues.isEmpty ? "No issues" : issues.joined(separator: "\n"))
-        attachment.name = "audit-\(name)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        app.terminate()
-        XCTAssertTrue(issues.isEmpty, "\(issues.count) accessibility issue(s) on \(name)")
     }
 
     private static func typeName(_ type: XCUIAccessibilityAuditType) -> String {
