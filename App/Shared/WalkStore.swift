@@ -121,11 +121,16 @@ final class WalkStore {
             self?.setCountdown(key.countdown)
             self?.setProgress(key.progress)
         }
+        let onTime: (Double) -> Void = { [weak self] t in self?.updateHold(t) }
         switch mode {
-        case .walker: director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self), apply: apply)
-        case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self), apply: apply)
-        case .helpfail: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpFailCues(self), apply: apply)
-        case .missed: director.run(track: DemoScripts.missedTrack, cues: DemoScripts.missedCues(self), apply: apply)
+        case .walker:
+            director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self), apply: apply, onTime: onTime)
+        case .help:
+            director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self), apply: apply, onTime: onTime)
+        case .helpfail:
+            director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpFailCues(self), apply: apply, onTime: onTime)
+        case .missed:
+            director.run(track: DemoScripts.missedTrack, cues: DemoScripts.missedCues(self), apply: apply, onTime: onTime)
         case .mom, .friend, .interactive: break
         }
         lastTick = uptime()

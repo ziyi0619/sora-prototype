@@ -313,7 +313,7 @@ struct WalkSheet: View {
                 .accessibilityHidden(true)
             Text("Mom & Lia know you're safe. The alert has stopped.")
                 .font(.title3.weight(.semibold))
-            Text("Tapped at \(Story.clockWithPeriod(store.okAt)). Next check-in 4:59.")
+            Text("You held I'm OK at \(Story.clockWithPeriod(store.okAt)). Next check-in 4:59.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSecondary)
         }

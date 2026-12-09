@@ -106,14 +106,19 @@ final class Director {
     private var next = 0
     private var track = Track(keys: [])
     private var apply: (Keyframe) -> Void = { _ in }
+    private var onTime: (Double) -> Void = { _ in }
     private var pendingShot: String?
     private var waitingForGo = false
     private let stills = DemoMode.takesStills
 
-    func run(track: Track, cues: [Cue], apply: @escaping (Keyframe) -> Void) {
+    /// `onTime` lets the store finish anything that runs on time, such as a hold in progress,
+    /// before each cue when seeking.
+    func run(track: Track, cues: [Cue], apply: @escaping (Keyframe) -> Void,
+             onTime: @escaping (Double) -> Void = { _ in }) {
         self.track = track
         self.cues = cues.sorted { $0.t < $1.t }
         self.apply = apply
+        self.onTime = onTime
         next = 0
         base = 0
         isRunning = true
@@ -126,10 +131,12 @@ final class Director {
                 next += 1
                 base = cue.t
                 if let key = track.sample(cue.t) { apply(key) }
+                onTime(cue.t)
                 cue.action()
             }
             base = seek
             if let key = track.sample(seek) { apply(key) }
+            onTime(seek)
             isSeeking = false
             segmentStart = nil
             return
