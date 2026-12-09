@@ -184,5 +184,6 @@ struct FriendSheet: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight(min($0, 740)) }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollClipDisabled()
     }
 }

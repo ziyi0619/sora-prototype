@@ -79,7 +79,7 @@ struct PhotoPin: View {
 
 struct HomeMarker: View {
     var body: some View {
-        VStack(spacing: 3) {
+        HStack(spacing: 5) {
             Image(systemName: "house.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
@@ -90,7 +90,7 @@ struct HomeMarker: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Palette.ink)
         }
-        .frame(width: 64, height: 52, alignment: .top)
+        .frame(width: 80, height: 28, alignment: .leading)
     }
 }
 
@@ -206,6 +206,7 @@ struct WalkSheet: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollClipDisabled()
             .frame(width: screen.size.width, height: screen.size.height)
         }
         .animation(.smooth(duration: 0.35), value: store.phase)
@@ -326,7 +327,7 @@ struct WalkSheet: View {
             Button {} label: {
                 Text("Call 911")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Palette.coral)
+                    .foregroundStyle(Palette.coralDeep)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }

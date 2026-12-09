@@ -96,12 +96,12 @@ enum Route {
             Place(id: "ginmill", name: "The Gin Mill",
                   coordinate: .init(latitude: 40.7847131, longitude: -73.9774249)),
             Place(id: "hilife", name: "Hi Life",
-                  coordinate: .init(latitude: 40.7857900, longitude: -73.9762000)),
+                  coordinate: .init(latitude: 40.7856700, longitude: -73.9762700)), // at W 83rd St
         ],
         turnIndex: 12,
         turnText: "Right on W 84th St",
         // Framed so the walk from W 75th St (10:32) to Home sits between the top card and the sheet.
-        cameraCenter: .init(latitude: 40.7800763, longitude: -73.9801520),
+        cameraCenter: .init(latitude: 40.7810585, longitude: -73.9799804),
         cameraDistance: 4100)
 
     /// Ana, later that night: north on Columbus Ave from W 77th St, right on W 85th St, home.

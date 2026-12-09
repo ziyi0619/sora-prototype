@@ -24,6 +24,7 @@ struct MomView: View {
 struct LockScreenView: View {
     var store: MomStore
     @Namespace private var glass
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 96
 
     var body: some View {
         ZStack {
@@ -35,8 +36,10 @@ struct LockScreenView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.top, 72)
                 Text(Story.clock(store.clock))
-                    .font(.system(size: 96, weight: .semibold))
+                    .font(.system(size: clockSize, weight: .semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
 
@@ -119,6 +122,10 @@ struct NotificationCard: View {
                         .foregroundStyle(.primary)
                 }
             }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens SORA.")
             if let action = note.action {
                 ActionButton(title: calling ? "Calling Mei…" : action, systemImage: "phone.fill",
                              color: Palette.indigo, height: 48, hint: "Calls Mei.", action: onCall)

@@ -175,8 +175,8 @@ struct RouteMap: UIViewRepresentable {
             if pin === home {
                 // The house circle sits on the point; the word Home hangs below it.
                 return HostedAnnotationView(annotation: pin, content: AnyView(HomeMarker()),
-                                            size: CGSize(width: 64, height: 52),
-                                            anchor: CGPoint(x: 0.5, y: 14.0 / 52.0),
+                                            size: CGSize(width: 80, height: 28),
+                                            anchor: CGPoint(x: 14.0 / 80.0, y: 0.5),
                                             label: "Home")
             }
             let name = pin.title ?? ""
