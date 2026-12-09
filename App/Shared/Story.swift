@@ -26,12 +26,12 @@ enum Story {
         Double(hour * 3600 + minute * 60) + second
     }
 
-    static let walkStart = t(22, 29)   // Mei leaves the gig at 72 St
-    static let walking = t(22, 34)     // first beat
-    static let due = t(22, 36, 30)     // check-in due
-    static let missed = t(22, 37)      // missed check-in, the circle is told
-    static let imOK = t(22, 38)        // she taps I'm OK
-    static let arrival = t(22, 42)     // home
+    static let walkStart = t(22, 29)    // Mei leaves the gig at 72 St
+    static let walking = t(22, 32, 1)   // first beat: "Check-in 4:59", due at 10:37
+    static let due = t(22, 36, 32)      // check-in due, 0:28 left
+    static let missed = t(22, 37)       // missed check-in, the circle is told
+    static let imOK = t(22, 38)         // she taps I'm OK, next check-in in 4:59
+    static let arrival = t(22, 42)      // home
 
     static let checkInInterval: Double = 299 // shows as 4:59
 

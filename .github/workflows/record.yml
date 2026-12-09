@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      webm_all:
+        description: "Also make WebM copies of every demo, not just the walker film"
+        type: boolean
+        default: false
 
 concurrency:
   group: record-${{ github.ref }}
@@ -48,8 +53,10 @@ jobs:
       - name: Record demos
         run: scripts/record.sh
 
-      - name: Encode WebM and H.264
+      - name: Encode H.264, and WebM for the walker film
         if: always()
+        env:
+          WEBM_ALL: ${{ inputs.webm_all || false }}
         run: scripts/encode.sh
 
       - name: Upload recordings and screenshots

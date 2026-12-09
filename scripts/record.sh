@@ -35,6 +35,21 @@ status_time() {
     || { echo "  (status bar override not supported on this device; skipping it from now on)"; STATUS_OK=0; }
 }
 
+# Status bar changes run in the background, one after another, so following the log never stalls.
+STATUS_JOB=""
+status_async() { # udid time
+  local prev=$STATUS_JOB
+  (
+    if [ -n "$prev" ]; then while kill -0 "$prev" 2> /dev/null; do sleep 0.02; done; fi
+    s=$(now); status_time "$1" "$2"; e=$(now)
+    awk -v a="$s" -v b="$e" -v t="$2" 'BEGIN { d = b - a; if (d > 0.8) printf "  status bar %s took %.1fs\n", t, d }'
+  ) &
+  STATUS_JOB=$!
+}
+status_wait() {
+  if [ -n "$STATUS_JOB" ]; then wait "$STATUS_JOB" 2> /dev/null; STATUS_JOB=""; fi
+}
+
 # The watch Simulator has no status bar override and shows the Mac's time. For the watch passes
 # the runner's Mac goes into a time zone where it is 10 PM, and its minutes follow the story.
 # Every jump stays within the hour, and the clock is put back afterwards.
@@ -118,8 +133,9 @@ pass() { # udid bundle demo name video|stills first-time
         read -r epoch event value <<< "$line"
         case "$event" in
           go) go=$epoch ;;
-          time) status_time "$udid" "$value" ;;
+          time) status_async "$udid" "$value" ;;
           shot)
+            status_wait
             xcrun simctl io "$udid" screenshot "$dir/screens/$value.png" > /dev/null 2>&1 \
               && echo "  shot $value" || echo "  shot $value FAILED"
             touch "$docs/ack-$value" ;;
@@ -130,6 +146,7 @@ pass() { # udid bundle demo name video|stills first-time
     sleep 0.05
   done
   [ $ended -eq 1 ] || echo "  demo did not finish in time"
+  status_wait
 
   if [ -n "$rec" ]; then
     sleep 1.5
@@ -153,7 +170,7 @@ demo() { # udid bundle demo name first-time
 echo "Booting $PHONE_NAME ($PHONE_OS) $PHONE_UDID"
 boot "$PHONE_UDID"
 xcrun simctl ui "$PHONE_UDID" appearance light || true
-status_full "$PHONE_UDID" "10:34"
+status_full "$PHONE_UDID" "10:32"
 xcrun simctl install "$PHONE_UDID" "$PHONE_APP"
 
 # Warm up the first launch and the map tiles.
@@ -162,15 +179,15 @@ sleep 25
 xcrun simctl io "$PHONE_UDID" screenshot out/warmup-phone.png > /dev/null 2>&1 || true
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 
-demo "$PHONE_UDID" "$PHONE_BUNDLE" walker walker "10:34"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" walker walker "10:32"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:32"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom mom "10:37"
 xcrun simctl shutdown "$PHONE_UDID" || true
 
 # ---------- Apple Watch ----------
 STATUS_OK=1
 mac_clock_on
-mac_time "10:34"
+mac_time "10:32"
 echo "Booting $WATCH_NAME ($WATCH_OS) $WATCH_UDID"
 boot "$WATCH_UDID"
 xcrun simctl install "$WATCH_UDID" "$WATCH_APP"
@@ -178,8 +195,8 @@ xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null
 sleep 12
 xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
 
-demo "$WATCH_UDID" "$WATCH_BUNDLE" walker watch-walker "10:34"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" walker watch-walker "10:32"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:32"
 xcrun simctl shutdown "$WATCH_UDID" || true
 mac_clock_off
 

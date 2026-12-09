@@ -8,7 +8,9 @@ struct WalkerView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            RouteMap(store: store)
+            RouteMap(progress: store.progress,
+                     trim: store.trim,
+                     ended: store.phase == .arrived || store.phase == .ended)
                 .ignoresSafeArea()
 
             // A calm veil over the map while a check-in is missed.
@@ -44,62 +46,7 @@ struct WalkerView: View {
     }
 }
 
-// MARK: Map
-
-struct RouteMap: View {
-    var store: WalkStore
-    @State private var position: MapCameraPosition = .camera(
-        MapCamera(centerCoordinate: Route.cameraCenter,
-                  distance: Route.cameraDistance,
-                  heading: Route.cameraHeading,
-                  pitch: 0))
-
-    var body: some View {
-        let p = store.progress
-        let walkedFrom = store.trim
-        let ended = store.phase == .arrived || store.phase == .ended
-
-        Map(position: $position, interactionModes: [.pan, .zoom]) {
-            // The part behind her, faded. At arrival it trims away from the start to the door.
-            if walkedFrom < 0.999 && p > walkedFrom {
-                MapPolyline(coordinates: Route.slice(from: walkedFrom, to: ended ? 1 : p))
-                    .stroke(Palette.indigo.opacity(ended ? 0.55 : 0.3),
-                            style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-            }
-            // The part ahead of her.
-            if !ended && p < 1 {
-                MapPolyline(coordinates: Route.slice(from: p, to: 1))
-                    .stroke(.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
-                MapPolyline(coordinates: Route.slice(from: p, to: 1))
-                    .stroke(Palette.indigo, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-            }
-
-            ForEach(Route.places) { place in
-                Annotation(place.name, coordinate: place.coordinate, anchor: .leading) {
-                    PlaceLabel(name: place.name)
-                }
-                .annotationTitles(.hidden)
-            }
-
-            Annotation("Home", coordinate: Route.home, anchor: .center) {
-                HomeMarker()
-            }
-            .annotationTitles(.hidden)
-
-            if !ended {
-                Annotation("Mei", coordinate: Route.coordinate(at: p), anchor: .center) {
-                    WalkerDot(heading: Route.bearing(at: p) - Route.cameraHeading)
-                }
-                .annotationTitles(.hidden)
-            }
-        }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-        .mapControls {
-            MapCompass().mapControlVisibility(.hidden)
-            MapScaleView().mapControlVisibility(.hidden)
-        }
-    }
-}
+// MARK: Map pieces (drawn inside the UIKit map, see RouteMapView.swift)
 
 struct WalkerDot: View {
     var heading: Double
@@ -137,7 +84,7 @@ struct HomeMarker: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Palette.ink)
         }
-        .offset(y: 9)
+        .frame(width: 64, height: 52, alignment: .top)
         .accessibilityLabel("Home")
     }
 }
@@ -151,7 +98,6 @@ struct PlaceLabel: View {
                 .font(.caption)
                 .foregroundStyle(Palette.inkSecondary)
         }
-        .offset(x: -3)
     }
 }
 
@@ -315,7 +261,7 @@ struct WalkSheet: View {
                 .foregroundStyle(Palette.green)
             Text("Thanks. Mom & Lia can see you tapped I'm OK.")
                 .font(.title3.weight(.semibold))
-            Text("Tapped at \(Story.clockWithPeriod(store.okAt)). Next check-in in 4:59.")
+            Text("Tapped at \(Story.clockWithPeriod(store.okAt)). Next check-in 4:59.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSecondary)
         }

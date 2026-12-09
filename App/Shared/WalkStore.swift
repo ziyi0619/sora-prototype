@@ -176,10 +176,12 @@ final class WalkStore {
     }
 
     private func logMinuteIfNeeded() {
-        let minute = Int(exactClock) / 60
+        let upcoming = director.peek(director.statusLead)?.clock ?? exactClock
+        let t = max(upcoming, exactClock)
+        let minute = Int(t) / 60
         if minute != loggedMinute {
             loggedMinute = minute
-            BeatLog.shared.write("time \(Story.clock(exactClock))")
+            BeatLog.shared.write("time \(Story.clock(t))")
         }
     }
 
@@ -345,27 +347,27 @@ final class WalkStore {
 /// The deterministic timelines. Times are seconds from the first frame.
 @MainActor
 enum DemoScripts {
-    static let p78 = Route.progress(at: Story.walking)
-    static let p79 = Route.progress(at: Story.due)
+    static let pStart = Route.progress(at: Story.walking)
+    static let pDue = Route.progress(at: Story.due)
 
     static func shot(_ store: WalkStore, _ name: String) -> () -> Void {
         { store.shot(name) }
     }
 
-    // walking 10:34 → check-in due → missed 10:37 → I'm OK 10:38 → walking → home 10:42
+    // walking 10:32 (4:59) → check-in due 10:36 (0:28) → missed 10:37 → I'm OK 10:38 → home 10:42
     static let walkerTrack = Track(keys: [
-        Keyframe(t: 0.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
-        Keyframe(t: 3.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
-        Keyframe(t: 7.0, clock: Story.t(22, 34, 4), countdown: 295, progress: Route.progress(at: Story.t(22, 34, 4))),
-        Keyframe(t: 9.0, clock: Story.due, countdown: 30, progress: p79, lapse: true),
-        Keyframe(t: 14.0, clock: Story.due + 5, countdown: 25, progress: p79),
-        Keyframe(t: 15.5, clock: Story.missed, countdown: 0, progress: p79, lapse: true),
-        Keyframe(t: 21.0, clock: Story.missed + 5, countdown: 0, progress: p79),
-        Keyframe(t: 22.5, clock: Story.imOK, countdown: 0, progress: p79, lapse: true),
-        Keyframe(t: 22.6, clock: Story.imOK, countdown: 299, progress: p79),
-        Keyframe(t: 26.0, clock: Story.imOK + 3.4, countdown: 295.6, progress: p79),
-        Keyframe(t: 38.0, clock: Story.arrival, countdown: 299 - (Story.arrival - Story.imOK - 3.4), progress: 1, lapse: true),
-        Keyframe(t: 60.0, clock: Story.arrival, countdown: 0, progress: 1),
+        Keyframe(t: 0.0, clock: Story.walking, countdown: 299, progress: pStart),
+        Keyframe(t: 3.0, clock: Story.walking, countdown: 299, progress: pStart),
+        Keyframe(t: 7.0, clock: Story.walking + 4, countdown: 295, progress: Route.progress(at: Story.walking + 4)),
+        Keyframe(t: 9.0, clock: Story.due, countdown: 28, progress: pDue, lapse: true),
+        Keyframe(t: 14.0, clock: Story.due + 5, countdown: 23, progress: pDue),
+        Keyframe(t: 15.5, clock: Story.missed, countdown: 0, progress: pDue, lapse: true),
+        Keyframe(t: 21.0, clock: Story.missed + 5, countdown: 0, progress: pDue),
+        Keyframe(t: 22.5, clock: Story.imOK, countdown: 0, progress: pDue, lapse: true),
+        Keyframe(t: 22.6, clock: Story.imOK, countdown: 299, progress: pDue),
+        Keyframe(t: 26.0, clock: Story.imOK + 3.4, countdown: 295.6, progress: Route.progress(at: Story.imOK + 3.4)),
+        Keyframe(t: 38.0, clock: Story.arrival, countdown: 299 - (Story.arrival - Story.imOK), progress: 1, lapse: true),
+        Keyframe(t: 60.0, clock: Story.arrival, countdown: 299 - (Story.arrival - Story.imOK), progress: 1),
     ])
 
     static func walkerCues(_ s: WalkStore) -> [Cue] {
@@ -387,10 +389,10 @@ enum DemoScripts {
         ]
     }
 
-    // walking 10:34 → press and hold → help sent
+    // walking 10:32 → press and hold → help sent
     static let helpTrack = Track(keys: [
-        Keyframe(t: 0.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
-        Keyframe(t: 30.0, clock: Story.t(22, 34, 30), countdown: 269, progress: Route.progress(at: Story.t(22, 34, 30))),
+        Keyframe(t: 0.0, clock: Story.walking, countdown: 299, progress: pStart),
+        Keyframe(t: 30.0, clock: Story.walking + 30, countdown: 269, progress: Route.progress(at: Story.walking + 30)),
     ])
 
     static func helpCues(_ s: WalkStore) -> [Cue] {
@@ -457,10 +459,11 @@ final class MomStore {
     }
 
     private func logMinute() {
-        let minute = Int(clock) / 60
+        let t = max(director.peek(director.statusLead)?.clock ?? clock, clock)
+        let minute = Int(t) / 60
         if minute != loggedMinute {
             loggedMinute = minute
-            BeatLog.shared.write("time \(Story.clock(clock))")
+            BeatLog.shared.write("time \(Story.clock(t))")
         }
     }
 

@@ -140,6 +140,16 @@ final class Director {
         }
     }
 
+    /// The timeline's values a little ahead of now, for announcing status bar times early.
+    func peek(_ ahead: Double) -> Keyframe? {
+        guard isRunning, !isWaiting else { return nil }
+        return track.sample(elapsed + ahead)
+    }
+
+    /// In the video pass the recorder needs a moment to change the status bar, so minutes are
+    /// announced this much early. The stills pass freezes for each picture, so it needs none.
+    var statusLead: Double { stills ? 0 : 0.6 }
+
     func update(_ apply: (Keyframe) -> Void) {
         guard isRunning else { return }
         if waitingForGo {

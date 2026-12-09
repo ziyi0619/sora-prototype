@@ -110,9 +110,9 @@ enum Route {
     /// Where Mei is at a story time.
     static func progress(at clock: Double) -> Double {
         let keys: [(Double, Double)] = [
-            (Story.walkStart, 0),
-            (Story.walking, fraction(atPoint: 6)),     // W 78th St, 0.3 mi before the turn
-            (Story.due, fraction(atPoint: 7)),         // W 79th St
+            (Story.walkStart, 0),                       // W 72nd St
+            (Story.walking, fraction(atPoint: 3)),      // W 75th St at 10:32
+            (Story.due, fraction(atPoint: 7)),          // W 79th St at 10:36
             (Story.t(22, 38, 5), fraction(atPoint: 7)), // she stopped
             (Story.arrival, 1),
         ]
