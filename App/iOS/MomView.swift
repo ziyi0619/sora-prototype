@@ -8,7 +8,8 @@ struct MomView: View {
     var body: some View {
         ZStack {
             if store.phase == .app {
-                MeiIsHomeView(store: store)
+                CircleHomeView(name: "Mei", photo: "mei", time: Story.arrival,
+                               loveSent: store.loveSent, onLove: { store.sendLove() })
                     .transition(.opacity.combined(with: .scale(scale: 1.02)))
             } else {
                 LockScreenView(store: store)
@@ -46,6 +47,7 @@ struct LockScreenView: View {
                         NotificationCard(note: note, calling: store.calling, onCall: { store.callMei() })
                             .glassEffectID("note", in: glass)
                             .onTapGesture { store.tapNotification() }
+                            .accessibilityAction(named: "Open") { store.tapNotification() }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -128,10 +130,12 @@ struct NotificationCard: View {
                 .buttonStyle(.glassProminent)
                 .tint(Palette.indigo)
                 .controlSize(.large)
+                .accessibilityHint("Calls Mei.")
             }
         }
         .padding(14)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .contain)
         .id(note.id)
     }
 }
@@ -165,42 +169,53 @@ struct AppMark: View {
     }
 }
 
-/// Mom opens SORA after the walk: no map, and nothing to see.
-struct MeiIsHomeView: View {
-    var store: MomStore
+/// Someone in the circle opens SORA after the walk ended: no map, and nothing to see.
+/// Mom sees this for Mei, and Mei sees it for Ana.
+struct CircleHomeView: View {
+    var name: String
+    var photo: String
+    var time: Double
+    var minutes: Int = 13
+    var loveSent: Bool
+    var onLove: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Avatar(name: "mei", size: 64)
-                .padding(.bottom, 8)
-            Text("Mei is home")
-                .font(.largeTitle.weight(.bold))
-            Text("\(Story.clockWithPeriod(Story.arrival)) · Sharing ended")
-                .font(.subheadline)
-                .foregroundStyle(Palette.inkSecondary)
-            Divider().padding(.vertical, 12)
-            Label("You can't see her location now.", systemImage: "location.slash")
-                .font(.headline)
-            Text("Her route is deleted. You walked with her for 13 min.")
-                .font(.body)
-                .foregroundStyle(Palette.inkSecondary)
-            Spacer()
-            Button {
-                store.sendLove()
-            } label: {
-                Label(store.loveSent ? "Love sent to Mei" : "Send love",
-                      systemImage: store.loveSent ? "checkmark" : "heart.fill")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Avatar(name: photo, size: 64)
+                    .padding(.bottom, 8)
+                Text("\(name) is home")
+                    .font(.largeTitle.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(Story.clockWithPeriod(time)) · Sharing ended")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.inkSecondary)
+                Divider().padding(.vertical, 12)
+                Label("You can't see her location now.", systemImage: "location.slash")
+                    .font(.headline)
+                Text("Her route is deleted. You walked with her for \(minutes) min.")
+                    .font(.body)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 24)
+            .padding(.top, 72)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
+            Button(action: onLove) {
+                Label(loveSent ? "Love sent to \(name)" : "Send love",
+                      systemImage: loveSent ? "checkmark" : "heart.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.glassProminent)
             .tint(Palette.indigo)
             .controlSize(.large)
+            .accessibilityHint(loveSent ? "" : "Sends a heart to \(name).")
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 72)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.white.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
     }

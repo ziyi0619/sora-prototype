@@ -1,16 +1,23 @@
 import SwiftUI
 import MapKit
 
+extension Notification.Name {
+    /// Posted by the Start walk intent (Siri, Shortcuts, the Action button).
+    static let soraStartWalk = Notification.Name("SORAStartWalk")
+}
+
 // MARK: - Mei's phone during the walk
 
 struct WalkerView: View {
     @Bindable var store: WalkStore
+    @State var sheetHeight: CGFloat = 360
 
     var body: some View {
         ZStack(alignment: .top) {
             RouteMap(progress: store.progress,
                      trim: store.trim,
-                     ended: store.phase == .arrived || store.phase == .ended)
+                     ended: store.phase == .arrived || store.phase == .ended,
+                     walkerName: "You")
                 .ignoresSafeArea()
 
             // A calm veil over the map while a check-in is missed.
@@ -25,24 +32,14 @@ struct WalkerView: View {
                 .padding(.top, 4)
         }
         .sheet(isPresented: .constant(true)) {
-            WalkSheet(store: store)
-                .presentationDetents([detent])
+            WalkSheet(store: store) { height in sheetHeight = height }
+                .presentationDetents([.height(sheetHeight)])
                 .presentationBackgroundInteraction(.enabled)
                 .presentationDragIndicator(.hidden)
                 .interactiveDismissDisabled()
         }
         .onAppear { store.start() }
-    }
-
-    private var detent: PresentationDetent {
-        switch store.phase {
-        case .walking: return .height(350)
-        case .checkInDue: return .height(410)
-        case .missed: return .height(440)
-        case .confirmed: return .height(350)
-        case .helpSent: return .height(400)
-        case .arrived, .ended: return .height(360)
-        }
+        .onReceive(NotificationCenter.default.publisher(for: .soraStartWalk)) { _ in store.restart() }
     }
 }
 
@@ -67,7 +64,16 @@ struct WalkerDot: View {
             Circle().fill(Palette.indigo).frame(width: 14, height: 14)
         }
         .frame(width: 44, height: 44)
-        .accessibilityLabel("Mei")
+    }
+}
+
+/// A friend's face on the map, so you know whose walk it is.
+struct PhotoPin: View {
+    var name: String
+    var body: some View {
+        Avatar(name: name, size: 36)
+            .overlay(Circle().stroke(.white, lineWidth: 3))
+            .frame(width: 44, height: 44)
     }
 }
 
@@ -85,7 +91,6 @@ struct HomeMarker: View {
                 .foregroundStyle(Palette.ink)
         }
         .frame(width: 64, height: 52, alignment: .top)
-        .accessibilityLabel("Home")
     }
 }
 
@@ -106,6 +111,8 @@ struct PlaceLabel: View {
 struct TopStatus: View {
     var store: WalkStore
     @Namespace private var glass
+    @ScaledMetric(relativeTo: .callout) private var rowHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .footnote) private var avatarSize: CGFloat = 20
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
@@ -115,7 +122,7 @@ struct TopStatus: View {
                         Image(systemName: store.isPastTurn ? "house" : "arrow.turn.up.right")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Palette.indigo)
-                            .frame(width: 22)
+                            .accessibilityHidden(true)
                         Text(turnText)
                             .font(.callout.weight(.semibold))
                             .monospacedDigit()
@@ -123,23 +130,26 @@ struct TopStatus: View {
                             .contentTransition(.numericText())
                         Spacer(minLength: 0)
                     }
-                    .frame(height: 44)
+                    .frame(minHeight: rowHeight)
 
                     Divider()
 
                     HStack(spacing: 8) {
-                        AvatarStack(names: ["mom", "lia"], size: 20)
+                        AvatarStack(names: ["mom", "lia"], size: avatarSize)
+                            .accessibilityHidden(true)
                         Text("Mom & Lia can see you · until you're home")
                             .font(.footnote)
                             .foregroundStyle(Palette.inkSecondary)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
-                    .frame(height: 36)
+                    .padding(.vertical, 9)
                 }
                 .padding(.horizontal, 16)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .glassEffectID("status", in: glass)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Touch and hold for prototype shortcuts.")
                 .contextMenu { PrototypeMenu(store: store) }
             }
         }
@@ -150,11 +160,11 @@ struct TopStatus: View {
         if store.isPastTurn {
             return "\(distanceText(miles: Route.milesToHome(from: store.progress))) · Home on the right"
         }
-        return "\(distanceText(miles: store.milesToTurn)) · Right on W 84th St"
+        return "\(distanceText(miles: store.milesToTurn)) · \(Route.mei.turnText)"
     }
 }
 
-/// Long-press the top card to jump around while trying the prototype by hand.
+/// Touch and hold the top card to jump around while trying the prototype by hand.
 struct PrototypeMenu: View {
     var store: WalkStore
     var body: some View {
@@ -166,24 +176,36 @@ struct PrototypeMenu: View {
 
 // MARK: - The sheet
 
+/// The sheet sizes itself to its content, so it still fits at large text sizes.
+/// Past 740 pt (about 85% of an iPhone 17 Pro screen) it scrolls.
 struct WalkSheet: View {
     @Bindable var store: WalkStore
+    var onHeight: (CGFloat) -> Void
     @State private var confirmEnd = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            switch store.phase {
-            case .walking, .checkInDue: walking
-            case .missed: missed
-            case .confirmed: confirmed
-            case .helpSent: helpSent
-            case .arrived, .ended: home
+        GeometryReader { screen in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch store.phase {
+                    case .walking, .checkInDue: walking
+                    case .missed: missed
+                    case .confirmed: confirmed
+                    case .helpSent: helpSent
+                    case .arrived, .ended: home
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    onHeight(min(height, 740))
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: screen.size.width, height: screen.size.height)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.smooth(duration: 0.35), value: store.phase)
         .confirmationDialog("End walk?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End walk", role: .destructive) { store.endWalk(fromUser: true) }
@@ -196,28 +218,20 @@ struct WalkSheet: View {
     // Walking: ETA once, the check-in, Mom's message, Hold for help, End walk.
     private var walking: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(store.minutesToHome) min")
-                        .font(.system(size: 34, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text("Home at \(Story.clock(store.arrivalClock))")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.inkSecondary)
-                }
-                Spacer()
-                CheckInTimer(store: store)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center) { eta; Spacer(); CheckInTimer(store: store) }
+                VStack(alignment: .leading, spacing: 12) { eta; CheckInTimer(store: store) }
             }
 
             Divider().padding(.vertical, 16)
 
             MessageRow(store: store)
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 20)
 
             if store.phase == .checkInDue {
                 ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
+                             hint: "Lets Mom and Lia know you're OK and starts the next check-in.",
                              pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
                     .padding(.bottom, 10)
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
@@ -228,9 +242,23 @@ struct WalkSheet: View {
             Button("End walk") { confirmEnd = true }
                 .font(.body)
                 .foregroundStyle(Palette.inkSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 24)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.top, 12)
+                .accessibilityHint("Stops sharing your location with Mom and Lia.")
         }
+    }
+
+    private var eta: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(store.minutesToHome) min")
+                .font(.largeTitle.weight(.semibold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text("Home at \(Story.clock(store.arrivalClock))")
+                .font(.subheadline)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // Missed check-in: calm, one large green I'm OK.
@@ -241,13 +269,15 @@ struct WalkSheet: View {
                 .foregroundStyle(Palette.coral)
             Text("You missed a check-in")
                 .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
             Text("Mom & Lia were told quietly at \(Story.clock(store.missedAt)).")
                 .font(.body)
-            Text("At \(Story.clock(store.missedAt + 60)) your phone plays the audio deterrent.")
+            Text("At \(Story.clock(store.missedAt + 60)) your phone will play a loud sound.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSecondary)
-            Spacer(minLength: 16)
+            Spacer(minLength: 20)
             ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green, height: 64,
+                         hint: "Lets Mom and Lia know you're OK.",
                          pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
             HoldForHelpButton(store: store)
                 .padding(.top, 4)
@@ -257,8 +287,9 @@ struct WalkSheet: View {
     private var confirmed: some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 34))
+                .font(.largeTitle)
                 .foregroundStyle(Palette.green)
+                .accessibilityHidden(true)
             Text("Thanks. Mom & Lia can see you tapped I'm OK.")
                 .font(.title3.weight(.semibold))
             Text("Tapped at \(Story.clockWithPeriod(store.okAt)). Next check-in 4:59.")
@@ -270,21 +301,25 @@ struct WalkSheet: View {
     private var helpSent: some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 34))
+                .font(.largeTitle)
                 .foregroundStyle(Palette.coral)
+                .accessibilityHidden(true)
             Text("Help sent quietly")
                 .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
             Text("Mom & Lia have your live location.")
                 .font(.body)
                 .foregroundStyle(Palette.inkSecondary)
-            Spacer(minLength: 16)
+            Spacer(minLength: 20)
             ActionButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
+                         hint: "Lets Mom and Lia know you're OK.",
                          pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
             Button("Call 911") {}
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Palette.coral)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 14)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.top, 8)
+                .accessibilityHint("Calls 911.")
         }
     }
 
@@ -293,15 +328,21 @@ struct WalkSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             AvatarStack(names: ["mom", "lia"], size: 36)
                 .padding(.bottom, 6)
+                .accessibilityHidden(true)
             Text(store.phase == .ended ? "Walk ended" : "Home safe")
                 .font(.largeTitle.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
             Text("\(Story.clockWithPeriod(store.arrivalClock)) · 13 min with Mom & Lia")
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSecondary)
             Divider().padding(.vertical, 10)
             Label("Sharing ended. Your route is deleted.", systemImage: "checkmark.circle.fill")
                 .font(.headline)
-            Spacer(minLength: 16)
+            Label("Sharing ended · Tracking off", systemImage: "location.slash")
+                .font(.subheadline)
+                .foregroundStyle(Palette.inkSecondary)
+                .padding(.top, 2)
+            Spacer(minLength: 20)
             Button {
                 store.sendLove(fromUser: true)
             } label: {
@@ -314,15 +355,19 @@ struct WalkSheet: View {
             .tint(Palette.indigo)
             .controlSize(.large)
             .scaleEffect(store.pressed == "love" ? 0.97 : 1)
+            .accessibilityHint(store.loveSent ? "" : "Sends a heart to Mom and Lia.")
         }
     }
 }
 
 struct CheckInTimer: View {
     var store: WalkStore
+    @ScaledMetric(relativeTo: .title3) private var ring: CGFloat = 36
+
     var body: some View {
         let due = store.phase == .checkInDue
         let fraction = max(0, min(1, store.countdown / Story.checkInInterval))
+        let seconds = max(0, Int(store.countdown.rounded(.up)))
         HStack(spacing: 10) {
             VStack(alignment: .trailing, spacing: 1) {
                 Text("Check-in")
@@ -341,9 +386,10 @@ struct CheckInTimer: View {
                             style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            .frame(width: 36, height: 36)
+            .frame(width: ring, height: ring)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Check-in in \(seconds / 60) minutes \(seconds % 60) seconds")
     }
 }
 
@@ -366,17 +412,19 @@ struct MessageRow: View {
                         .foregroundStyle(Palette.inkSecondary)
                 }
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Button {
                 store.reply("Almost home", fromUser: true)
             } label: {
                 Image(systemName: "arrowshape.turn.up.left.fill")
                     .font(.body.weight(.semibold))
-                    .frame(width: 24, height: 24)
+                    .frame(width: 30, height: 30)
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .accessibilityLabel("Reply to Mom")
+            .accessibilityHint("Sends Mom \"Almost home\".")
         }
     }
 }
@@ -386,7 +434,7 @@ struct MessageRow: View {
 /// Press and hold for 1.5 s. The fill shows progress, ticks get stronger, then help is sent.
 struct HoldForHelpButton: View {
     var store: WalkStore
-    var height: CGFloat = 56
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 56
 
     var body: some View {
         GeometryReader { geo in
@@ -416,8 +464,9 @@ struct HoldForHelpButton: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Hold for help")
-        .accessibilityHint("Press and hold to quietly tell Mom and Lia you need help.")
+        .accessibilityHint("Touch and hold to send help quietly to Mom and Lia.")
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "Send help") { store.beginHold(fromUser: true) }
     }
 }
 
@@ -426,20 +475,24 @@ struct ActionButton: View {
     var systemImage: String
     var color: Color
     var height: CGFloat = 56
+    var hint: String = ""
     var pressed: Bool = false
     var action: () -> Void
+
+    @ScaledMetric(relativeTo: .headline) private var scale: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(height > 60 ? .title3.weight(.semibold) : .headline)
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: height)
+                .frame(maxWidth: .infinity, minHeight: height * scale)
                 .background(color, in: Capsule())
         }
         .buttonStyle(.plain)
         .scaleEffect(pressed ? 0.97 : 1)
         .brightness(pressed ? -0.06 : 0)
+        .accessibilityHint(hint)
     }
 }
 

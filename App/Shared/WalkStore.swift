@@ -103,10 +103,15 @@ final class WalkStore {
         started = true
         BeatLog.shared.write("ready")
         logMinuteIfNeeded()
+        let apply: (Keyframe) -> Void = { [weak self] key in
+            self?.setClock(key.clock)
+            self?.setCountdown(key.countdown)
+            self?.setProgress(key.progress)
+        }
         switch mode {
-        case .walker: director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self))
-        case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self))
-        case .mom, .interactive: break
+        case .walker: director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self), apply: apply)
+        case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self), apply: apply)
+        case .mom, .friend, .interactive: break
         }
         lastTick = uptime()
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
@@ -130,11 +135,7 @@ final class WalkStore {
         lastTick = wall
 
         if director.isRunning {
-            director.update { key in
-                setClock(key.clock)
-                setCountdown(key.countdown)
-                setProgress(key.progress)
-            }
+            director.update()
         } else if phase != .arrived && phase != .ended {
             setClock(exactClock + dt)
             if phase == .walking || phase == .checkInDue {
@@ -305,6 +306,7 @@ final class WalkStore {
 
     /// Shows a press on a control for a moment, then runs it. Used by the demo.
     func press(_ id: String, then action: @escaping () -> Void) {
+        if director.isSeeking { action(); return }
         withAnimation(.easeOut(duration: 0.12)) { pressed = id }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             MainActor.assumeIsolated {
@@ -431,7 +433,7 @@ final class MomStore {
         started = true
         BeatLog.shared.write("ready")
         if mode == .mom {
-            director.run(track: Self.track, cues: cues())
+            director.run(track: Self.track, cues: cues()) { [weak self] key in self?.clock = key.clock }
         } else {
             phase = .missed
         }
@@ -451,7 +453,7 @@ final class MomStore {
         let dt = min(0.1, wall - lastTick)
         lastTick = wall
         if director.isRunning {
-            director.update { key in clock = key.clock }
+            director.update()
         } else {
             clock += dt
         }

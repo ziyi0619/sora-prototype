@@ -14,6 +14,7 @@ struct SORAWatchApp: App {
 /// Mei's watch during the walk. True black, and every control has a label.
 struct WatchWalkView: View {
     var store: WalkStore
+    @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 58
 
     var body: some View {
         ZStack {
@@ -57,10 +58,13 @@ struct WatchWalkView: View {
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.6))
             Text(Story.countdown(store.countdown))
-                .font(.system(size: 58, weight: .semibold))
+                .font(.system(size: timerSize, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(.white)
                 .contentTransition(.numericText())
+                .accessibilityLabel("Check-in in \(Int(store.countdown.rounded(.up)) / 60) minutes \(Int(store.countdown.rounded(.up)) % 60) seconds")
             Text("Home \(Story.clock(store.arrivalClock)) · Mom & Lia")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.6))
@@ -68,6 +72,7 @@ struct WatchWalkView: View {
             Spacer(minLength: 6)
             HStack(spacing: 6) {
                 WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
+                            hint: "Lets Mom and Lia know you're OK.",
                             pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
                 WatchHoldButton(store: store)
             }
@@ -82,12 +87,13 @@ struct WatchWalkView: View {
                 .foregroundStyle(.white)
             Text(store.phase == .missed
                  ? "Mom & Lia were told quietly at \(Story.clock(store.missedAt))."
-                 : "Tap I'm OK within \(Story.countdown(store.countdown)).")
+                 : "Tap I'm OK in the next \(Story.countdown(store.countdown)).")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green, height: 64,
+                        hint: "Lets Mom and Lia know you're OK.",
                         pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
             WatchHoldButton(store: store, height: 40, wide: true)
         }
@@ -131,6 +137,7 @@ struct WatchWalkView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             WatchButton(title: "I'm OK", systemImage: "checkmark", color: Palette.green,
+                        hint: "Lets Mom and Lia know you're OK.",
                         pressed: store.pressed == "imok") { store.imOK(fromUser: true) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -175,8 +182,10 @@ struct WatchButton: View {
     var systemImage: String
     var color: Color
     var height: CGFloat = 44
+    var hint: String = ""
     var pressed: Bool = false
     var action: () -> Void
+    @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
@@ -186,11 +195,12 @@ struct WatchButton: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: height)
+                .frame(maxWidth: .infinity, minHeight: height * scale)
                 .background(color, in: Capsule())
         }
         .buttonStyle(.plain)
         .scaleEffect(pressed ? 0.96 : 1)
+        .accessibilityHint(hint)
     }
 }
 
@@ -199,6 +209,7 @@ struct WatchHoldButton: View {
     var store: WalkStore
     var height: CGFloat = 44
     var wide: Bool = false
+    @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
 
     var body: some View {
         Text("Hold for help")
@@ -206,7 +217,7 @@ struct WatchHoldButton: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(maxWidth: .infinity, minHeight: height * scale)
             .background(Palette.coral, in: Capsule())
             .contentShape(Capsule())
             .onLongPressGesture(minimumDuration: WalkStore.holdDuration, maximumDistance: 12) {
@@ -214,6 +225,8 @@ struct WatchHoldButton: View {
                 if pressing { store.beginHold(fromUser: true) } else { store.endHold(fromUser: true) }
             }
             .accessibilityLabel("Hold for help")
+            .accessibilityHint("Touch and hold to send help quietly to Mom and Lia.")
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Send help") { store.beginHold(fromUser: true) }
     }
 }

@@ -28,7 +28,7 @@ jobs:
       - name: Show toolchain and simulators
         run: |
           mkdir -p out
-          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available; } | tee out/environment.txt
+          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available; xcrun simctl help ui; } 2>&1 | tee out/environment.txt
 
       - name: Install XcodeGen and ffmpeg
         run: brew install xcodegen ffmpeg
@@ -50,6 +50,10 @@ jobs:
       - name: Build SORA Watch for watchOS Simulator
         run: scripts/build.sh watch
 
+      - name: Accessibility audit (XCUITest)
+        continue-on-error: true
+        run: scripts/audit.sh
+
       - name: Record demos
         run: scripts/record.sh
 
@@ -58,6 +62,15 @@ jobs:
         env:
           WEBM_ALL: ${{ inputs.webm_all || false }}
         run: scripts/encode.sh
+
+      - name: Upload the accessibility audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-audit-${{ github.run_number }}
+          path: out/accessibility/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload recordings and screenshots
         if: always()

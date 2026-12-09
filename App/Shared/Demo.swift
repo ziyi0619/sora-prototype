@@ -2,7 +2,7 @@ import Foundation
 
 /// Chosen with a launch argument, for example `-demo walker`. Without one the app runs freely.
 enum DemoMode: String {
-    case walker, help, mom, interactive
+    case walker, help, mom, friend, interactive
 
     static var current: DemoMode {
         DemoMode(rawValue: UserDefaults.standard.string(forKey: "demo") ?? "") ?? .interactive
@@ -12,6 +12,8 @@ enum DemoMode: String {
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
     /// `-stills 1`: freeze the timeline at each beat until the recorder has taken its screenshot.
     static var takesStills: Bool { UserDefaults.standard.bool(forKey: "stills") }
+    /// `-seek 18.8`: jump straight to that moment of the demo and hold it (UI tests, a11y passes).
+    static var seekTo: Double { UserDefaults.standard.double(forKey: "seek") }
 }
 
 /// A clock that keeps counting while the screen is locked or the simulator is busy,
@@ -89,28 +91,49 @@ struct Cue {
     let action: () -> Void
 }
 
-/// Plays a timeline: hands back the values for this moment, then fires the cues that are due.
+/// Plays a timeline: applies the values for this moment, then fires the cues that are due.
 /// In stills mode a shot cue freezes the timeline until the recorder says it has the picture.
-/// A tap from a person stops it, and the prototype carries on from where it was.
+/// With `-seek` it jumps to one moment and holds it. A tap from a person stops it, and the
+/// prototype carries on from where it was.
 @MainActor
 final class Director {
     private(set) var isRunning = false
     private(set) var isWaiting = false // waiting for go, or for a screenshot
+    private(set) var isSeeking = false
     private var base: Double = 0
     private var segmentStart: Double?
     private var cues: [Cue] = []
     private var next = 0
     private var track = Track(keys: [])
+    private var apply: (Keyframe) -> Void = { _ in }
     private var pendingShot: String?
     private var waitingForGo = false
     private let stills = DemoMode.takesStills
 
-    func run(track: Track, cues: [Cue]) {
+    func run(track: Track, cues: [Cue], apply: @escaping (Keyframe) -> Void) {
         self.track = track
         self.cues = cues.sorted { $0.t < $1.t }
+        self.apply = apply
         next = 0
         base = 0
         isRunning = true
+        let seek = DemoMode.seekTo
+        if seek > 0 {
+            // Play every cue up to that moment at its own time, then hold.
+            isSeeking = true
+            while next < self.cues.count, self.cues[next].t <= seek {
+                let cue = self.cues[next]
+                next += 1
+                base = cue.t
+                if let key = track.sample(cue.t) { apply(key) }
+                cue.action()
+            }
+            base = seek
+            if let key = track.sample(seek) { apply(key) }
+            isSeeking = false
+            segmentStart = nil
+            return
+        }
         if DemoMode.waitsForGo {
             waitingForGo = true
             isWaiting = true
@@ -131,6 +154,7 @@ final class Director {
 
     /// A beat worth a screenshot.
     func shot(_ name: String) {
+        if isSeeking { return }
         if stills {
             freeze()
             pendingShot = name
@@ -142,7 +166,7 @@ final class Director {
 
     /// The timeline's values a little ahead of now, for announcing status bar times early.
     func peek(_ ahead: Double) -> Keyframe? {
-        guard isRunning, !isWaiting else { return nil }
+        guard isRunning, !isWaiting, segmentStart != nil else { return nil }
         return track.sample(elapsed + ahead)
     }
 
@@ -150,7 +174,7 @@ final class Director {
     /// announced this much early. The stills pass freezes for each picture, so it needs none.
     var statusLead: Double { stills ? 0 : 0.6 }
 
-    func update(_ apply: (Keyframe) -> Void) {
+    func update() {
         guard isRunning else { return }
         if waitingForGo {
             guard BeatLog.shared.consume("go") else { return }

@@ -182,6 +182,30 @@ xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 demo "$PHONE_UDID" "$PHONE_BUNDLE" walker walker "10:32"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:32"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom mom "10:37"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" friend friend "10:55"
+
+# ---------- Accessibility passes: large text and Increase Contrast ----------
+a11y_shot() { # name demo seek time
+  xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
+  status_time "$PHONE_UDID" "$4"
+  xcrun simctl launch "$PHONE_UDID" "$PHONE_BUNDLE" -demo "$2" -seek "$3" > /dev/null
+  sleep 6
+  xcrun simctl io "$PHONE_UDID" screenshot "out/accessibility/$1.png" > /dev/null 2>&1 \
+    && echo "  shot accessibility/$1" || echo "  shot accessibility/$1 FAILED"
+}
+echo "== accessibility passes"
+mkdir -p out/accessibility
+xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"
+a11y_shot walker-1-walking-ax-xl walker 2.6 "10:32"
+a11y_shot walker-3-missed-ax-xl walker 18.8 "10:37"
+a11y_shot walker-6-home-safe-ax-xl walker 42.4 "10:42"
+a11y_shot mom-4-mei-is-home-ax-xl mom 22 "10:42"
+xcrun simctl ui "$PHONE_UDID" content_size large || true
+xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
+a11y_shot walker-1-walking-increase-contrast walker 2.6 "10:32"
+a11y_shot walker-6-home-safe-increase-contrast walker 42.4 "10:42"
+xcrun simctl ui "$PHONE_UDID" increase_contrast disabled || true
+xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 xcrun simctl shutdown "$PHONE_UDID" || true
 
 # ---------- Apple Watch ----------

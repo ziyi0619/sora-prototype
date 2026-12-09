@@ -18,7 +18,9 @@ targets:
   SORA:
     type: application
     platform: iOS
-    scheme: {}
+    scheme:
+      testTargets:
+        - SORAUITests
     sources:
       - path: App/iOS
       - path: App/Shared
@@ -52,3 +54,16 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: SORA
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.ziyi0619.sora
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+  SORAUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: SORA
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ziyi0619.sora.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SORA
+        TARGETED_DEVICE_FAMILY: "1"

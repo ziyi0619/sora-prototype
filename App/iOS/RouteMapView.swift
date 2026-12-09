@@ -7,11 +7,17 @@ import UIKit
 /// trim along their length (`strokeStart`, `strokeEnd`), so the walked part fades and the arrival
 /// trim runs smoothly without rebuilding the line.
 struct RouteMap: UIViewRepresentable {
+    var path: WalkPath = Route.mei
     var progress: Double
     var trim: Double
     var ended: Bool
+    /// Show the walker as her photo (a friend's walk) instead of the "you" dot.
+    var walkerPhoto: String?
+    var walkerName = "You"
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator {
+        Coordinator(path: path, walkerPhoto: walkerPhoto, walkerName: walkerName)
+    }
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView(frame: .zero)
@@ -28,10 +34,10 @@ struct RouteMap: UIViewRepresentable {
         map.isRotateEnabled = false
         map.overrideUserInterfaceStyle = .light
         map.delegate = context.coordinator
-        map.camera = MKMapCamera(lookingAtCenter: Route.cameraCenter,
-                                 fromDistance: Route.cameraDistance,
+        map.camera = MKMapCamera(lookingAtCenter: path.cameraCenter,
+                                 fromDistance: path.cameraDistance,
                                  pitch: 0,
-                                 heading: Route.cameraHeading)
+                                 heading: path.cameraHeading)
         context.coordinator.install(on: map)
         context.coordinator.update(progress: progress, trim: trim, ended: ended)
         return map
@@ -43,10 +49,13 @@ struct RouteMap: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate {
+        private let path: WalkPath
+        private let walkerPhoto: String?
+        private let walkerName: String
         // One polyline per look; the renderers trim them.
-        private let walked = Coordinator.line("walked")
-        private let casing = Coordinator.line("casing")
-        private let ahead = Coordinator.line("ahead")
+        private let walked: MKPolyline
+        private let casing: MKPolyline
+        private let ahead: MKPolyline
         private var renderers: [String: MKPolylineRenderer] = [:]
 
         private let walker = MKPointAnnotation()
@@ -58,8 +67,18 @@ struct RouteMap: UIViewRepresentable {
         private var trim = 0.0
         private var ended = false
 
-        private static func line(_ name: String) -> MKPolyline {
-            var points = Route.points
+        init(path: WalkPath, walkerPhoto: String?, walkerName: String) {
+            self.path = path
+            self.walkerPhoto = walkerPhoto
+            self.walkerName = walkerName
+            walked = Coordinator.line("walked", path)
+            casing = Coordinator.line("casing", path)
+            ahead = Coordinator.line("ahead", path)
+            super.init()
+        }
+
+        private static func line(_ name: String, _ path: WalkPath) -> MKPolyline {
+            var points = path.points
             let line = MKPolyline(coordinates: &points, count: points.count)
             line.title = name
             return line
@@ -67,16 +86,16 @@ struct RouteMap: UIViewRepresentable {
 
         func install(on map: MKMapView) {
             map.addOverlays([walked, casing, ahead], level: .aboveRoads)
-            home.coordinate = Route.home
+            home.coordinate = path.home
             home.title = "Home"
-            places = Route.places.map { place in
+            places = path.places.map { place in
                 let pin = MKPointAnnotation()
                 pin.coordinate = place.coordinate
                 pin.title = place.name
                 return pin
             }
-            walker.coordinate = Route.coordinate(at: 0)
-            walker.title = "Mei"
+            walker.coordinate = path.coordinate(at: 0)
+            walker.title = walkerName
             map.addAnnotations(places + [home, walker])
         }
 
@@ -86,10 +105,12 @@ struct RouteMap: UIViewRepresentable {
             self.progress = progress
             self.trim = trim
             self.ended = ended
-            if moved { walker.coordinate = Route.coordinate(at: progress) }
+            if moved { walker.coordinate = path.coordinate(at: progress) }
             walkerView?.isHidden = ended
-            let heading = (Route.bearing(at: progress) - Route.cameraHeading) * .pi / 180
-            walkerView?.transform = CGAffineTransform(rotationAngle: heading)
+            if walkerPhoto == nil {
+                let heading = (path.bearing(at: progress) - path.cameraHeading) * .pi / 180
+                walkerView?.transform = CGAffineTransform(rotationAngle: heading)
+            }
             if changed { applyStrokes() }
         }
 
@@ -133,8 +154,10 @@ struct RouteMap: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let pin = annotation as? MKPointAnnotation else { return nil }
             if pin === walker {
-                let view = HostedAnnotationView(annotation: pin, content: AnyView(WalkerDot(heading: 0)),
-                                                size: CGSize(width: 44, height: 44))
+                let content = walkerPhoto.map { AnyView(PhotoPin(name: $0)) } ?? AnyView(WalkerDot(heading: 0))
+                let view = HostedAnnotationView(annotation: pin, content: content,
+                                                size: CGSize(width: 44, height: 44),
+                                                label: walkerName)
                 view.isHidden = ended
                 walkerView = view
                 return view
@@ -143,14 +166,16 @@ struct RouteMap: UIViewRepresentable {
                 // The house circle sits on the point; the word Home hangs below it.
                 return HostedAnnotationView(annotation: pin, content: AnyView(HomeMarker()),
                                             size: CGSize(width: 64, height: 52),
-                                            anchor: CGPoint(x: 0.5, y: 14.0 / 52.0))
+                                            anchor: CGPoint(x: 0.5, y: 14.0 / 52.0),
+                                            label: "Home")
             }
             let name = pin.title ?? ""
             return HostedAnnotationView(annotation: pin,
                                         content: AnyView(PlaceLabel(name: name)
                                             .frame(width: 140, alignment: .leading)),
                                         size: CGSize(width: 140, height: 20),
-                                        anchor: CGPoint(x: 3.0 / 140.0, y: 0.5))
+                                        anchor: CGPoint(x: 3.0 / 140.0, y: 0.5),
+                                        label: "\(name), open now")
         }
     }
 }
@@ -160,7 +185,7 @@ final class HostedAnnotationView: MKAnnotationView {
     private let host: UIHostingController<AnyView>
 
     init(annotation: MKAnnotation?, content: AnyView, size: CGSize,
-         anchor: CGPoint = CGPoint(x: 0.5, y: 0.5)) {
+         anchor: CGPoint = CGPoint(x: 0.5, y: 0.5), label: String) {
         host = UIHostingController(rootView: content)
         super.init(annotation: annotation, reuseIdentifier: nil)
         host.view.backgroundColor = .clear
@@ -172,6 +197,9 @@ final class HostedAnnotationView: MKAnnotationView {
         collisionMode = .none
         displayPriority = .required
         canShowCallout = false
+        isAccessibilityElement = true
+        accessibilityLabel = label
+        host.view.accessibilityElementsHidden = true
     }
 
     @available(*, unavailable)
