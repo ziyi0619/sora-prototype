@@ -61,6 +61,11 @@ if (now.hour, now.minute) != (h % 12 + 12, m):
   # Already on that minute: leave the clock alone so it never steps backwards.
   [ -z "$stamp" ] && return 0
   sudo date -u "$stamp" > /dev/null || echo "  (could not set the Mac clock to $1)"
+  # Tell the watch the clock changed so its time redraws now, not at the next minute.
+  if [ -n "${WATCH_UDID:-}" ]; then
+    xcrun simctl spawn "$WATCH_UDID" notifyutil -p com.apple.system.clock_set > /dev/null 2>&1 || true
+    xcrun simctl spawn "$WATCH_UDID" notifyutil -p SignificantTimeChangeNotification > /dev/null 2>&1 || true
+  fi
 }
 mac_clock_off() {
   CLOCK=status

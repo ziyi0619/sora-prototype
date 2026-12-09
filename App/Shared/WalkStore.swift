@@ -75,6 +75,8 @@ final class WalkStore {
     @ObservationIgnored private var confirmedAt: Double?
     @ObservationIgnored private var loggedMinute = -1
     @ObservationIgnored private var started = false
+    /// The exact story time. `clock` follows it in half-second steps so screens redraw only when needed.
+    @ObservationIgnored private var exactClock: Double = Story.walking
 
     init(mode: DemoMode, surface: String) {
         self.mode = mode
@@ -129,21 +131,22 @@ final class WalkStore {
 
         if director.isRunning {
             director.update { key in
-                clock = key.clock
-                countdown = key.countdown
-                progress = key.progress
+                setClock(key.clock)
+                setCountdown(key.countdown)
+                setProgress(key.progress)
             }
         } else if phase != .arrived && phase != .ended {
-            clock += dt
+            setClock(exactClock + dt)
             if phase == .walking || phase == .checkInDue {
-                countdown = max(0, countdown - dt)
-                if phase == .walking && countdown <= 30 { checkInDue() }
-                if countdown <= 0 { miss() }
+                setCountdown(max(0, exactCountdown - dt))
+                if phase == .walking && exactCountdown <= 30 { checkInDue() }
+                if exactCountdown <= 0 { miss() }
             }
             if phase != .missed {
-                progress = min(1, progress + dt / Route.walkSeconds)
-                arrivalClock = clock + (1 - progress) * Route.walkSeconds
-                if progress >= 1 { arrive() }
+                setProgress(min(1, exactProgress + dt / Route.walkSeconds))
+                let eta = exactClock + (1 - exactProgress) * Route.walkSeconds
+                if abs(eta - arrivalClock) >= 30 { arrivalClock = eta }
+                if exactProgress >= 1 { arrive() }
             }
         }
         let t = now
@@ -153,11 +156,30 @@ final class WalkStore {
         logMinuteIfNeeded()
     }
 
+    // Publish only changes a person could see, so the map and sheet redraw as little as possible.
+    @ObservationIgnored private var exactCountdown: Double = Story.checkInInterval
+    @ObservationIgnored private var exactProgress: Double = Route.progress(at: Story.walking)
+
+    private func setClock(_ t: Double) {
+        exactClock = t
+        if abs(t - clock) >= 0.5 { clock = t }
+    }
+
+    private func setCountdown(_ c: Double) {
+        exactCountdown = c
+        if abs(c - countdown) >= 0.25 || (c <= 0 && countdown > 0) { countdown = c }
+    }
+
+    private func setProgress(_ p: Double) {
+        exactProgress = p
+        if abs(p - progress) >= 0.0004 || (p >= 1 && progress < 1) { progress = p }
+    }
+
     private func logMinuteIfNeeded() {
-        let minute = Int(clock) / 60
+        let minute = Int(exactClock) / 60
         if minute != loggedMinute {
             loggedMinute = minute
-            BeatLog.shared.write("time \(Story.clock(clock))")
+            BeatLog.shared.write("time \(Story.clock(exactClock))")
         }
     }
 
@@ -171,7 +193,7 @@ final class WalkStore {
 
     func miss() {
         guard phase == .walking || phase == .checkInDue else { return }
-        missedAt = clock
+        missedAt = exactClock
         phase = .missed
         Haptics.warning()
     }
@@ -179,8 +201,8 @@ final class WalkStore {
     func imOK(fromUser: Bool = false) {
         if fromUser { takeOver() }
         guard phase == .checkInDue || phase == .missed || phase == .helpSent else { return }
-        okAt = clock
-        countdown = Story.checkInInterval
+        okAt = exactClock
+        setCountdown(Story.checkInInterval)
         endHold()
         phase = .confirmed
         confirmedAt = now
@@ -243,8 +265,8 @@ final class WalkStore {
     func arrive() {
         guard phase != .arrived && phase != .ended else { return }
         endHold()
-        progress = 1
-        arrivalClock = clock
+        setProgress(1)
+        arrivalClock = exactClock
         phase = .arrived
         arrivedAt = now
         Haptics.success()
@@ -295,9 +317,10 @@ final class WalkStore {
     func restart() {
         takeOver()
         phase = .walking
+        setClock(Story.walking)
         clock = Story.walking
-        countdown = Story.checkInInterval
-        progress = Route.progress(at: Story.walking)
+        setCountdown(Story.checkInInterval)
+        setProgress(Route.progress(at: Story.walking))
         arrivalClock = Story.arrival
         trim = 0
         arrivedAt = nil
@@ -309,12 +332,12 @@ final class WalkStore {
     func skipToCheckIn() {
         takeOver()
         if phase != .walking { restart() }
-        countdown = 3
+        setCountdown(3)
     }
 
     func skipToArrival() {
         takeOver()
-        clock = Story.arrival
+        setClock(Story.arrival)
         arrive()
     }
 }
