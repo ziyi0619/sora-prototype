@@ -7,27 +7,46 @@ enum DemoMode: String {
     static var current: DemoMode {
         DemoMode(rawValue: UserDefaults.standard.string(forKey: "demo") ?? "") ?? .interactive
     }
+
+    /// `-sync 1`: wait for the recorder's go signal before the timeline starts.
+    static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
+    /// `-stills 1`: freeze the timeline at each beat until the recorder has taken its screenshot.
+    static var takesStills: Bool { UserDefaults.standard.bool(forKey: "stills") }
 }
+
+/// A clock that keeps counting while the screen is locked or the simulator is busy,
+/// and never jumps if the system time changes.
+func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
 /// Writes one line per event to Documents/beats.log. The recorder in CI follows this file:
 /// `time 10:37` sets the status bar, `shot <name>` takes a screenshot, `end` stops the video.
 final class BeatLog {
     static let shared = BeatLog()
     private let url: URL
-    private let started = Date()
+    let folder: URL
     private let lock = NSLock()
 
     private init() {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        url = dir.appendingPathComponent("beats.log")
+        folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        url = folder.appendingPathComponent("beats.log")
         FileManager.default.createFile(atPath: url.path, contents: Data())
     }
 
+    /// True once the recorder has dropped a file with this name next to the log, which is then removed.
+    func consume(_ name: String) -> Bool {
+        let path = folder.appendingPathComponent(name).path
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        try? FileManager.default.removeItem(atPath: path)
+        return true
+    }
+
+    /// Each line starts with the wall-clock time, which the simulator shares with the Mac,
+    /// so the recorder can line beats up with its video.
     func write(_ event: String) {
         lock.lock()
         defer { lock.unlock() }
-        let line = String(format: "%.2f ", Date().timeIntervalSince(started)) + event + "\n"
+        let line = String(format: "%.3f ", Date().timeIntervalSince1970) + event + "\n"
         guard let data = line.data(using: .utf8),
               let handle = try? FileHandle(forWritingTo: url) else { return }
         handle.seekToEndOfFile()
@@ -70,36 +89,76 @@ struct Cue {
     let action: () -> Void
 }
 
-/// Plays a timeline: fires cues on time and hands back the sampled values.
+/// Plays a timeline: hands back the values for this moment, then fires the cues that are due.
+/// In stills mode a shot cue freezes the timeline until the recorder says it has the picture.
 /// A tap from a person stops it, and the prototype carries on from where it was.
 @MainActor
 final class Director {
     private(set) var isRunning = false
-    private var start = Date()
+    private(set) var isWaiting = false // waiting for go, or for a screenshot
+    private var base: Double = 0
+    private var segmentStart: Double?
     private var cues: [Cue] = []
     private var next = 0
     private var track = Track(keys: [])
+    private var pendingShot: String?
+    private var waitingForGo = false
+    private let stills = DemoMode.takesStills
 
     func run(track: Track, cues: [Cue]) {
         self.track = track
         self.cues = cues.sorted { $0.t < $1.t }
         next = 0
-        start = Date()
+        base = 0
         isRunning = true
+        if DemoMode.waitsForGo {
+            waitingForGo = true
+            isWaiting = true
+            segmentStart = nil
+        } else {
+            BeatLog.shared.write("go")
+            segmentStart = uptime()
+        }
     }
 
     func stop() { isRunning = false }
 
-    var elapsed: Double { Date().timeIntervalSince(start) }
+    /// Seconds of timeline played so far, not counting the frozen moments.
+    var elapsed: Double { base + (segmentStart.map { uptime() - $0 } ?? 0) }
 
-    func update() -> Keyframe? {
-        guard isRunning else { return nil }
+    private func freeze() { base = elapsed; segmentStart = nil; isWaiting = true }
+    private func resume() { segmentStart = uptime(); isWaiting = false }
+
+    /// A beat worth a screenshot.
+    func shot(_ name: String) {
+        if stills {
+            freeze()
+            pendingShot = name
+            BeatLog.shared.write("shot \(name)")
+        } else {
+            BeatLog.shared.write("mark \(name)")
+        }
+    }
+
+    func update(_ apply: (Keyframe) -> Void) {
+        guard isRunning else { return }
+        if waitingForGo {
+            guard BeatLog.shared.consume("go") else { return }
+            waitingForGo = false
+            BeatLog.shared.write("go")
+            resume()
+        }
+        if let name = pendingShot {
+            guard BeatLog.shared.consume("ack-\(name)") else { return }
+            pendingShot = nil
+            resume()
+        }
         let now = elapsed
-        while isRunning, next < cues.count, cues[next].t <= now {
+        if let key = track.sample(now) { apply(key) }
+        while isRunning, !isWaiting, next < cues.count, cues[next].t <= now {
             let cue = cues[next]
             next += 1
             cue.action()
         }
-        return isRunning ? track.sample(now) : nil
     }
 }

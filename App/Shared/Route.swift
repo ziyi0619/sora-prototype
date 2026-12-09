@@ -38,8 +38,9 @@ enum Route {
 
     /// The map is turned so the avenues run straight up the screen.
     static let cameraHeading: Double = 29
-    static let cameraCenter = CLLocationCoordinate2D(latitude: 40.7831073, longitude: -73.9778016)
-    static let cameraDistance: Double = 2000
+    /// Framed so W 78th St to Home sits between the top card and the sheet.
+    static let cameraCenter = CLLocationCoordinate2D(latitude: 40.7810796, longitude: -73.9783126)
+    static let cameraDistance: Double = 3000
 
     // MARK: Geometry
 

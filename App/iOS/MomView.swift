@@ -196,7 +196,6 @@ struct MeiIsHomeView: View {
             .buttonStyle(.glassProminent)
             .tint(Palette.indigo)
             .controlSize(.large)
-            .disabled(store.loveSent)
         }
         .padding(.horizontal, 24)
         .padding(.top, 72)

@@ -368,7 +368,6 @@ struct WalkSheet: View {
             .tint(Palette.indigo)
             .controlSize(.large)
             .scaleEffect(store.pressed == "love" ? 0.97 : 1)
-            .disabled(store.loveSent)
         }
     }
 }

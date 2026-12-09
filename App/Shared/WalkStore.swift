@@ -68,11 +68,11 @@ final class WalkStore {
 
     @ObservationIgnored private let director = Director()
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var lastTick = Date()
-    @ObservationIgnored private var holdStarted: Date?
+    @ObservationIgnored private var lastTick = uptime()
+    @ObservationIgnored private var holdStarted: Double?
     @ObservationIgnored private var holdTicks = 0
-    @ObservationIgnored private var arrivedAt: Date?
-    @ObservationIgnored private var confirmedAt: Date?
+    @ObservationIgnored private var arrivedAt: Double?
+    @ObservationIgnored private var confirmedAt: Double?
     @ObservationIgnored private var loggedMinute = -1
     @ObservationIgnored private var started = false
 
@@ -82,6 +82,13 @@ final class WalkStore {
     }
 
     var isDemoRunning: Bool { director.isRunning }
+    /// The demo's own clock while it plays (it freezes for screenshots), real time otherwise.
+    private var now: Double { director.isRunning ? director.elapsed : uptime() }
+
+    /// A beat worth a screenshot, named for the recorder.
+    func shot(_ name: String) {
+        director.shot(surface == "watch" ? "watch-\(name)" : name)
+    }
     var minutesToHome: Int { Story.minutes(from: clock, to: arrivalClock) }
     var milesToTurn: Double { Route.milesToTurn(from: progress) }
     var isPastTurn: Bool { Route.isPastTurn(progress) }
@@ -99,7 +106,7 @@ final class WalkStore {
         case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self))
         case .mom, .interactive: break
         }
-        lastTick = Date()
+        lastTick = uptime()
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -116,14 +123,16 @@ final class WalkStore {
     }
 
     private func tick() {
-        let now = Date()
-        let dt = min(0.1, now.timeIntervalSince(lastTick))
-        lastTick = now
+        let wall = uptime()
+        let dt = min(0.1, wall - lastTick)
+        lastTick = wall
 
-        if let key = director.update() {
-            clock = key.clock
-            countdown = key.countdown
-            progress = key.progress
+        if director.isRunning {
+            director.update { key in
+                clock = key.clock
+                countdown = key.countdown
+                progress = key.progress
+            }
         } else if phase != .arrived && phase != .ended {
             clock += dt
             if phase == .walking || phase == .checkInDue {
@@ -137,9 +146,10 @@ final class WalkStore {
                 if progress >= 1 { arrive() }
             }
         }
-        updateHold(now)
-        updateConfirmation(now)
-        updateArrival(now)
+        let t = now
+        updateHold(t)
+        updateConfirmation(t)
+        updateArrival(t)
         logMinuteIfNeeded()
     }
 
@@ -173,7 +183,7 @@ final class WalkStore {
         countdown = Story.checkInInterval
         endHold()
         phase = .confirmed
-        confirmedAt = Date()
+        confirmedAt = now
         Haptics.success()
     }
 
@@ -183,9 +193,9 @@ final class WalkStore {
         phase = .walking
     }
 
-    private func updateConfirmation(_ now: Date) {
+    private func updateConfirmation(_ t: Double) {
         guard phase == .confirmed, let at = confirmedAt, !director.isRunning else { return }
-        if now.timeIntervalSince(at) >= 2.2 { resumeWalking() }
+        if t - at >= 2.2 { resumeWalking() }
     }
 
     // MARK: Hold for help
@@ -194,7 +204,7 @@ final class WalkStore {
         if fromUser { takeOver() }
         guard canHold, !isHolding else { return }
         isHolding = true
-        holdStarted = Date()
+        holdStarted = now
         holdTicks = 0
         holdFraction = 0
         Haptics.holdBegan()
@@ -207,9 +217,9 @@ final class WalkStore {
         withAnimation(.easeOut(duration: 0.25)) { holdFraction = 0 }
     }
 
-    private func updateHold(_ now: Date) {
+    private func updateHold(_ t: Double) {
         guard isHolding, let s = holdStarted else { return }
-        let elapsed = now.timeIntervalSince(s)
+        let elapsed = t - s
         holdFraction = min(1, elapsed / Self.holdDuration)
         let ticks = Int(elapsed / 0.5)
         if ticks > holdTicks {
@@ -236,7 +246,7 @@ final class WalkStore {
         progress = 1
         arrivalClock = clock
         phase = .arrived
-        arrivedAt = Date()
+        arrivedAt = now
         Haptics.success()
     }
 
@@ -244,12 +254,12 @@ final class WalkStore {
         if fromUser { takeOver() }
         endHold()
         phase = .ended
-        arrivedAt = Date()
+        arrivedAt = now
     }
 
-    private func updateArrival(_ now: Date) {
+    private func updateArrival(_ t: Double) {
         guard let at = arrivedAt, trim < 1 else { return }
-        let u = min(1, max(0, now.timeIntervalSince(at) - 0.3) / Self.trimDuration)
+        let u = min(1, max(0, t - at - 0.3) / Self.trimDuration)
         // Ease in and out so the line starts and finishes gently.
         trim = u < 0.5 ? 4 * u * u * u : 1 - pow(-2 * u + 2, 3) / 2
     }
@@ -258,6 +268,7 @@ final class WalkStore {
 
     func sendLove(fromUser: Bool = false) {
         if fromUser { takeOver() }
+        guard !loveSent else { return }
         loveSent = true
         Haptics.success()
     }
@@ -315,7 +326,7 @@ enum DemoScripts {
     static let p79 = Route.progress(at: Story.due)
 
     static func shot(_ store: WalkStore, _ name: String) -> () -> Void {
-        { BeatLog.shared.write("shot \(store.surface == "watch" ? "watch-" : "")\(name)") }
+        { store.shot(name) }
     }
 
     // walking 10:34 → check-in due → missed 10:37 → I'm OK 10:38 → walking → home 10:42
@@ -384,7 +395,7 @@ final class MomStore {
     let mode: DemoMode
     @ObservationIgnored private let director = Director()
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var lastTick = uptime()
     @ObservationIgnored private var loggedMinute = -1
     @ObservationIgnored private var started = false
 
@@ -400,7 +411,7 @@ final class MomStore {
             phase = .missed
         }
         logMinute()
-        lastTick = Date()
+        lastTick = uptime()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -411,10 +422,14 @@ final class MomStore {
     func takeOver() { director.stop() }
 
     private func tick() {
-        let now = Date()
-        let dt = min(0.1, now.timeIntervalSince(lastTick))
-        lastTick = now
-        if let key = director.update() { clock = key.clock } else { clock += dt }
+        let wall = uptime()
+        let dt = min(0.1, wall - lastTick)
+        lastTick = wall
+        if director.isRunning {
+            director.update { key in clock = key.clock }
+        } else {
+            clock += dt
+        }
         logMinute()
     }
 
@@ -467,7 +482,7 @@ final class MomStore {
     ])
 
     private func cues() -> [Cue] {
-        func shot(_ name: String) -> () -> Void { { BeatLog.shared.write("shot \(name)") } }
+        func shot(_ name: String) -> () -> Void { { [weak self] in self?.director.shot(name) } }
         return [
             Cue(t: 1.0, action: { [weak self] in self?.advance(to: .missed) }),
             Cue(t: 3.8, action: shot("mom-1-missed-check-in")),
