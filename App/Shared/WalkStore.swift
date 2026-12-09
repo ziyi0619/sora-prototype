@@ -376,7 +376,7 @@ enum DemoScripts {
         [
             Cue(t: 2.6, action: shot(s, "walker-1-walking")),
             Cue(t: 9.0, action: { s.checkInDue() }),
-            Cue(t: 11.8, action: shot(s, "walker-2-check-in-due")),
+            Cue(t: 9.7, action: shot(s, "walker-2-check-in-due")), // 0:28 left
             Cue(t: 15.5, action: { s.miss() }),
             Cue(t: 18.8, action: shot(s, "walker-3-missed")),
             Cue(t: 22.4, action: { s.press("imok") { s.imOK() } }),

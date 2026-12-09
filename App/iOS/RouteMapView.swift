@@ -85,6 +85,10 @@ struct RouteMap: UIViewRepresentable {
         }
 
         func install(on map: MKMapView) {
+            var block = Route.museumBlock
+            let museum = MKPolygon(coordinates: &block, count: block.count)
+            museum.title = "museum"
+            map.addOverlay(museum, level: .aboveRoads)
             map.addOverlays([walked, casing, ahead], level: .aboveRoads)
             home.coordinate = path.home
             home.title = "Home"
@@ -131,6 +135,12 @@ struct RouteMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let block = overlay as? MKPolygon {
+                let r = MKPolygonRenderer(polygon: block)
+                r.fillColor = UIColor(red: 229 / 255, green: 243 / 255, blue: 224 / 255, alpha: 1) // the map's park green
+                r.strokeColor = .clear
+                return r
+            }
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let r = MKPolylineRenderer(polyline: line)
             r.lineCap = .round

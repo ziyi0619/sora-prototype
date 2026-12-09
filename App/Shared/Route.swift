@@ -124,6 +124,23 @@ enum Route {
         cameraCenter: .init(latitude: 40.7818455, longitude: -73.9764537),
         cameraDistance: 3300)
 
+    /// The American Museum of Natural History block (W 77th to W 81st St, Columbus Ave to
+    /// Central Park West). MapKit draws the museum as a coloured 3D model even on a flat,
+    /// muted map with buildings off, so the map covers it in the park's own green.
+    static let museumBlock: [CLLocationCoordinate2D] = {
+        let corners: [CLLocationCoordinate2D] = [
+            .init(latitude: 40.7806719, longitude: -73.9764438), // W 77th St & Columbus Ave
+            .init(latitude: 40.7832589, longitude: -73.9745499), // W 81st St & Columbus Ave
+            .init(latitude: 40.7820696, longitude: -73.9717126), // W 81st St & Central Park West
+            .init(latitude: 40.7794826, longitude: -73.9736065), // W 77th St & Central Park West
+        ]
+        // Pull each corner a little toward the middle so the streets around it stay visible.
+        let lat = corners.map(\.latitude).reduce(0, +) / 4
+        let lon = corners.map(\.longitude).reduce(0, +) / 4
+        return corners.map { .init(latitude: $0.latitude + (lat - $0.latitude) * 0.07,
+                                   longitude: $0.longitude + (lon - $0.longitude) * 0.07) }
+    }()
+
     // Mei's walk, used across the app.
     static var points: [CLLocationCoordinate2D] { mei.points }
     static var home: CLLocationCoordinate2D { mei.home }

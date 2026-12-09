@@ -45,7 +45,7 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     func testWalkerWalking() throws { try audit("walker-walking", ["-demo", "walker", "-seek", "2.6"]) }
-    func testWalkerCheckInDue() throws { try audit("walker-check-in-due", ["-demo", "walker", "-seek", "11.8"]) }
+    func testWalkerCheckInDue() throws { try audit("walker-check-in-due", ["-demo", "walker", "-seek", "9.7"]) }
     func testWalkerMissed() throws { try audit("walker-missed", ["-demo", "walker", "-seek", "18.8"]) }
     func testWalkerHomeSafe() throws { try audit("walker-home-safe", ["-demo", "walker", "-seek", "42.4"]) }
     func testHelpSent() throws { try audit("help-sent", ["-demo", "help", "-seek", "7.4"]) }
