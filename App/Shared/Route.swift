@@ -100,9 +100,9 @@ enum Route {
         ],
         turnIndex: 12,
         turnText: "Right on W 84th St",
-        // Framed so the walk from W 78th St to Home sits between the top card and the sheet.
-        cameraCenter: .init(latitude: 40.7823085, longitude: -73.9795077),
-        cameraDistance: 3300)
+        // Framed so the walk from W 75th St (10:32) to Home sits between the top card and the sheet.
+        cameraCenter: .init(latitude: 40.7800763, longitude: -73.9801520),
+        cameraDistance: 4100)
 
     /// Ana, later that night: north on Columbus Ave from W 77th St, right on W 85th St, home.
     static let ana = WalkPath(
