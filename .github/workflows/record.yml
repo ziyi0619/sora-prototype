@@ -35,6 +35,10 @@ jobs:
         run: |
           scripts/pick-sims.sh | tee -a out/environment.txt >> "$GITHUB_ENV"
 
+      # Boot the iPhone now so first-boot banners come and go while the apps build.
+      - name: Boot the iPhone early
+        run: xcrun simctl boot "$PHONE_UDID"
+
       - name: Build SORA for iPhone Simulator
         run: scripts/build.sh ios
 

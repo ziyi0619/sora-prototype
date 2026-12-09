@@ -27,18 +27,6 @@ struct WatchWalkView: View {
                 holding.allowsHitTesting(false)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            // Story time. The watch Simulator can't override its clock, so the system one is hidden.
-            Text(Story.clock(store.clock))
-                .font(.system(size: 15, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.trailing, 14)
-                .padding(.top, 2)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
-        .persistentSystemOverlays(.hidden)
         .animation(.smooth(duration: 0.35), value: store.phase)
         .animation(.smooth(duration: 0.25), value: store.isHolding)
         .onAppear { store.start() }

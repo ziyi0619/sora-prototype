@@ -11,7 +11,7 @@ for dir in out/*/; do
     -c:v libx264 -preset medium -crf 18 -profile:v high -pix_fmt yuv420p -color_range tv \
     -movflags +faststart "$dir/$name.mp4"
   ffmpeg -hide_banner -loglevel error -y -ss "$trim" -i "$dir/raw.mp4" -an -vf "$vf" \
-    -c:v libvpx-vp9 -b:v 0 -crf 31 -row-mt 1 -deadline good -cpu-used 4 -pix_fmt yuv420p -color_range tv \
+    -c:v libvpx-vp9 -b:v 0 -crf 31 -row-mt 1 -tile-columns 2 -deadline good -cpu-used 5 -pix_fmt yuv420p -color_range tv \
     "$dir/$name.webm"
   for f in "$dir/$name.mp4" "$dir/$name.webm"; do
     ffprobe -v error -select_streams v:0 \

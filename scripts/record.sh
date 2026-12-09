@@ -27,10 +27,47 @@ status_full() {
     > /dev/null 2>&1 || status_time "$1" "$2"
 }
 STATUS_OK=1
+CLOCK=status # "status": simctl status bar override; "mac": move the Mac's own clock (watch)
 status_time() {
+  if [ "$CLOCK" = mac ]; then mac_time "$2"; return; fi
   [ $STATUS_OK -eq 1 ] || return 0
   xcrun simctl status_bar "$1" override --time "$2" > /dev/null 2>&1 \
     || { echo "  (status bar override not supported on this device; skipping it from now on)"; STATUS_OK=0; }
+}
+
+# The watch Simulator has no status bar override and shows the Mac's time. For the watch passes
+# the runner's Mac goes into a time zone where it is 10 PM, and its minutes follow the story.
+# Every jump stays within the hour, and the clock is put back afterwards.
+MAC_TZ=""
+mac_clock_on() {
+  local off=$(( (22 - 10#$(date -u +%H) + 24) % 24 ))
+  [ $off -gt 14 ] && off=$((off - 24))
+  if [ $off -gt 0 ]; then MAC_TZ="Etc/GMT-$off"; elif [ $off -lt 0 ]; then MAC_TZ="Etc/GMT+$((-off))"; else MAC_TZ="Etc/GMT"; fi
+  ORIGINAL_TZ=$(readlink /etc/localtime)
+  sudo systemsetup -setusingnetworktime off > /dev/null 2>&1 || true
+  sudo ln -sf "/usr/share/zoneinfo/$MAC_TZ" /etc/localtime
+  CLOCK=mac
+  echo "Mac clock: time zone $MAC_TZ, minutes follow the story"
+}
+mac_time() { # 10:34 -> 10:34 PM in MAC_TZ
+  local stamp
+  stamp=$(TZ="$MAC_TZ" python3 -c "
+import datetime
+h, m = map(int, '$1'.split(':'))
+now = datetime.datetime.now().astimezone()
+if (now.hour, now.minute) != (h % 12 + 12, m):
+    t = now.replace(hour=h % 12 + 12, minute=m, second=1, microsecond=0)
+    print(t.astimezone(datetime.timezone.utc).strftime('%m%d%H%M%Y.%S'))")
+  # Already on that minute: leave the clock alone so it never steps backwards.
+  [ -z "$stamp" ] && return 0
+  sudo date -u "$stamp" > /dev/null || echo "  (could not set the Mac clock to $1)"
+}
+mac_clock_off() {
+  CLOCK=status
+  sudo ln -sf "${ORIGINAL_TZ:-/usr/share/zoneinfo/UTC}" /etc/localtime
+  sudo sntp -sS time.apple.com > /dev/null 2>&1 || true
+  sudo systemsetup -setusingnetworktime on > /dev/null 2>&1 || true
+  echo "Mac clock restored: $(date -u)"
 }
 
 pass() { # udid bundle demo name video|stills first-time
@@ -66,8 +103,10 @@ pass() { # udid bundle demo name video|stills first-time
   sleep 2.5
   touch "$docs/go"
 
-  local n=0 ended=0 start=$SECONDS go="" line epoch event value
-  while [ $ended -eq 0 ] && [ $((SECONDS - start)) -lt 240 ]; do
+  # Count loops rather than read the clock: on the watch the Mac's clock moves with the story.
+  local n=0 ended=0 loops=0 go="" line epoch event value
+  while [ $ended -eq 0 ] && [ $loops -lt 3600 ]; do
+    loops=$((loops + 1))
     if [ -f "$log" ]; then
       while IFS= read -r line; do
         n=$((n + 1))
@@ -125,9 +164,10 @@ xcrun simctl shutdown "$PHONE_UDID" || true
 
 # ---------- Apple Watch ----------
 STATUS_OK=1
+mac_clock_on
+mac_time "10:34"
 echo "Booting $WATCH_NAME ($WATCH_OS) $WATCH_UDID"
 boot "$WATCH_UDID"
-status_full "$WATCH_UDID" "10:34"
 xcrun simctl install "$WATCH_UDID" "$WATCH_APP"
 xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null
 sleep 12
@@ -136,6 +176,7 @@ xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
 demo "$WATCH_UDID" "$WATCH_BUNDLE" walker watch-walker "10:34"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
 xcrun simctl shutdown "$WATCH_UDID" || true
+mac_clock_off
 
 echo "Screens:"
 find out -name '*.png' | sort
