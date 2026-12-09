@@ -1,0 +1,58 @@
+name: Build and record
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: record-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain and simulators
+        run: |
+          mkdir -p out
+          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available; } | tee out/environment.txt
+
+      - name: Install XcodeGen and ffmpeg
+        run: brew install xcodegen ffmpeg
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Create simulators
+        run: |
+          scripts/pick-sims.sh | tee -a out/environment.txt >> "$GITHUB_ENV"
+
+      - name: Build SORA for iPhone Simulator
+        run: scripts/build.sh ios
+
+      - name: Build SORA Watch for watchOS Simulator
+        run: scripts/build.sh watch
+
+      - name: Record demos
+        run: scripts/record.sh
+
+      - name: Encode WebM and H.264
+        if: always()
+        run: scripts/encode.sh
+
+      - name: Upload recordings and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sora-recordings-${{ github.run_number }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30

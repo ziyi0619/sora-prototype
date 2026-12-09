@@ -1,0 +1,54 @@
+name: SORA
+options:
+  bundleIdPrefix: com.ziyi0619
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_PREVIEWS: YES
+targets:
+  SORA:
+    type: application
+    platform: iOS
+    scheme: {}
+    sources:
+      - path: App/iOS
+      - path: App/Shared
+    settings:
+      base:
+        PRODUCT_NAME: SORA
+        PRODUCT_BUNDLE_IDENTIFIER: com.ziyi0619.sora
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SORA
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Light
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+  SORA Watch:
+    type: application
+    platform: watchOS
+    scheme: {}
+    sources:
+      - path: App/Watch
+      - path: App/Shared
+    settings:
+      base:
+        PRODUCT_NAME: SORA Watch
+        PRODUCT_BUNDLE_IDENTIFIER: com.ziyi0619.sora.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Watch-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: SORA
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.ziyi0619.sora
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES

@@ -1,0 +1,483 @@
+import SwiftUI
+import Observation
+#if os(iOS)
+import UIKit
+#elseif os(watchOS)
+import WatchKit
+#endif
+
+/// Haptics for phone and watch. Each beat of the hold gets a little stronger.
+@MainActor
+enum Haptics {
+    static func holdBegan() { play(.light) }
+    static func holdTick(_ n: Int) { play(n >= 2 ? .heavy : .medium) }
+    static func helpSent() { play(.heavy); notify(.success) }
+    static func warning() { notify(.warning) }
+    static func success() { notify(.success) }
+    static func tap() { play(.light) }
+
+    enum Weight { case light, medium, heavy }
+    enum Note { case success, warning }
+
+    private static func play(_ weight: Weight) {
+        #if os(iOS)
+        let style: UIImpactFeedbackGenerator.FeedbackStyle = weight == .light ? .light : (weight == .medium ? .medium : .heavy)
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        #elseif os(watchOS)
+        WKInterfaceDevice.current().play(weight == .heavy ? .directionUp : .click)
+        #endif
+    }
+
+    private static func notify(_ note: Note) {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(note == .success ? .success : .warning)
+        #elseif os(watchOS)
+        WKInterfaceDevice.current().play(note == .success ? .success : .notification)
+        #endif
+    }
+}
+
+/// Everything Mei's phone and watch show during a walk. The demo timeline and a person's taps
+/// both go through the same methods, so a recording and a hands-on try behave the same way.
+@MainActor
+@Observable
+final class WalkStore {
+    enum Phase: Equatable { case walking, checkInDue, missed, confirmed, helpSent, arrived, ended }
+
+    var phase: Phase = .walking
+    var clock: Double = Story.walking
+    var countdown: Double = Story.checkInInterval
+    var progress: Double = Route.progress(at: Story.walking)
+    /// How much of the walked line has been trimmed away after arrival, 0 to 1.
+    var trim: Double = 0
+    var holdFraction: Double = 0
+    var isHolding = false
+    var missedAt: Double = Story.missed
+    var okAt: Double = Story.imOK
+    var arrivalClock: Double = Story.arrival
+    var loveSent = false
+    var lastReply: String?
+    /// A control the demo is pressing, so the recording shows the press.
+    var pressed: String?
+
+    static let holdDuration: Double = 1.5
+    static let trimDuration: Double = 1.6
+
+    let mode: DemoMode
+    let surface: String // "phone" or "watch", used in screenshot names
+
+    @ObservationIgnored private let director = Director()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var holdStarted: Date?
+    @ObservationIgnored private var holdTicks = 0
+    @ObservationIgnored private var arrivedAt: Date?
+    @ObservationIgnored private var confirmedAt: Date?
+    @ObservationIgnored private var loggedMinute = -1
+    @ObservationIgnored private var started = false
+
+    init(mode: DemoMode, surface: String) {
+        self.mode = mode
+        self.surface = surface
+    }
+
+    var isDemoRunning: Bool { director.isRunning }
+    var minutesToHome: Int { Story.minutes(from: clock, to: arrivalClock) }
+    var milesToTurn: Double { Route.milesToTurn(from: progress) }
+    var isPastTurn: Bool { Route.isPastTurn(progress) }
+    var canHold: Bool { phase == .walking || phase == .checkInDue || phase == .missed }
+
+    // MARK: Running
+
+    func start() {
+        guard !started else { return }
+        started = true
+        BeatLog.shared.write("ready")
+        logMinuteIfNeeded()
+        switch mode {
+        case .walker: director.run(track: DemoScripts.walkerTrack, cues: DemoScripts.walkerCues(self))
+        case .help: director.run(track: DemoScripts.helpTrack, cues: DemoScripts.helpCues(self))
+        case .mom, .interactive: break
+        }
+        lastTick = Date()
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// A person touched the prototype: stop the demo and let time run normally from here.
+    func takeOver() {
+        if director.isRunning {
+            director.stop()
+            BeatLog.shared.write("event takeover")
+        }
+    }
+
+    private func tick() {
+        let now = Date()
+        let dt = min(0.1, now.timeIntervalSince(lastTick))
+        lastTick = now
+
+        if let key = director.update() {
+            clock = key.clock
+            countdown = key.countdown
+            progress = key.progress
+        } else if phase != .arrived && phase != .ended {
+            clock += dt
+            if phase == .walking || phase == .checkInDue {
+                countdown = max(0, countdown - dt)
+                if phase == .walking && countdown <= 30 { checkInDue() }
+                if countdown <= 0 { miss() }
+            }
+            if phase != .missed {
+                progress = min(1, progress + dt / Route.walkSeconds)
+                arrivalClock = clock + (1 - progress) * Route.walkSeconds
+                if progress >= 1 { arrive() }
+            }
+        }
+        updateHold(now)
+        updateConfirmation(now)
+        updateArrival(now)
+        logMinuteIfNeeded()
+    }
+
+    private func logMinuteIfNeeded() {
+        let minute = Int(clock) / 60
+        if minute != loggedMinute {
+            loggedMinute = minute
+            BeatLog.shared.write("time \(Story.clock(clock))")
+        }
+    }
+
+    // MARK: Check-ins
+
+    func checkInDue() {
+        guard phase == .walking else { return }
+        phase = .checkInDue
+        Haptics.tap()
+    }
+
+    func miss() {
+        guard phase == .walking || phase == .checkInDue else { return }
+        missedAt = clock
+        phase = .missed
+        Haptics.warning()
+    }
+
+    func imOK(fromUser: Bool = false) {
+        if fromUser { takeOver() }
+        guard phase == .checkInDue || phase == .missed || phase == .helpSent else { return }
+        okAt = clock
+        countdown = Story.checkInInterval
+        endHold()
+        phase = .confirmed
+        confirmedAt = Date()
+        Haptics.success()
+    }
+
+    func resumeWalking() {
+        guard phase == .confirmed else { return }
+        confirmedAt = nil
+        phase = .walking
+    }
+
+    private func updateConfirmation(_ now: Date) {
+        guard phase == .confirmed, let at = confirmedAt, !director.isRunning else { return }
+        if now.timeIntervalSince(at) >= 2.2 { resumeWalking() }
+    }
+
+    // MARK: Hold for help
+
+    func beginHold(fromUser: Bool = false) {
+        if fromUser { takeOver() }
+        guard canHold, !isHolding else { return }
+        isHolding = true
+        holdStarted = Date()
+        holdTicks = 0
+        holdFraction = 0
+        Haptics.holdBegan()
+    }
+
+    func endHold(fromUser: Bool = false) {
+        guard isHolding else { return }
+        isHolding = false
+        holdStarted = nil
+        withAnimation(.easeOut(duration: 0.25)) { holdFraction = 0 }
+    }
+
+    private func updateHold(_ now: Date) {
+        guard isHolding, let s = holdStarted else { return }
+        let elapsed = now.timeIntervalSince(s)
+        holdFraction = min(1, elapsed / Self.holdDuration)
+        let ticks = Int(elapsed / 0.5)
+        if ticks > holdTicks {
+            holdTicks = ticks
+            Haptics.holdTick(ticks)
+        }
+        if elapsed >= Self.holdDuration { completeHold() }
+    }
+
+    private func completeHold() {
+        isHolding = false
+        holdStarted = nil
+        holdFraction = 0
+        phase = .helpSent
+        Haptics.helpSent()
+        BeatLog.shared.write("event help-sent")
+    }
+
+    // MARK: Arrival
+
+    func arrive() {
+        guard phase != .arrived && phase != .ended else { return }
+        endHold()
+        progress = 1
+        arrivalClock = clock
+        phase = .arrived
+        arrivedAt = Date()
+        Haptics.success()
+    }
+
+    func endWalk(fromUser: Bool = false) {
+        if fromUser { takeOver() }
+        endHold()
+        phase = .ended
+        arrivedAt = Date()
+    }
+
+    private func updateArrival(_ now: Date) {
+        guard let at = arrivedAt, trim < 1 else { return }
+        let u = min(1, max(0, now.timeIntervalSince(at) - 0.3) / Self.trimDuration)
+        // Ease in and out so the line starts and finishes gently.
+        trim = u < 0.5 ? 4 * u * u * u : 1 - pow(-2 * u + 2, 3) / 2
+    }
+
+    // MARK: Messages
+
+    func sendLove(fromUser: Bool = false) {
+        if fromUser { takeOver() }
+        loveSent = true
+        Haptics.success()
+    }
+
+    func reply(_ text: String, fromUser: Bool = false) {
+        if fromUser { takeOver() }
+        lastReply = text
+        Haptics.tap()
+    }
+
+    /// Shows a press on a control for a moment, then runs it. Used by the demo.
+    func press(_ id: String, then action: @escaping () -> Void) {
+        withAnimation(.easeOut(duration: 0.12)) { pressed = id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            MainActor.assumeIsolated {
+                withAnimation(.easeOut(duration: 0.2)) { self?.pressed = nil }
+                action()
+            }
+        }
+    }
+
+    // MARK: Shortcuts for trying the prototype by hand
+
+    func restart() {
+        takeOver()
+        phase = .walking
+        clock = Story.walking
+        countdown = Story.checkInInterval
+        progress = Route.progress(at: Story.walking)
+        arrivalClock = Story.arrival
+        trim = 0
+        arrivedAt = nil
+        loveSent = false
+        lastReply = nil
+        endHold()
+    }
+
+    func skipToCheckIn() {
+        takeOver()
+        if phase != .walking { restart() }
+        countdown = 3
+    }
+
+    func skipToArrival() {
+        takeOver()
+        clock = Story.arrival
+        arrive()
+    }
+}
+
+/// The deterministic timelines. Times are seconds from the first frame.
+@MainActor
+enum DemoScripts {
+    static let p78 = Route.progress(at: Story.walking)
+    static let p79 = Route.progress(at: Story.due)
+
+    static func shot(_ store: WalkStore, _ name: String) -> () -> Void {
+        { BeatLog.shared.write("shot \(store.surface == "watch" ? "watch-" : "")\(name)") }
+    }
+
+    // walking 10:34 → check-in due → missed 10:37 → I'm OK 10:38 → walking → home 10:42
+    static let walkerTrack = Track(keys: [
+        Keyframe(t: 0.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
+        Keyframe(t: 3.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
+        Keyframe(t: 7.0, clock: Story.t(22, 34, 4), countdown: 295, progress: Route.progress(at: Story.t(22, 34, 4))),
+        Keyframe(t: 9.0, clock: Story.due, countdown: 30, progress: p79, lapse: true),
+        Keyframe(t: 14.0, clock: Story.due + 5, countdown: 25, progress: p79),
+        Keyframe(t: 15.5, clock: Story.missed, countdown: 0, progress: p79, lapse: true),
+        Keyframe(t: 21.0, clock: Story.missed + 5, countdown: 0, progress: p79),
+        Keyframe(t: 22.5, clock: Story.imOK, countdown: 0, progress: p79, lapse: true),
+        Keyframe(t: 22.6, clock: Story.imOK, countdown: 299, progress: p79),
+        Keyframe(t: 26.0, clock: Story.imOK + 3.4, countdown: 295.6, progress: p79),
+        Keyframe(t: 38.0, clock: Story.arrival, countdown: 299 - (Story.arrival - Story.imOK - 3.4), progress: 1, lapse: true),
+        Keyframe(t: 60.0, clock: Story.arrival, countdown: 0, progress: 1),
+    ])
+
+    static func walkerCues(_ s: WalkStore) -> [Cue] {
+        [
+            Cue(t: 2.6, action: shot(s, "walker-1-walking")),
+            Cue(t: 9.0, action: { s.checkInDue() }),
+            Cue(t: 11.8, action: shot(s, "walker-2-check-in-due")),
+            Cue(t: 15.5, action: { s.miss() }),
+            Cue(t: 18.8, action: shot(s, "walker-3-missed")),
+            Cue(t: 22.4, action: { s.press("imok") { s.imOK() } }),
+            Cue(t: 24.0, action: shot(s, "walker-4-im-ok")),
+            Cue(t: 25.8, action: { s.resumeWalking() }),
+            Cue(t: 28.4, action: shot(s, "walker-5-walking-again")),
+            Cue(t: 38.0, action: { s.arrive() }),
+            Cue(t: 42.4, action: shot(s, "walker-6-home-safe")),
+            Cue(t: 44.4, action: { s.press("love") { s.sendLove() } }),
+            Cue(t: 46.0, action: shot(s, "walker-7-love-sent")),
+            Cue(t: 48.0, action: { BeatLog.shared.write("end") }),
+        ]
+    }
+
+    // walking 10:34 → press and hold → help sent
+    static let helpTrack = Track(keys: [
+        Keyframe(t: 0.0, clock: Story.t(22, 34), countdown: 299, progress: p78),
+        Keyframe(t: 30.0, clock: Story.t(22, 34, 30), countdown: 269, progress: Route.progress(at: Story.t(22, 34, 30))),
+    ])
+
+    static func helpCues(_ s: WalkStore) -> [Cue] {
+        [
+            Cue(t: 2.6, action: shot(s, "help-1-walking")),
+            Cue(t: 3.4, action: { s.beginHold() }),
+            Cue(t: 4.2, action: shot(s, "help-2-holding")),
+            Cue(t: 7.4, action: shot(s, "help-3-sent")),
+            Cue(t: 9.5, action: { BeatLog.shared.write("end") }),
+        ]
+    }
+}
+
+/// Mom's phone: the quiet alert, the I'm OK notice, then "Mei is home".
+@MainActor
+@Observable
+final class MomStore {
+    enum Phase: Equatable { case locked, missed, ok, home, app }
+
+    var phase: Phase = .locked
+    var clock: Double = Story.missed
+    var loveSent = false
+    var calling = false
+
+    let mode: DemoMode
+    @ObservationIgnored private let director = Director()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var loggedMinute = -1
+    @ObservationIgnored private var started = false
+
+    init(mode: DemoMode) { self.mode = mode }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        BeatLog.shared.write("ready")
+        if mode == .mom {
+            director.run(track: Self.track, cues: cues())
+        } else {
+            phase = .missed
+        }
+        logMinute()
+        lastTick = Date()
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func takeOver() { director.stop() }
+
+    private func tick() {
+        let now = Date()
+        let dt = min(0.1, now.timeIntervalSince(lastTick))
+        lastTick = now
+        if let key = director.update() { clock = key.clock } else { clock += dt }
+        logMinute()
+    }
+
+    private func logMinute() {
+        let minute = Int(clock) / 60
+        if minute != loggedMinute {
+            loggedMinute = minute
+            BeatLog.shared.write("time \(Story.clock(clock))")
+        }
+    }
+
+    func advance(to next: Phase) {
+        withAnimation(.smooth(duration: 0.45)) { phase = next }
+        if next == .missed { Haptics.warning() } else { Haptics.tap() }
+    }
+
+    /// Tapping a notification moves the story on, so the flow works by hand too.
+    func tapNotification() {
+        takeOver()
+        switch phase {
+        case .locked: advance(to: .missed)
+        case .missed: clock = Story.imOK; advance(to: .ok)
+        case .ok: clock = Story.arrival; advance(to: .home)
+        case .home: advance(to: .app)
+        case .app: break
+        }
+    }
+
+    func callMei() {
+        takeOver()
+        calling = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            MainActor.assumeIsolated { self?.calling = false }
+        }
+    }
+
+    func sendLove() {
+        takeOver()
+        loveSent = true
+        Haptics.success()
+    }
+
+    static let track = Track(keys: [
+        Keyframe(t: 0, clock: Story.missed, countdown: 0, progress: 0),
+        Keyframe(t: 5.6, clock: Story.missed + 5.6, countdown: 0, progress: 0),
+        Keyframe(t: 6.6, clock: Story.imOK, countdown: 0, progress: 0, lapse: true),
+        Keyframe(t: 12.4, clock: Story.imOK + 5.8, countdown: 0, progress: 0),
+        Keyframe(t: 13.6, clock: Story.arrival, countdown: 0, progress: 0, lapse: true),
+        Keyframe(t: 40, clock: Story.arrival + 26, countdown: 0, progress: 0),
+    ])
+
+    private func cues() -> [Cue] {
+        func shot(_ name: String) -> () -> Void { { BeatLog.shared.write("shot \(name)") } }
+        return [
+            Cue(t: 1.0, action: { [weak self] in self?.advance(to: .missed) }),
+            Cue(t: 3.8, action: shot("mom-1-missed-check-in")),
+            Cue(t: 6.6, action: { [weak self] in self?.advance(to: .ok) }),
+            Cue(t: 9.4, action: shot("mom-2-mei-tapped-im-ok")),
+            Cue(t: 13.6, action: { [weak self] in self?.advance(to: .home) }),
+            Cue(t: 16.4, action: shot("mom-3-mei-is-home-notice")),
+            Cue(t: 19.0, action: { [weak self] in self?.advance(to: .app) }),
+            Cue(t: 22.0, action: shot("mom-4-mei-is-home")),
+            Cue(t: 24.0, action: { BeatLog.shared.write("end") }),
+        ]
+    }
+}
