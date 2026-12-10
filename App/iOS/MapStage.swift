@@ -111,6 +111,7 @@ struct MapStage: UIViewRepresentable {
         private var lastProgress: Double = -1
         private var lastDrawn: Double = -1
         private var lastFolded = false
+        private var lastShape = ""
         private var lastTheme: Theme?
 
         init(model: any MapDriving) { self.model = model }
@@ -171,7 +172,9 @@ struct MapStage: UIViewRepresentable {
                 for o in map.overlays { (map.renderer(for: o) as? MKOverlayPathRenderer)?.setNeedsDisplay() }
                 rebuildLines(force: true)
             }
-            if model.progress != lastProgress || model.routeDrawn != lastDrawn || model.mapFolded != lastFolded {
+            let shape = "\(model.pickRoutes) \(model.lastStretch) \(model.showsRoute) \(model.mapPreset)"
+            if model.progress != lastProgress || model.routeDrawn != lastDrawn || model.mapFolded != lastFolded || shape != lastShape {
+                lastShape = shape
                 lastProgress = model.progress
                 lastDrawn = model.routeDrawn
                 rebuildLines(force: model.mapFolded != lastFolded)
