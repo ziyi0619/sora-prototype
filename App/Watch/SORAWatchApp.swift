@@ -288,7 +288,7 @@ enum WatchDemos {
             at(10.4) { d.end() }
         case "checkin":
             time(0, "10:35")
-            at(0) { m.setCountdown(58) }
+            at(0) { m.eta = "7 min"; m.setCountdown(58) }
             shot(1.2, "8.4")
             at(2.6) { m.checkIn() }
             shot(3.2, "8.5")
@@ -303,7 +303,7 @@ enum WatchDemos {
             time(5.0, "10:38")
             at(5.2) { m.missed = .call }
             shot(6.0, "8.6c")
-            at(7.6) { m.imOK(fromUser: false) }
+            at(7.6) { m.eta = "4 min"; m.imOK(fromUser: false) }
             at(9.6) { d.end() }
         case "help":
             time(0, "10:34")
@@ -328,10 +328,21 @@ enum WatchDemos {
             shot(1.2, "8.1c")
             at(3.0) { d.end() }
         case "night":
+            // The hero watch shot: the whole walk on the Midnight watch, where the time reads clearly.
             time(0, "10:34")
             at(0) { m.theme = .night }
             shot(1.2, "8.1n")
-            at(3.0) { d.end() }
+            at(2.8) { m.watchPage = .turn; Haptic.tick() }
+            at(5.0) { m.watchPage = .words; Haptic.tick() }
+            at(7.4) { m.watchPage = .replies }
+            at(9.4) { m.watchPage = .ring }
+            time(10.4, "10:35")
+            at(10.6) { m.eta = "7 min"; m.setCountdown(58); Haptic.tick() }
+            at(12.6) { m.checkIn() }
+            at(14.6) { m.setCountdown(299) }
+            time(16.0, "10:42")
+            at(16.2) { m.arrival = .atDoor; Haptic.success() }
+            at(19.0) { d.end() }
         default:
             time(0, "10:34")
         }

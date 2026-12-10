@@ -26,6 +26,7 @@ enum PhoneDemos {
             at(0) {
                 walking1034()
                 m.words = .inSheet
+                m.stretchFrom = Route.at1041
                 m.arrival = .oneMinute; m.progress = Route.at1041
                 m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
                 m.setCountdown(192)
@@ -133,7 +134,7 @@ enum PhoneDemos {
             time(0, "10:34")
             shot(1.2, "5.1")
             time(2.6, "10:35")
-            at(2.8) { m.setCountdown(58); Haptic.tick() }
+            at(2.8) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
             shot(3.8, "5.2")
             at(5.4) { m.checkIn() }
             shot(6.0, "5.3")
@@ -142,7 +143,7 @@ enum PhoneDemos {
             at(11.0) { d.end() }
 
         case "missed":
-            at(0) { walking1034(); m.words = .none; m.setCountdown(3) }
+            at(0) { walking1034(); m.words = .inSheet; m.eta = "7 min"; m.setCountdown(3) }
             time(0, "10:35")
             time(1.0, "10:36")
             at(1.2) { m.missCheckIn(at: "10:36") }
@@ -154,7 +155,7 @@ enum PhoneDemos {
             time(7.2, "10:38")
             at(7.4) { m.offerCall() }
             shot(8.2, "6.2b")
-            at(10.0) { m.imOK(fromUser: false) }
+            at(10.0) { m.eta = "4 min"; m.miles = "0.2 mi"; m.turnDistance = "0.1 mi"; m.imOK(fromUser: false) }
             shot(10.8, "6.3")
             at(13.0) { d.end() }
 
@@ -305,7 +306,7 @@ enum PhoneDemos {
         // 5.1 to 5.4: the ring runs down, she checks in.
         at(21.4) { m.setCountdown(72) }
         time(22.6, "10:35")
-        at(22.8) { m.setCountdown(58); Haptic.tick() }
+        at(22.8) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
         at(24.6) { m.checkIn() }
         at(26.2) { withAnimation(.easeOut(duration: 0.5)) { m.eta = "7 min"; m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
         at(29.0) { m.hideToast() }
@@ -313,6 +314,7 @@ enum PhoneDemos {
         at(29.4) { withAnimation { m.words = .none } }
         walk(29.4, 32.4, Route.at1034, Route.at1041)
         time(30.8, "10:38")
+        at(30.8) { m.eta = "4 min"; m.miles = "0.2 mi" }
         time(32.4, "10:41")
         at(32.4) {
             m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
@@ -351,7 +353,7 @@ enum PhoneDemos {
             time(0, "10:29")
             shot(1.2, "M2.1")
             time(2.6, "10:30")
-            at(2.8) { m.openWalk(fromUser: false) }
+            at(2.8) { m.pillTitle = "Mei · 12 min · home 10:42 PM"; m.openWalk(fromUser: false) }
             shot(4.2, "M2.2")
             at(6.0) { d.end() }
         case "mom-help":
@@ -359,21 +361,21 @@ enum PhoneDemos {
             time(0, "10:34")
             shot(1.2, "M4.1")
             time(3.0, "10:35")
-            at(3.2) { withAnimation { m.card = .none }; m.show(.init(text: "Mei says she's OK", face: "mei")) }
+            at(3.2) { withAnimation { m.card = .none }; m.pillTitle = "Mei · 7 min · home 10:42 PM"; m.show(.init(text: "Mei says she's OK", face: "mei")) }
             shot(4.0, "M4.2")
             at(6.4) { d.end() }
         case "mom-checkin":
-            at(0) { m.screen = .watching; m.pillTitle = "Mei · 8 min · home 10:42 PM" }
+            at(0) { m.screen = .watching; m.pillTitle = "Mei · 7 min · home 10:42 PM" }
             time(0, "10:35")
             at(0.8) { m.show(.init(text: "Mei checked in", face: "mei")) }
             shot(1.6, "M5.1")
             at(4.4) { d.end() }
         case "mom-missed":
-            at(0) { m.screen = .watching; m.pillTitle = "Mei · 8 min · home 10:42 PM"; m.card = .missed; Haptic.warning() }
+            at(0) { m.screen = .watching; m.pillTitle = "Mei · 6 min · home 10:42 PM"; m.card = .missed; Haptic.warning() }
             time(0, "10:36")
             shot(1.2, "M6.1")
             time(3.0, "10:38")
-            at(3.2) { withAnimation { m.card = .none }; m.show(.init(text: "Mei checked in", face: "mei")) }
+            at(3.2) { withAnimation { m.card = .none }; m.pillTitle = "Mei · 4 min · home 10:42 PM"; m.show(.init(text: "Mei checked in", face: "mei")) }
             shot(4.0, "M6.2")
             at(6.4) { d.end() }
         case "mom-arrival":
@@ -406,7 +408,7 @@ enum PhoneDemos {
             time(0, "10:34")
             shot(1.2, "7.1")
             time(2.6, "10:35")
-            at(2.8) { status(ActivityStatus(kind: .walking, lineOverride: "Mom: I'm with you 💜")) }
+            at(2.8) { status(ActivityStatus(kind: .walking, eta: "7 min", lineOverride: "Mom: I'm with you 💜")) }
             shot(3.6, "7.2")
             at(5.0) { status(ActivityStatus(kind: .due, eta: "7 min", ringTime: "0:58", ringFraction: 58 / 300)); Haptic.tick() }
             shot(5.8, "7.3")

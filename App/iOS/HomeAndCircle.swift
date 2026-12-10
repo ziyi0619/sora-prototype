@@ -34,6 +34,7 @@ final class HomeMapModel: MapDriving {
     var liaLeaving: Bool { false }
     var walkerPhoto: String { "mei" }
     var showsRoute: Bool { false }
+    var stretchFrom: Double { 0 }
 }
 
 private let link = Color(0x4558BF)
@@ -339,7 +340,7 @@ struct CircleScreen: View {
         }
         .padding(.horizontal, 24)
         .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white.opacity(0.96)))
+        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white))
         .figmaShadow(Color(0x1B2A5E, 0.1), y: -8, blur: 32)
     }
 
@@ -359,7 +360,7 @@ struct CircleScreen: View {
         }
         .padding(.horizontal, 24)
         .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white.opacity(0.96)))
+        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white))
         .figmaShadow(Color(0x1B2A5E, 0.1), y: -8, blur: 32)
     }
 

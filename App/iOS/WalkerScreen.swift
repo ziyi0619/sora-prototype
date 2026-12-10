@@ -20,7 +20,8 @@ extension WalkModel: MapDriving {
     var pickRoutes: Bool { screen == .pick }
     var lastStretch: Bool { arrival != .none }
     var haloMint: Bool { commute }
-    var showsBusStop: Bool { commute && screen != .homeSafe }
+    /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
+    var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
     var showsRoute: Bool { true }
 }

@@ -50,6 +50,8 @@ protocol MapDriving: AnyObject {
     var liaLeaving: Bool { get }
     var walkerPhoto: String { get }
     var showsRoute: Bool { get }
+    /// Where the last stretch starts in flow 1: her spot at one minute out.
+    var stretchFrom: Double { get }
 }
 
 extension MapDriving {
@@ -203,7 +205,9 @@ struct MapStage: UIViewRepresentable {
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
             }
-            let wantHome = model.mapPreset != .homeCard && !folded
+            // At her door her own face marks home, so the house pin steps aside.
+            let atDoor = model.lastStretch && model.progress >= 0.999
+            let wantHome = model.mapPreset != .homeCard && !folded && !atDoor
             let hasHome = map.annotations.contains { $0 === home }
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
@@ -298,13 +302,15 @@ struct MapStage: UIViewRepresentable {
                     want.append(("alt", Route.alternative))
                     want.append(("quiet", Route.quietStretch))
                 }
-                if p > 0.001 && !model.isMomView {
-                    want.append(("walkedCasing", Route.slice(0, p)))
-                    want.append(("walked", Route.slice(0, p)))
+                let walkedTo = model.lastStretch ? min(p, model.stretchFrom) : p
+                if walkedTo > 0.001 && !model.isMomView {
+                    want.append(("walkedCasing", Route.slice(0, walkedTo)))
+                    want.append(("walked", Route.slice(0, walkedTo)))
                 }
                 if model.lastStretch {
-                    // Flow 1: the walk so far fades back, and everything ahead of her is the dotted last stretch.
-                    let from = p
+                    // Flow 1: the walk so far fades back, the stretch ahead is dotted, and at her door it
+                    // draws in solid all the way to her face.
+                    let from = model.stretchFrom
                     let drawnTo = from + (1 - from) * model.routeDrawn
                     if p < 1 {
                         want.append(("remainingCasing", Route.slice(p, from)))
@@ -387,8 +393,10 @@ struct MapStage: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let a = annotation as? MKPointAnnotation else { return nil }
             if a === walker {
-                return Hosted(annotation: a, size: CGSize(width: 260, height: 220), label: a.title ?? "",
-                              content: AnyView(WalkerMarker(model: model)))
+                let v = Hosted(annotation: a, size: CGSize(width: 260, height: 220), label: a.title ?? "",
+                               content: AnyView(WalkerMarker(model: model)))
+                v.zPriority = .max
+                return v
             }
             if a === home {
                 return Hosted(annotation: a, size: CGSize(width: 140, height: 40), anchor: CGPoint(x: 20 / 140, y: 0.5),
@@ -410,6 +418,11 @@ struct MapStage: UIViewRepresentable {
                               content: AnyView(KeepsakeDot(door: door)))
             }
             let name = a.title ?? ""
+            if model.mapPreset == .homeCard {
+                // On Home the card is small: the places show as their icons only, so no name is clipped.
+                return Hosted(annotation: a, size: CGSize(width: 28, height: 28), label: "\(name), open now",
+                              content: AnyView(PlaceDot(model: model)))
+            }
             return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 1, y: 0.5),
                           label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
         }
@@ -599,6 +612,17 @@ struct BusStopPin: View {
         Circle().fill(Ink.navy).frame(width: 34, height: 34)
             .overlay(Image(systemName: "bus.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white))
             .overlay(Circle().strokeBorder(.white, lineWidth: 2.5).padding(-2.5))
+            .markerShadow()
+    }
+}
+
+/// A place as its icon only (Home's small map card).
+struct PlaceDot: View {
+    var model: any MapDriving
+    var body: some View {
+        Circle().fill(.white).frame(width: 28, height: 28)
+            .overlay(Circle().fill(Ink.placeDisc).frame(width: 20, height: 20)
+                .overlay(Icon(name: .fork, size: 15, color: Ink.placeInk, lineWidth: 1.5)))
             .markerShadow()
     }
 }

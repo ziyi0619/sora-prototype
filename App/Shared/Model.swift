@@ -96,6 +96,7 @@ final class WalkModel {
     // Arrival
     var arrival: Arrival = .none
     var routeDrawn: Double = 0   // the last stretch, 0 to 1
+    var stretchFrom: Double = 0.849
     var heartFromMom = false
     var reduceMotion = Launch.reduceMotion
 

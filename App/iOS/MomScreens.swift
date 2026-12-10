@@ -36,6 +36,7 @@ final class MomModel: MapDriving {
     /// Whose walk this phone is watching: Mei on Mom's phone, Ana on Mei's (flow 9).
     var walkerPhoto: String { watched }
     var showsRoute: Bool { true }
+    var stretchFrom: Double = 0.849
     var watched = "mei"
     var watchedName = "Mei"
     var homeTime = "10:42 PM"
