@@ -1,4 +1,13 @@
 import SwiftUI
+#if os(iOS)
+import ActivityKit
+
+/// The walk's Live Activity, shared by the app and its widget extension.
+struct WalkActivity: ActivityAttributes {
+    typealias ContentState = ActivityStatus
+    var walker: String = "Mei"
+}
+#endif
 
 /// What the Live Activity shows. One status line and the ring; no route strip.
 struct ActivityStatus: Codable, Hashable {

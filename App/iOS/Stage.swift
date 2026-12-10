@@ -142,12 +142,6 @@ struct HomeScreenFrame<Content: View>: View {
             }
             .padding(.top, 160)
             .accessibilityHidden(true)
-            VStack {
-                Spacer()
-                RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white.opacity(0.18)).frame(width: 370, height: 92)
-                    .padding(.bottom, 16)
-            }
-            .accessibilityHidden(true)
             HStack {
                 Text(time).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).monospacedDigit()
                     .padding(.leading, 52)

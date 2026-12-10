@@ -111,7 +111,7 @@ pass() { # udid bundle demo name video|stills first-time
 
   local rec="" t0=0
   if [ "$kind" = video ]; then
-    xcrun simctl io "$udid" recordVideo --codec=h264 --force "$dir/raw.mp4" > "$dir/record.log" 2>&1 &
+    xcrun simctl io "$udid" recordVideo --codec=h264 --mask=ignored --force "$dir/raw.mp4" > "$dir/record.log" 2>&1 &
     rec=$!
     local waited=0
     until grep -q "Recording started" "$dir/record.log" 2> /dev/null; do
@@ -141,7 +141,7 @@ pass() { # udid bundle demo name video|stills first-time
           bars) status_wait; xcrun simctl status_bar "$udid" override --cellularBars "$value" > /dev/null 2>&1 || true ;;
           shot)
             status_wait
-            xcrun simctl io "$udid" screenshot "$dir/screens/$value.png" > /dev/null 2>&1 \
+            xcrun simctl io "$udid" screenshot --mask=ignored "$dir/screens/$value.png" > /dev/null 2>&1 \
               && echo "  shot $value" || echo "  shot $value FAILED"
             touch "$docs/ack-$value" ;;
           end) ended=1 ;;

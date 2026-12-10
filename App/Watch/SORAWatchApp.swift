@@ -162,7 +162,7 @@ struct WatchFace: View {
             }
             holdSlot
         case .due:
-            ringBlock(y: 44, faceY: 63.5, faceSize: 22)
+            ringBlock(y: 44, faceY: 63.5, faceSize: 22, label: "")
             slot(y: 118, fill: Ink.periwinkle) { system("I'm OK", .white) } action: { model.tapRing() }
             holdSlot
         case .missed:

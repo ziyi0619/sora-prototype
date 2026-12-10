@@ -1,13 +1,8 @@
 import ActivityKit
 import Foundation
 
-/// The walk's Live Activity: the Lock Screen card and the Dynamic Island. Demos record the
+/// Starts and updates the walk's Live Activity (the widget extension draws it). Demos record the
 /// in-app stage instead, because the Simulator can't script the system Lock Screen.
-struct WalkActivity: ActivityAttributes {
-    typealias ContentState = ActivityStatus
-    var walker: String = "Mei"
-}
-
 @MainActor
 final class LiveActivityManager {
     static let shared = LiveActivityManager()

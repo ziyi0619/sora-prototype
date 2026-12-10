@@ -25,6 +25,7 @@ enum PhoneDemos {
         case "arrival":
             at(0) {
                 walking1034()
+                m.words = .inSheet
                 m.arrival = .oneMinute; m.progress = Route.at1041
                 m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
                 m.setCountdown(192)
@@ -170,8 +171,8 @@ enum PhoneDemos {
             time(0, "11:40")
             shot(1.2, "10.1")
             at(2.6) { m.startWalk(fromUser: false) }
-            at(3.6) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
-            shot(4.4, "10.2")
+            shot(4.0, "10.2")
+            at(4.4) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
             at(6.0) { m.hideToast() }
             time(6.4, "11:47")
             at(6.6) {

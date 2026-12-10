@@ -40,8 +40,9 @@ enum Route {
     static let quietStretch = Array(alternative[2...3])
 
     static let places: [Place] = [
-        Place(id: "hilife", name: "Hi Life", coordinate: .init(latitude: 40.7856700, longitude: -73.9762700)),
-        Place(id: "ginmill", name: "The Gin Mill", coordinate: .init(latitude: 40.7847131, longitude: -73.9774249)),
+        // Placed along Amsterdam Ave where the boards draw them.
+        Place(id: "hilife", name: "Hi Life", coordinate: .init(latitude: 40.7848800, longitude: -73.9770500)),
+        Place(id: "ginmill", name: "The Gin Mill", coordinate: .init(latitude: 40.7841000, longitude: -73.9776200)),
     ]
 
     static var home: CLLocationCoordinate2D { points[points.count - 1] }

@@ -24,6 +24,8 @@ targets:
     sources:
       - path: App/iOS
       - path: App/Shared
+    dependencies:
+      - target: SORA Widgets
     settings:
       base:
         PRODUCT_NAME: SORA
@@ -39,6 +41,26 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Light
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+  SORA Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/Widget
+      - path: App/Shared/ActivityViews.swift
+      - path: App/Shared/Ring.swift
+      - path: App/Shared/Tokens.swift
+      - path: App/Shared/Icons.swift
+      - path: App/Shared/Fonts
+    settings:
+      base:
+        PRODUCT_NAME: SORA Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.ziyi0619.sora.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Widget-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: SORA
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   SORA Watch:
     type: application
     platform: watchOS

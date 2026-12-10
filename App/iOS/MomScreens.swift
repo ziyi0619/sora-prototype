@@ -57,7 +57,7 @@ final class MomModel: MapDriving {
     func sendLove(fromUser: Bool = true) {
         if fromUser { takeOver() }
         Haptic.tick()
-        guard watched == "ana", screen == .watching else { return }
+        guard watchedName == "Ana", screen == .watching else { return }
         withAnimation(.spring(duration: 0.6)) { heartTravel = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             guard let self else { return }
@@ -209,13 +209,14 @@ struct MeiIsHome: View {
                 .fill(RadialGradient(colors: [Ink.periwinkle.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 140))
                 .frame(width: 280, height: 280)
                 .offset(x: 61, y: 168)
-            Face(name: model.watched, size: 96, ring: 3).offset(x: 150, y: 257)
+            let ana = model.watchedName == "Ana"
+            Face(name: model.watched, size: ana ? 67 : 96, ring: ana ? 2.5 : 3).offset(x: ana ? 165 : 150, y: ana ? 287 : 257)
             VStack(spacing: 8) {
                 Text("\(model.watchedName) is home").textStyle(.display, Ink.navy)
                 Text("\(model.homeTime) · Sharing ended").textStyle(.body, Ink.body)
             }
             .frame(width: 402)
-            .offset(y: 396)
+            .offset(y: ana ? 382 : 396)
             .accessibilityElement(children: .combine)
             PrimaryButton(title: "Send love", hint: "Sends a heart.") { model.sendLove() }
                 .frame(width: 354)

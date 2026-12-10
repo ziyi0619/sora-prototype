@@ -19,7 +19,8 @@ enum MapPreset: Equatable {
         case .walking: return (Route.coordinate(at: Route.at1034), CGPoint(x: 112, y: 442), Route.home, CGPoint(x: 348.7, y: 258.3))
         case .arrival: return (Route.coordinate(at: Route.at1041), CGPoint(x: 185, y: 350.9), Route.home, CGPoint(x: 288.7, y: 408.3))
         case .card: return (Route.start, CGPoint(x: 108.3, y: 146.5), Route.home, CGPoint(x: 217.7, y: 30.3))
-        case .homeCard: return (Route.home, CGPoint(x: 236, y: 176), Route.places[0].coordinate, CGPoint(x: 72, y: 155))
+        // Same scale and turn as the walking map, with her door where the board puts her face.
+        case .homeCard: return (Route.home, CGPoint(x: 236, y: 176), Route.coordinate(at: Route.at1034), CGPoint(x: -0.7, y: 359.7))
         }
     }
 }
@@ -186,7 +187,18 @@ struct MapStage: UIViewRepresentable {
             let hasBus = map.annotations.contains { $0 === busStop }
             if wantBus && !hasBus { map.addAnnotation(busStop) }
             if !wantBus && hasBus { map.removeAnnotation(busStop) }
-            let wantHome = model.mapPreset != .homeCard
+            let folded = model.mapFolded
+            let wantWalker = !folded
+            let hasWalker = map.annotations.contains { $0 === walker }
+            if wantWalker && !hasWalker { map.addAnnotation(walker) }
+            if !wantWalker && hasWalker { map.removeAnnotation(walker) }
+            let hasPlaces = places.first.map { p in map.annotations.contains { $0 === p } } ?? false
+            if folded && hasPlaces { map.removeAnnotations(places) }
+            if !folded && !hasPlaces { map.addAnnotations(places) }
+            if let pin = map.view(for: busStop) {
+                pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
+            }
+            let wantHome = model.mapPreset != .homeCard && !folded
             let hasHome = map.annotations.contains { $0 === home }
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
@@ -237,7 +249,26 @@ struct MapStage: UIViewRepresentable {
                 distance *= got / screenLength
                 map.camera = MKMapCamera(lookingAtCenter: center.coordinate, fromDistance: distance, pitch: 0, heading: heading)
             }
-            let final = MKMapCamera(lookingAtCenter: center.coordinate, fromDistance: distance, pitch: 0, heading: heading)
+            // MapKit centres the camera inside the safe area, and its projection isn't exactly ours:
+            // measure where the anchors landed, correct the turn, then shift by the first anchor's error.
+            var head = heading
+            var centre = center.coordinate
+            for _ in 0..<3 {
+                let pA = map.convert(a, toPointTo: map), pB = map.convert(b, toPointTo: map)
+                var turn = atan2(Double(pB.y - pA.y), Double(pB.x - pA.x)) - angleScreen
+                while turn > Double.pi { turn -= 2 * Double.pi }
+                while turn < -Double.pi { turn += 2 * Double.pi }
+                head += turn * 180 / Double.pi
+                map.camera = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
+                let qA = map.convert(a, toPointTo: map)
+                let cNow = map.convert(centre, toPointTo: map)
+                let target = CGPoint(x: cNow.x + (qA.x - sA.x), y: cNow.y + (qA.y - sA.y))
+                centre = map.convert(target, toCoordinateFrom: map)
+                map.camera = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
+                let rA = map.convert(a, toPointTo: map)
+                if hypot(Double(rA.x - sA.x), Double(rA.y - sA.y)) < 0.5 { break }
+            }
+            let final = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
             if animated {
                 map.camera = old
                 UIView.animate(withDuration: 0.45, delay: 0, options: [.curveEaseOut]) { map.camera = final }
@@ -303,7 +334,7 @@ struct MapStage: UIViewRepresentable {
             if let poly = overlay as? MKPolygon {
                 let r = MKPolygonRenderer(polygon: poly)
                 if poly.title == "wash" {
-                    r.fillColor = night ? UIColor(Ink.midGround).withAlphaComponent(0.18) : UIColor(red: 0xEE / 255, green: 0xF0 / 255, blue: 0xF8 / 255, alpha: 0.28)
+                    r.fillColor = night ? UIColor(Ink.midGround).withAlphaComponent(0.18) : UIColor(red: 0xEE / 255, green: 0xF0 / 255, blue: 0xF8 / 255, alpha: 0.42)
                 } else {
                     r.fillColor = night ? UIColor(red: 0.10, green: 0.16, blue: 0.16, alpha: 1) : UIColor(red: 229 / 255, green: 243 / 255, blue: 224 / 255, alpha: 1)
                 }
@@ -365,7 +396,7 @@ struct MapStage: UIViewRepresentable {
             }
             if a === busStop {
                 let v = Hosted(annotation: a, size: CGSize(width: 40, height: 40), label: "Bus stop", content: AnyView(BusStopPin()))
-                v.centerOffset = CGPoint(x: 55, y: 33)
+                v.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
                 return v
             }
             if a === startDot || a === doorDot {
@@ -374,8 +405,8 @@ struct MapStage: UIViewRepresentable {
                               content: AnyView(KeepsakeDot(door: door)))
             }
             let name = a.title ?? ""
-            return Hosted(annotation: a, size: CGSize(width: 150, height: 28), anchor: CGPoint(x: 22 / 150, y: 0.5),
-                          label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .leading)))
+            return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 1, y: 0.5),
+                          label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
         }
     }
 }
