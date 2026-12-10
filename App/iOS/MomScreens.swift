@@ -26,9 +26,20 @@ final class MomModel: MapDriving {
     var companionsLeft: Bool { false }
     var facesLanded: Bool { true }
     var wordsOnMap: Bool { false }
-    var homeLabel: String? { "Mei's home" }
+    var homeLabel: String? { "\(watchedName)'s home" }
     var pickRoutes: Bool { false }
     var lastStretch: Bool { arriving }
+    var haloMint: Bool { false }
+    var showsBusStop: Bool { false }
+    var circle: [String] { [] }
+    var liaLeaving: Bool { false }
+    /// Whose walk this phone is watching: Mei on Mom's phone, Ana on Mei's (flow 9).
+    var walkerPhoto: String { watched }
+    var showsRoute: Bool { true }
+    var watched = "mei"
+    var watchedName = "Mei"
+    var homeTime = "10:42 PM"
+    var heartTravel = false
 
     func takeOver() { director.stop() }
 
@@ -42,10 +53,22 @@ final class MomModel: MapDriving {
         }
     }
 
+    /// On Ana's walk (flow 9) a drawn heart travels from the button to her face, then Sent to Ana.
     func sendLove(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        Haptic.success()
+        Haptic.tick()
+        guard watched == "ana", screen == .watching else { return }
+        withAnimation(.spring(duration: 0.6)) { heartTravel = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            self.show(WalkModel.Toast(text: "Sent to \(self.watchedName)"))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak self] in
+            withAnimation(.easeIn(duration: 0.25)) { self?.heartTravel = false }
+        }
     }
+
+    func hideToast() { withAnimation(.easeIn(duration: 0.25)) { toast = nil } }
 
     func openWalk(fromUser: Bool = true) {
         if fromUser { takeOver() }
@@ -77,7 +100,7 @@ struct MomScreen: View {
                 .accessibilityLabel("Map of Mei's walk home")
 
             VStack(spacing: 6) {
-                MeiPill(title: model.arriving ? "Mei is walking home" : model.pillTitle)
+                PersonPill(photo: model.watched, title: model.arriving ? "\(model.watchedName) is walking home" : model.pillTitle)
                 if model.card != .none {
                     alertCard.transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -93,6 +116,15 @@ struct MomScreen: View {
                     .transition(.opacity.combined(with: .offset(y: -6)))
                     .id(toast.id)
             }
+
+            // The heart Mei sends Ana: from the Send love button to beside Ana's face.
+            Icon(name: .heart, size: model.heartTravel ? 22 : 14, color: Ink.love, cut: .white, filled: true, lineWidth: 1.3)
+                .padding(5)
+                .background(Circle().fill(.white).markerShadow())
+                .position(x: model.heartTravel ? 95 : 129, y: model.heartTravel ? 478 : 810)
+                .opacity(model.heartTravel ? 1 : 0)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
 
             VStack {
                 Spacer()
@@ -116,7 +148,7 @@ struct MomScreen: View {
                     FloatingSheet(grabber: false, topPadding: 17) {
                         HStack(spacing: 12) {
                             PrimaryButton(title: "Send love") { model.sendLove() }.frame(width: 184)
-                            QuietButton(title: "Call Mei", height: 54) {}
+                            QuietButton(title: "Call \(model.watchedName)", height: 54) {}
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 16)
@@ -144,12 +176,13 @@ struct MomScreen: View {
     }
 }
 
-struct MeiPill: View {
+struct PersonPill: View {
+    var photo = "mei"
     var title: String
 
     var body: some View {
         HStack(spacing: 12) {
-            Face(name: "mei", size: 44, ring: 2.5, shadow: false)
+            Face(name: photo, size: 44, ring: 2.5, shadow: false)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.button, Ink.navy).monospacedDigit()
                 Text("You can see her until she's home").textStyle(.meta, Ink.meta)
@@ -176,15 +209,15 @@ struct MeiIsHome: View {
                 .fill(RadialGradient(colors: [Ink.periwinkle.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 140))
                 .frame(width: 280, height: 280)
                 .offset(x: 61, y: 168)
-            Face(name: "mei", size: 96, ring: 3).offset(x: 150, y: 257)
+            Face(name: model.watched, size: 96, ring: 3).offset(x: 150, y: 257)
             VStack(spacing: 8) {
-                Text("Mei is home").textStyle(.display, Ink.navy)
-                Text("10:42 PM · Sharing ended").textStyle(.body, Ink.body)
+                Text("\(model.watchedName) is home").textStyle(.display, Ink.navy)
+                Text("\(model.homeTime) · Sharing ended").textStyle(.body, Ink.body)
             }
             .frame(width: 402)
             .offset(y: 396)
             .accessibilityElement(children: .combine)
-            PrimaryButton(title: "Send love", hint: "Sends Mei a heart.") { model.sendLove() }
+            PrimaryButton(title: "Send love", hint: "Sends a heart.") { model.sendLove() }
                 .frame(width: 354)
                 .offset(x: 24, y: 516)
             Button {} label: {

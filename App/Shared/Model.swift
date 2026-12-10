@@ -67,6 +67,16 @@ final class WalkModel {
     var sheet: Sheet = .full
 
     // Her circle
+    /// Who walks with her tonight. Flow 10 is Mom only.
+    var circle: [String] = ["mom", "lia"]
+    var liaLeaving = false
+    /// Commute: mint in the glow behind her face, a bus-stop pin where the walk begins.
+    var commute = false
+    var signalLost = false
+    var lastShared = "11:46"
+    var fromLabel = "72 St"
+    var placesNote = "9 places open"
+    var homeSafeTime = "10:42 PM"
     var facesLanded = true
     var momOpened = true
     var liaOpened = true
@@ -120,6 +130,12 @@ final class WalkModel {
 
     enum WatchMode { case nightwalk, commute }
     enum WatchPage: Equatable { case ring, turn, words, replies }
+
+    /// "Mom & Lia" or "Mom".
+    var circleNames: String {
+        let names = circle.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }
+        return names.joined(separator: " & ")
+    }
 
     var isMissed: Bool { missed != .none }
     var isHelp: Bool { help != .none }
@@ -203,7 +219,7 @@ final class WalkModel {
             setCountdown(299)
         }
         Haptic.success()
-        show(Toast(text: "Check-in sent to Mom & Lia"))
+        show(Toast(text: "Check-in sent to \(circleNames)"))
     }
 
     // Hold for help: a 2 s press and hold, letting go cancels.
@@ -275,7 +291,7 @@ final class WalkModel {
         if ok {
             withAnimation(.easeOut(duration: 0.3)) { help = .none; hold = .rest }
             Haptic.success()
-            show(Toast(text: "Update sent to Mom & Lia"))
+            show(Toast(text: "Update sent to \(circleNames)"))
         } else {
             withAnimation(.easeOut(duration: 0.3)) { help = .faceIDFailed }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in

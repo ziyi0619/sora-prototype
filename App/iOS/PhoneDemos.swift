@@ -156,10 +156,180 @@ enum PhoneDemos {
             shot(10.8, "6.3")
             at(13.0) { d.end() }
 
+        case "commute":
+            // Flow 10: the late-shift walk from the bus stop, Mom only, Commute's mint.
+            at(0) {
+                m.commute = true; m.circle = ["mom"]; m.pickedMom = true; m.pickedLia = false
+                m.fromLabel = "Elm St stop"; m.placesNote = "6 places open"; m.homeSafeTime = "11:53 PM"
+                m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
+                m.progress = Route.atStart
+                m.eta = "13 min"; m.homeAt = "Home at 11:53"; m.miles = "0.7 mi"
+                m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
+                m.setCountdown(299)
+            }
+            time(0, "11:40")
+            shot(1.2, "10.1")
+            at(2.6) { m.startWalk(fromUser: false) }
+            at(3.6) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
+            shot(4.4, "10.2")
+            at(6.0) { m.hideToast() }
+            time(6.4, "11:47")
+            at(6.6) {
+                d.bars(0)
+                m.startPreset = false; m.progress = Route.at1034
+                m.eta = "6 min"; m.miles = "0.3 mi"; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St"
+                withAnimation(.easeOut(duration: 0.25)) { m.signalLost = true }
+            }
+            shot(7.8, "10.3")
+            time(9.4, "11:48")
+            at(9.6) {
+                d.bars(4)
+                withAnimation(.easeOut(duration: 0.25)) { m.signalLost = false }
+                m.eta = "5 min"; m.miles = "0.2 mi"
+                m.show(.init(text: "Back online"))
+            }
+            shot(10.4, "10.3b")
+            at(12.0) { m.hideToast() }
+            time(12.4, "11:53")
+            at(12.6) { m.arriveAtDoor() }
+            at(14.4) { m.foldIntoCard() }
+            shot(15.6, "10.4")
+            at(17.4) { d.end() }
+
+        case "circle-walk":
+            // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
+            at(0) { walking1034(); m.words = .none }
+            time(0, "10:34")
+            at(1.4) { m.liaLeaving = true }
+            at(2.0) { withAnimation(.easeOut(duration: 0.25)) { m.circle = ["mom"] } }
+            shot(3.0, "11.4b")
+            at(5.0) { d.end() }
+
         default:
             at(0) { walking1034() }
             time(0, "10:34")
         }
+        return cues
+    }
+
+    // MARK: Flow 9: Mei keeps Ana company
+
+    static func ana(_ m: MomModel, router: Router, open: @escaping () -> Void) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        func time(_ t: Double, _ s: String) { at(t) { d.time(s) } }
+        at(0) { router.screen = .home }
+        time(0, "10:44")
+        shot(1.2, "9.1")
+        at(2.6) { open() }
+        shot(4.0, "9.2")
+        at(5.4) { m.sendLove(fromUser: false) }
+        shot(6.3, "9.3")
+        at(8.2) { m.hideToast() }
+        time(8.6, "10:50")
+        at(8.8) { m.screen = .home; Haptic.tick() }
+        shot(10.0, "9.4")
+        at(12.0) { d.end() }
+        return cues
+    }
+
+    // MARK: Flow 11: Only she decides
+
+    static func circle(_ m: CircleModel) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        at(0) { d.time("10:44") }
+        shot(1.2, "11.1")
+        at(2.6) { m.tapLia(fromUser: false) }
+        shot(3.4, "11.2")
+        at(4.8) { m.askRemove(fromUser: false) }
+        shot(5.8, "11.3")
+        at(7.2) { m.remove(fromUser: false) }
+        shot(8.6, "11.4")
+        at(10.0) { m.showExplainer(true, fromUser: false) }
+        shot(11.0, "11.5")
+        at(13.0) { d.end() }
+        return cues
+    }
+
+    // MARK: The film: one continuous walk home, then Ana's
+
+    static func film(_ m: WalkModel, mom: MomModel, router: Router, open: @escaping () -> Void) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func mark(_ t: Double, _ name: String) { at(t) { d.shot("film-" + name) } }
+        func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
+        /// Walk the face along the route between two shares, ten steps a second.
+        func walk(_ t0: Double, _ t1: Double, _ p0: Double, _ p1: Double) {
+            let steps = Int((t1 - t0) * 10)
+            for i in 1...steps {
+                let f = Double(i) / Double(steps)
+                let eased = f * f * (3 - 2 * f)
+                at(t0 + (t1 - t0) * f) { m.progress = p0 + (p1 - p0) * eased }
+            }
+        }
+
+        // 2.1 to 2.4: she picks Mom and Lia and taps Start.
+        at(0) {
+            router.screen = .walker
+            m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
+            m.progress = Route.atStart
+            m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
+            m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"
+            m.setCountdown(299)
+        }
+        time(0, "10:29")
+        mark(1.5, "2.1")
+        at(3.0) { m.startWalk(fromUser: false) }
+        at(5.0) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
+        at(8.0) { m.hideToast() }
+        // She walks up Amsterdam to 10:34.
+        at(8.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }
+        walk(8.6, 12.0, Route.atStart, Route.at1034)
+        time(10.0, "10:31")
+        time(12.0, "10:34")
+        at(12.0) { m.eta = "8 min"; m.miles = "0.4 mi" }
+        // 3.2 to 3.4: Mom's words, then into the sheet, and a reply.
+        at(13.0) { withAnimation(.easeOut(duration: 0.25)) { m.words = .onMap } }
+        at(17.0) { withAnimation(.easeIn(duration: 0.3)) { m.words = .inSheet } }
+        at(19.0) { m.sendReply(fromUser: false) }
+        at(20.6) { m.hideToast(); withAnimation { m.replySent = false } }
+        // 5.1 to 5.4: the ring runs down, she checks in.
+        at(21.4) { m.setCountdown(72) }
+        time(22.6, "10:35")
+        at(22.8) { m.setCountdown(58); Haptic.tick() }
+        at(24.6) { m.checkIn() }
+        at(26.2) { withAnimation(.easeOut(duration: 0.5)) { m.eta = "7 min"; m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
+        at(29.0) { m.hideToast() }
+        // On to the last stretch.
+        at(29.4) { withAnimation { m.words = .none } }
+        walk(29.4, 32.4, Route.at1034, Route.at1041)
+        time(30.8, "10:38")
+        time(32.4, "10:41")
+        at(32.4) {
+            m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
+            m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
+            m.setCountdown(192)
+        }
+        // 1.2 to 1.4: home safe, the card, hearts.
+        time(35.0, "10:42")
+        at(35.2) { m.arriveAtDoor() }
+        at(38.0) { m.foldIntoCard() }
+        at(40.6) { m.heartArrives() }
+        // 9.1 to 9.4: Mei, home, keeps Ana company.
+        time(44.0, "10:44")
+        at(44.2) { router.screen = .home }
+        at(47.2) { open() }
+        at(50.0) { mom.sendLove(fromUser: false) }
+        at(52.6) { mom.hideToast() }
+        time(53.4, "10:50")
+        at(53.6) { mom.screen = .home; Haptic.tick() }
+        at(57.0) { d.end() }
         return cues
     }
 

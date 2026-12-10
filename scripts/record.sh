@@ -138,6 +138,7 @@ pass() { # udid bundle demo name video|stills first-time
         case "$event" in
           go) go=$epoch ;;
           time) status_async "$udid" "$value" ;;
+          bars) status_wait; xcrun simctl status_bar "$udid" override --cellularBars "$value" > /dev/null 2>&1 || true ;;
           shot)
             status_wait
             xcrun simctl io "$udid" screenshot "$dir/screens/$value.png" > /dev/null 2>&1 \
@@ -194,6 +195,12 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" checkin checkin "10:34"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" missed missed "10:35"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival arrival "10:41"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
+# Flows 9 to 11 (Sustainability)
+demo "$PHONE_UDID" "$PHONE_BUNDLE" ana ana "10:44"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" commute commute "11:40"
+xcrun simctl status_bar "$PHONE_UDID" override --cellularBars 4 > /dev/null 2>&1 || true
+demo "$PHONE_UDID" "$PHONE_BUNDLE" circle circle "10:44"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" circle-walk circle-walk "10:34"
 # Mom's phone
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-start mom-start "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-help mom-help "10:34"
@@ -203,6 +210,10 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-arrival mom-arrival "10:41"
 # Flow 7: Lock Screen and Dynamic Island stages
 demo "$PHONE_UDID" "$PHONE_BUNDLE" lockscreen lockscreen "10:34"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" island island "10:34"
+# The film: one continuous walk, video only
+if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" film "* ]]; }; then
+  pass "$PHONE_UDID" "$PHONE_BUNDLE" film film video "10:29"
+fi
 
 # ---------- Accessibility passes: large text and Increase Contrast ----------
 a11y_shot() { # name demo seek time

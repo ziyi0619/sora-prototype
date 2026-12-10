@@ -181,20 +181,32 @@ struct TurnPill: View {
 /// Today's pill: who can see her, and until when.
 struct WhoPill: View {
     var theme: Theme = .day
+    var circle: [String] = ["mom", "lia"]
+    var signalLost = false
+    var lastShared = "11:46"
+
+    private var names: String {
+        circle.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }.joined(separator: " & ")
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             ZStack(alignment: .leading) {
                 Face(name: "mom", size: 26, ring: 2, shadow: false)
-                Face(name: "lia", size: 26, ring: 2, shadow: false)
-                    .padding(2)
-                    .background(Circle().fill(Color(0xF4F5FB)))
-                    .offset(x: 16)
+                if circle.contains("lia") {
+                    Face(name: "lia", size: 26, ring: 2, shadow: false)
+                        .padding(2)
+                        .background(Circle().fill(Color(0xF4F5FB)))
+                        .offset(x: 16)
+                        .transition(.opacity)
+                }
             }
-            .frame(width: 54, height: 34, alignment: .leading)
+            .frame(width: circle.contains("lia") ? 54 : 30, height: 34, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Mom & Lia can see you").textStyle(.pillTitle, theme.text)
-                Text("Until you're home").textStyle(.meta, theme.midnight ? Ink.midMeta : Ink.meta)
+                Text(signalLost ? "No signal" : "\(names) can see you").textStyle(.pillTitle, theme.text)
+                    .contentTransition(.opacity)
+                Text(signalLost ? "Last shared at \(lastShared)" : "Until you're home").textStyle(.meta, theme.midnight ? Ink.midMeta : Ink.meta)
+                    .contentTransition(.opacity)
             }
             .lineLimit(1)
             .fixedSize()

@@ -146,6 +146,11 @@ final class Director {
         BeatLog.shared.write("end")
     }
 
+    /// Signal bars in the status bar (flow 10's No signal).
+    func bars(_ n: Int) {
+        BeatLog.shared.write("bars \(n)")
+    }
+
     private func tick() {
         guard isRunning else { return }
         if waitingForGo {

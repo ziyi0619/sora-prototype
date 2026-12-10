@@ -9,24 +9,17 @@ enum MapPreset: Equatable {
     case walking    // flows 3 to 6 at 10:34
     case arrival    // flow 1 at 10:41
     case card       // tonight's card: the whole route in the card's window
+    case homeCard   // 9.1: the map card on Home, her face at her door
 
-    /// Her position and her door, in screen points of the frame the map fills.
-    var anchors: (her: CGPoint, home: CGPoint) {
+    /// Two points of the map and where the board puts them, in points of the frame the map fills.
+    var anchors: (a: CLLocationCoordinate2D, sa: CGPoint, b: CLLocationCoordinate2D, sb: CGPoint) {
         switch self {
-        case .pick: return (CGPoint(x: 75, y: 378), CGPoint(x: 309, y: 129))
-        case .start: return (CGPoint(x: 112, y: 470), CGPoint(x: 502.5, y: 55.3))
-        case .walking: return (CGPoint(x: 112, y: 442), CGPoint(x: 348.7, y: 258.3))
-        case .arrival: return (CGPoint(x: 185, y: 350.9), CGPoint(x: 288.7, y: 408.3))
-        case .card: return (CGPoint(x: 108.3, y: 146.5), CGPoint(x: 217.7, y: 30.3))
-        }
-    }
-
-    /// Which point of the route the first anchor is.
-    var herProgress: Double {
-        switch self {
-        case .pick, .start, .card: return Route.atStart
-        case .walking: return Route.at1034
-        case .arrival: return Route.at1041
+        case .pick: return (Route.coordinate(at: Route.atStart), CGPoint(x: 87.6, y: 385.4), Route.home, CGPoint(x: 309, y: 129))
+        case .start: return (Route.coordinate(at: Route.atStart), CGPoint(x: 132.9, y: 481.6), Route.home, CGPoint(x: 502.5, y: 55.3))
+        case .walking: return (Route.coordinate(at: Route.at1034), CGPoint(x: 112, y: 442), Route.home, CGPoint(x: 348.7, y: 258.3))
+        case .arrival: return (Route.coordinate(at: Route.at1041), CGPoint(x: 185, y: 350.9), Route.home, CGPoint(x: 288.7, y: 408.3))
+        case .card: return (Route.start, CGPoint(x: 108.3, y: 146.5), Route.home, CGPoint(x: 217.7, y: 30.3))
+        case .homeCard: return (Route.home, CGPoint(x: 236, y: 176), Route.places[0].coordinate, CGPoint(x: 72, y: 155))
         }
     }
 }
@@ -47,12 +40,21 @@ protocol MapDriving: AnyObject {
     var homeLabel: String? { get }
     var pickRoutes: Bool { get }
     var lastStretch: Bool { get }
+    /// The glow behind her face: periwinkle, or Commute's mint.
+    var haloMint: Bool { get }
+    var showsBusStop: Bool { get }
+    /// Who sits beside her face, in order.
+    var circle: [String] { get }
+    /// Lia lifts away and turns grey when she's taken out mid-walk (11.4b).
+    var liaLeaving: Bool { get }
+    var walkerPhoto: String { get }
+    var showsRoute: Bool { get }
 }
 
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
     var mapSignature: String {
-        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap)"
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop)"
     }
 }
 
@@ -99,6 +101,7 @@ struct MapStage: UIViewRepresentable {
         private let callout12 = MKPointAnnotation()
         private let startDot = MKPointAnnotation()
         private let doorDot = MKPointAnnotation()
+        private let busStop = MKPointAnnotation()
 
         private var lines: [String: MKPolyline] = [:]
         private var renderers: [String: MKPolylineRenderer] = [:]
@@ -146,6 +149,7 @@ struct MapStage: UIViewRepresentable {
             callout12.coordinate = Route.alternative[3]; callout12.title = "12 min, quiet stretch"
             startDot.coordinate = Route.start; startDot.title = "Start"
             doorDot.coordinate = Route.home; doorDot.title = "Door"
+            busStop.coordinate = Route.start; busStop.title = "Elm St stop"
             map.addAnnotations(places + [home, walker])
             rebuildLines(force: true)
             sync()
@@ -178,6 +182,14 @@ struct MapStage: UIViewRepresentable {
             let hasCallouts = map.annotations.contains { $0 === callout13 }
             if wantCallouts && !hasCallouts { map.addAnnotations([callout13, callout12]) }
             if !wantCallouts && hasCallouts { map.removeAnnotations([callout13, callout12]) }
+            let wantBus = model.showsBusStop
+            let hasBus = map.annotations.contains { $0 === busStop }
+            if wantBus && !hasBus { map.addAnnotation(busStop) }
+            if !wantBus && hasBus { map.removeAnnotation(busStop) }
+            let wantHome = model.mapPreset != .homeCard
+            let hasHome = map.annotations.contains { $0 === home }
+            if wantHome && !hasHome { map.addAnnotation(home) }
+            if !wantHome && hasHome { map.removeAnnotation(home) }
             let wantDots = model.mapFolded
             let hasDots = map.annotations.contains { $0 === startDot }
             if wantDots && !hasDots { map.addAnnotations([startDot, doorDot]) }
@@ -196,8 +208,7 @@ struct MapStage: UIViewRepresentable {
         /// Frames the map so her point lands on the board's face and home on the board's door.
         private func fit(_ preset: MapPreset, animated: Bool) {
             guard let map else { return }
-            let (sA, sB) = preset.anchors
-            let a = Route.coordinate(at: preset.herProgress), b = Route.home
+            let (a, sA, b, sB) = preset.anchors
             let mA = MKMapPoint(a), mB = MKMapPoint(b)
             let vm = CGVector(dx: mB.x - mA.x, dy: mB.y - mA.y)
             let vs = CGVector(dx: sB.x - sA.x, dy: sB.y - sA.y)
@@ -241,7 +252,9 @@ struct MapStage: UIViewRepresentable {
             guard let map else { return }
             let p = model.progress
             var want: [(String, [CLLocationCoordinate2D])] = []
-            if model.mapFolded {
+            if !model.showsRoute {
+                // Home: no route between walks.
+            } else if model.mapFolded {
                 want.append(("keepsake", Route.points))
             } else {
                 if model.pickRoutes {
@@ -350,6 +363,11 @@ struct MapStage: UIViewRepresentable {
                 return Hosted(annotation: a, size: CGSize(width: 110, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
                               content: AnyView(RouteCallout(time: busy ? "13 min" : "12 min", note: busy ? "Busier" : "Quiet stretch", selected: busy)))
             }
+            if a === busStop {
+                let v = Hosted(annotation: a, size: CGSize(width: 40, height: 40), label: "Bus stop", content: AnyView(BusStopPin()))
+                v.centerOffset = CGPoint(x: 55, y: 33)
+                return v
+            }
             if a === startDot || a === doorDot {
                 let door = a === doorDot
                 return Hosted(annotation: a, size: CGSize(width: 16, height: 16), label: door ? "Home" : "Start",
@@ -410,24 +428,28 @@ struct WalkerMarker: View {
         let landed = model.facesLanded
         ZStack {
             if !mom {
+                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.theme.midnight ? Ink.midAccent.opacity(0.22) : Ink.periwinkle.opacity(0.18))
                 Circle()
-                    .fill(RadialGradient(colors: [(model.theme.midnight ? Ink.midAccent : Ink.periwinkle).opacity(model.theme.midnight ? 0.22 : 0.18), .clear],
-                                         center: .center, startRadius: 0, endRadius: 56))
+                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: 56))
                     .frame(width: 112, height: 112)
             }
             if model.showsCompanions && !mom {
+                let hasLia = model.circle.contains("lia")
+                let liaGone = left || model.liaLeaving
                 // Mom and Lia sit beside her. At her door they lift away and turn grey.
                 // They travel in from the pick sheet, land beside her, and at her door lift off grey.
                 Face(name: "mom", size: 28, ring: 2, grey: left)
                     .opacity(left ? 0.45 : 1)
                     .offset(x: landed ? (left ? -34.7 : -44.4) : -60, y: landed ? (left ? -142.3 : -20.7) : 217)
                     .opacity(landed ? 1 : 0)
-                Face(name: "lia", size: 28, ring: 2, grey: left)
-                    .opacity(left ? 0.45 : 1)
-                    .offset(x: landed ? (left ? 23.3 : -42.4) : 14, y: landed ? (left ? -156.3 : 24.5) : 217)
-                    .opacity(landed ? 1 : 0)
+                if hasLia {
+                    Face(name: "lia", size: 28, ring: 2, grey: liaGone)
+                        .opacity(liaGone ? 0.45 : 1)
+                        .offset(x: landed ? (liaGone ? 23.3 : -42.4) : 14, y: landed ? (liaGone ? -156.3 : 24.5) : 217)
+                        .opacity(landed ? (model.liaLeaving ? 0 : 1) : 0)
+                }
             }
-            Face(name: "mei", size: 56, ring: 2.5)
+            Face(name: model.walkerPhoto, size: 56, ring: 2.5)
             if model.wordsOnMap {
                 WordsBubble()
                     .offset(x: -96 + 68, y: -80 + 20.5)
@@ -436,6 +458,7 @@ struct WalkerMarker: View {
         }
         .frame(width: 260, height: 220)
         .animation(.spring(duration: 0.5), value: left)
+        .animation(.spring(duration: 0.5), value: model.liaLeaving)
         .animation(.spring(duration: 0.5, bounce: 0.2), value: landed)
         .animation(.easeOut(duration: 0.25), value: model.wordsOnMap)
     }
@@ -527,5 +550,15 @@ struct KeepsakeDot: View {
                 if door { Circle().strokeBorder(.white, lineWidth: 2.5).padding(-2.5) }
                 else { Circle().strokeBorder(Color(0x8C7CF0, 0.6), lineWidth: 2) }
             }
+    }
+}
+
+/// The bus-stop pin where a commute walk begins: the Home pin's navy disc with a bus.
+struct BusStopPin: View {
+    var body: some View {
+        Circle().fill(Ink.navy).frame(width: 34, height: 34)
+            .overlay(Image(systemName: "bus.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white))
+            .overlay(Circle().strokeBorder(.white, lineWidth: 2.5).padding(-2.5))
+            .markerShadow()
     }
 }

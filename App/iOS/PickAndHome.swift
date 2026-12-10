@@ -14,7 +14,7 @@ struct PickSheet: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Walk home").textStyle(.section, Ink.navy)
-                        Text("To 122 W 84th St · from 72 St").textStyle(.meta, Ink.meta)
+                        Text("To 122 W 84th St · from \(model.fromLabel)").textStyle(.meta, Ink.meta)
                     }
                     Spacer()
                     Button {} label: { Text("Change").textStyle(.bodyMedium, Ink.body) }
@@ -23,7 +23,7 @@ struct PickSheet: View {
                 }
                 .padding(.top, 15)
                 HStack(alignment: .top, spacing: 10) {
-                    routeTile(selected: true, time: "13 min", via: "Via Amsterdam", icon: .store, note: "9 places open", noteColor: Ink.placeInk)
+                    routeTile(selected: true, time: "13 min", via: "Via Amsterdam", icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
                         .frame(width: 173)
                     routeTile(selected: false, time: "12 min", via: "Via Columbus", icon: .museum, note: "Quiet by the museum", noteColor: Ink.meta)
                         .frame(width: 171)
@@ -44,7 +44,7 @@ struct PickSheet: View {
                     .accessibilityAddTraits(.isButton)
                 }
                 .padding(.top, 14)
-                Text("Only \(namesSentence) see you, and only until you're home.")
+                Text("Only \(namesSentence), and only until you're home.")
                     .textStyle(.meta, Ink.body)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
@@ -64,10 +64,10 @@ struct PickSheet: View {
 
     private var namesSentence: String {
         switch (model.pickedMom, model.pickedLia) {
-        case (true, true): return "Mom and Lia"
-        case (true, false): return "Mom"
-        case (false, true): return "Lia"
-        default: return "the people you pick"
+        case (true, true): return "Mom and Lia see you"
+        case (true, false): return "Mom sees you"
+        case (false, true): return "Lia sees you"
+        default: return "the people you pick see you"
         }
     }
 
@@ -136,8 +136,13 @@ struct HomeSafeGround: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(stops: [.init(color: Color(0xF7E3F1), location: 0), .init(color: Color(0xECE6FA), location: 0.45),
-                                   .init(color: Color(0xE4EAFC), location: 1)], startPoint: .top, endPoint: .bottom)
+            if model.commute {
+                LinearGradient(stops: [.init(color: Color(0xDCF3EA), location: 0), .init(color: Color(0xE6EFF6), location: 0.5),
+                                       .init(color: Color(0xE4EAFC), location: 1)], startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(stops: [.init(color: Color(0xF7E3F1), location: 0), .init(color: Color(0xECE6FA), location: 0.45),
+                                       .init(color: Color(0xE4EAFC), location: 1)], startPoint: .top, endPoint: .bottom)
+            }
             RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white)
                 .frame(width: 354, height: 256)
                 .floatShadow()
@@ -155,7 +160,7 @@ struct HomeSafeContent: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Circle()
-                .fill(RadialGradient(colors: [Ink.periwinkle.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 140))
+                .fill(RadialGradient(colors: [model.commute ? Color(0x36B98F, 0.22) : Ink.periwinkle.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 140))
                 .frame(width: 280, height: 280)
                 .offset(x: 60, y: 38)
             Circle().fill(.white).frame(width: 44, height: 44)
@@ -163,7 +168,7 @@ struct HomeSafeContent: View {
                 .figmaShadow(Color(0x1B2A5E, 0.12), y: 2, blur: 6)
                 .offset(x: 178, y: 92)
             Face(name: "mom", size: 50, ring: 2.5).offset(x: 110.5, y: 188.5)
-            Face(name: "lia", size: 50, ring: 2.5).offset(x: 234.5, y: 158.5)
+            if model.circle.contains("lia") { Face(name: "lia", size: 50, ring: 2.5).offset(x: 234.5, y: 158.5) }
             Face(name: "mei", size: 72, ring: 3).offset(x: 161, y: 139)
             // Mom's love: one heart rises from her face.
             Icon(name: .heart, size: model.heartFromMom ? 28 : 12, color: Ink.love, filled: true, lineWidth: 1.3)
@@ -172,7 +177,7 @@ struct HomeSafeContent: View {
 
             VStack(spacing: 8) {
                 Text("Home safe!").textStyle(.display, Ink.navy)
-                Text("10:42 PM · 13 min with Mom & Lia").textStyle(.body, Ink.body)
+                Text("\(model.homeSafeTime) · 13 min with \(model.circleNames)").textStyle(.body, Ink.body)
             }
             .frame(width: 402)
             .offset(y: 276)
@@ -198,13 +203,15 @@ struct HomeSafeContent: View {
             HStack(spacing: 10) {
                 ZStack(alignment: .leading) {
                     Face(name: "mom", size: 20, ring: 1.5, shadow: false)
-                    Face(name: "lia", size: 20, ring: 1.5, shadow: false).padding(2).background(Circle().fill(Color(0xEEE8F8))).offset(x: 12)
+                    if model.circle.contains("lia") {
+                        Face(name: "lia", size: 20, ring: 1.5, shadow: false).padding(2).background(Circle().fill(Color(0xEEE8F8))).offset(x: 12)
+                    }
                 }
                 .opacity(0.8)
                 .frame(width: 39, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Mom & Lia can't see you now").textStyle(.body, Ink.navy)
-                    Text("10:42 PM").textStyle(.meta, Ink.meta)
+                    Text("\(model.circleNames) can't see you now").textStyle(.body, Ink.navy)
+                    Text(model.homeSafeTime).textStyle(.meta, Ink.meta)
                 }
             }
             .offset(x: 70, y: 624)

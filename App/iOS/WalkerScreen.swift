@@ -19,6 +19,10 @@ extension WalkModel: MapDriving {
     var homeLabel: String? { (screen == .pick || startPreset || arrival == .oneMinute) ? "Home" : nil }
     var pickRoutes: Bool { screen == .pick }
     var lastStretch: Bool { arrival != .none }
+    var haloMint: Bool { commute }
+    var showsBusStop: Bool { commute && screen != .homeSafe }
+    var walkerPhoto: String { "mei" }
+    var showsRoute: Bool { true }
 }
 
 /// Mei's phone: the map, the floating chrome and the sheet, in every flow.
@@ -88,7 +92,7 @@ struct WalkerScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             TurnPill(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                      drawnIcon: model.startPreset, theme: theme)
-            WhoPill(theme: theme)
+            WhoPill(theme: theme, circle: model.circle, signalLost: model.signalLost, lastShared: model.lastShared)
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)
@@ -148,7 +152,7 @@ struct WalkerScreen: View {
             FloatingSheet(theme: theme) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Home safe!").textStyle(.title, theme.text)
-                    Text("Mom & Lia can't see you now").textStyle(.body, theme.text)
+                    Text("\(model.circleNames) can't see you now").textStyle(.body, theme.text)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -177,7 +181,7 @@ struct WalkerScreen: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     HStack(spacing: 12) {
-                        QuietButton(title: "End walk", theme: theme, hint: "Asks first. Ending stops sharing with Mom and Lia.") { model.askEndWalk() }
+                        QuietButton(title: "End walk", theme: theme, hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
                             .frame(width: 126)
                         HoldForHelpButton(model: model, theme: theme)
                     }
@@ -207,7 +211,7 @@ struct HelpSheet: View {
                     CheckInRing(state: .help)
                 }
                 .frame(height: 64)
-                Text("To Mom & Lia at \(model.helpAt)")
+                Text("To \(model.circleNames) at \(model.helpAt)")
                     .textStyle(.metaTight, Ink.coralDeep)
                     .padding(.top, 16)
                 VStack(spacing: 12) {
@@ -251,8 +255,8 @@ struct MissedSheet: View {
 
     private var line: String {
         switch model.missed {
-        case .none, .sending: return "Sending alert to Mom & Lia"
-        case .alertSent: return "Alert sent to Mom & Lia at \(model.missedAt)"
+        case .none, .sending: return "Sending alert to \(model.circleNames)"
+        case .alertSent: return "Alert sent to \(model.circleNames) at \(model.missedAt)"
         case .sound, .call: return "Playing a sound"
         }
     }
@@ -266,7 +270,7 @@ struct ConfirmEndCard: View {
         VStack(spacing: 0) {
             Text("End walk?").textStyle(.title, Ink.navy)
                 .padding(.top, 28)
-            Text("Mom & Lia will stop seeing you.").textStyle(.body, Ink.body)
+            Text("\(model.circleNames) will stop seeing you.").textStyle(.body, Ink.body)
                 .padding(.top, 12)
             Button { model.endWalk() } label: {
                 Text("End walk").textStyle(.button, Ink.navy.opacity(0.75))
