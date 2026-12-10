@@ -29,6 +29,7 @@ extension WalkModel: MapDriving {
 /// Mei's phone: the map, the floating chrome and the sheet, in every flow.
 struct WalkerScreen: View {
     @Bindable var model: WalkModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var theme: Theme { model.theme }
 
@@ -112,7 +113,7 @@ struct WalkerScreen: View {
                 .zIndex(2)
         }
 
-        if !atDoor && model.chromeShown && !model.startPreset {
+        if !atDoor && model.chromeShown && !model.startPreset && !typeSize.isAccessibilitySize {
             LocateButton(theme: theme)
                 .position(x: 338 + 24, y: sheetTop - 16 - 24)
                 .ignoresSafeArea()
@@ -165,29 +166,48 @@ struct WalkerScreen: View {
         } else {
             FloatingSheet(theme: theme) {
                 VStack(spacing: 0) {
-                    HStack(alignment: .top) {
-                        ETABlock(eta: model.eta, sub: etaSub, theme: theme)
-                        Spacer(minLength: 8)
-                        Button { model.tapRing() } label: {
-                            CheckInRing(state: model.ring, palette: theme.midnight ? .night : .day)
-                        }
-                        .buttonStyle(Pressable())
-                        .padding(.top, 3)
-                        .accessibilityHint("Tap to check in now.")
+                    // At accessibility text sizes the middle scrolls; End walk and Hold for help stay at the bottom.
+                    if typeSize.isAccessibilitySize {
+                        ScrollView { sheetMiddle }.frame(maxHeight: 400)
+                    } else {
+                        sheetMiddle
                     }
-                    if showsMessage {
-                        Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
-                        MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
+                    if typeSize.isAccessibilitySize {
+                        VStack(spacing: 12) { endWalkButton; HoldForHelpButton(model: model, theme: theme) }
                             .padding(.top, 16)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    } else {
+                        HStack(spacing: 12) {
+                            endWalkButton.frame(width: 126)
+                            HoldForHelpButton(model: model, theme: theme)
+                        }
+                        .padding(.top, 16)
                     }
-                    HStack(spacing: 12) {
-                        QuietButton(title: "End walk", theme: theme, hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
-                            .frame(width: 126)
-                        HoldForHelpButton(model: model, theme: theme)
-                    }
-                    .padding(.top, 16)
                 }
+            }
+        }
+    }
+
+    private var endWalkButton: some View {
+        QuietButton(title: "End walk", theme: theme, hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
+    }
+
+    @ViewBuilder private var sheetMiddle: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                ETABlock(eta: model.eta, sub: etaSub, theme: theme)
+                Spacer(minLength: 8)
+                Button { model.tapRing() } label: {
+                    CheckInRing(state: model.ring, palette: theme.midnight ? .night : .day)
+                }
+                .buttonStyle(Pressable())
+                .padding(.top, 3)
+                .accessibilityHint("Tap to check in now.")
+            }
+            if showsMessage {
+                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
+                MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
+                    .padding(.top, 16)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
@@ -208,12 +228,14 @@ struct HelpSheet: View {
                 HStack(alignment: .center) {
                     Text(model.help == .cancelAsk || model.help == .faceID ? "Cancel the alert?" : (model.help == .sending ? "Sending alert" : "Alert sent"))
                         .textStyle(.title, Ink.coralDeep)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     CheckInRing(state: .help)
                 }
-                .frame(height: 64)
+                .frame(minHeight: 64)
                 Text("To \(model.circleNames) at \(model.helpAt)")
                     .textStyle(.metaTight, Ink.coralDeep)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 16)
                 VStack(spacing: 12) {
                     CallButton()
@@ -234,12 +256,13 @@ struct MissedSheet: View {
         FloatingSheet(coral: true) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
-                    Text("Are you okay?").textStyle(.title, Ink.coralDeep)
+                    Text("Are you okay?").textStyle(.title, Ink.coralDeep).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     CheckInRing(state: model.ring, label: "Sound")
                 }
-                .frame(height: 64)
+                .frame(minHeight: 64)
                 Text(line).textStyle(.metaTight, Ink.coralDeep)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 16)
                     .contentTransition(.opacity)
                 VStack(spacing: 12) {
@@ -274,7 +297,7 @@ struct ConfirmEndCard: View {
             Text("\(model.circleNames) will stop seeing you.").textStyle(.body, Ink.body)
                 .padding(.top, 12)
             Button { model.endWalk() } label: {
-                Text("End walk").textStyle(.button, Ink.navy.opacity(0.75))
+                Text("End walk").textStyle(.button, Ink.navy)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(Pressable())

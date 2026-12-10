@@ -198,7 +198,8 @@ struct MapStage: UIViewRepresentable {
             if wantWalker && !hasWalker { map.addAnnotation(walker) }
             if !wantWalker && hasWalker { map.removeAnnotation(walker) }
             // The boards show the places only once she's walking, and not on the card.
-            let wantPlaces = !folded && model.mapPreset != .pick && model.mapPreset != .start
+            let doorNow = model.lastStretch && model.progress >= 0.999
+            let wantPlaces = !folded && !doorNow && model.mapPreset != .pick && model.mapPreset != .start
             let hasPlaces = places.first.map { p in map.annotations.contains { $0 === p } } ?? false
             if !wantPlaces && hasPlaces { map.removeAnnotations(places) }
             if wantPlaces && !hasPlaces { map.addAnnotations(places) }
@@ -414,8 +415,10 @@ struct MapStage: UIViewRepresentable {
             }
             if a === startDot || a === doorDot {
                 let door = a === doorDot
-                return Hosted(annotation: a, size: CGSize(width: 16, height: 16), label: door ? "Home" : "Start",
-                              content: AnyView(KeepsakeDot(door: door)))
+                let v = Hosted(annotation: a, size: CGSize(width: 16, height: 16), label: door ? "Home" : "Start",
+                               content: AnyView(KeepsakeDot(door: door)))
+                v.isAccessibilityElement = false   // the card's words say where the walk began and ended
+                return v
             }
             let name = a.title ?? ""
             if model.mapPreset == .homeCard {

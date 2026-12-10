@@ -79,8 +79,8 @@ struct LiveActivityCard: View {
                 .padding(.top, 7)
                 .frame(height: status.kind == .due ? 62 : 54, alignment: .top)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(status.title).textStyle(.button, status.coral ? Ink.coralDeep : Ink.navy).lineLimit(1)
-                    Text(status.line).textStyle(.meta, status.coral ? Ink.coralDeep : Ink.body).lineLimit(1)
+                    Text(status.title).textStyle(.button, status.coral ? Ink.coralDeep : Ink.navy).fixedSize(horizontal: false, vertical: true)
+                    Text(status.line).textStyle(.meta, status.coral ? Ink.coralDeep : Ink.body).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 CheckInRing(state: status.ring, size: status.kind == .due ? 62 : 54,
@@ -90,7 +90,7 @@ struct LiveActivityCard: View {
                 Link(destination: openURL ?? URL(string: "sora://open")!) {
                     Text(b).textStyle(.button, status.coral ? Ink.coralInk : .white)
                         .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(Capsule().fill(status.coral ? Ink.coralWash : Ink.periwinkle))
+                        .background(Capsule().fill(status.coral ? Ink.coralWash : Ink.action))
                         .overlay(Capsule().strokeBorder(status.coral ? Ink.coral.opacity(0.25) : .clear, lineWidth: 1))
                 }
             }
@@ -145,7 +145,7 @@ struct IslandExpanded: View {
             Link(destination: URL(string: "sora://checkin")!) {
                 Text("I'm OK").textStyle(.button, .white)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(Ink.periwinkle))
+                    .background(Capsule().fill(Ink.action))
             }
         } else {
             HStack {

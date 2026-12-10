@@ -164,6 +164,7 @@ struct MomScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(model.card == .help ? "Mei asked for help at 10:34." : "Mei missed her 10:36 check-in.")
                 .textStyle(.button, Ink.coralDeep)
+                .fixedSize(horizontal: false, vertical: true)
             Text("Last shared spot: Amsterdam Ave at W 80th St · \(model.card == .help ? "10:34" : "10:36")")
                 .textStyle(.body, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
@@ -171,7 +172,7 @@ struct MomScreen: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, minHeight: 102, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ink.coralWash.opacity(0.96)))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ink.coralWash))
         .floatShadow()
         .accessibilityElement(children: .combine)
     }
@@ -186,13 +187,13 @@ struct PersonPill: View {
             Face(name: photo, size: 44, ring: 2.5, shadow: false)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.button, Ink.navy).monospacedDigit()
-                Text("You can see her until she's home").textStyle(.meta, Ink.meta)
+                Text("You can see her until she's home").textStyle(.meta, Ink.body)
             }
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.leading, 11)
-        .frame(height: 70)
+        .padding(.leading, 11).padding(.trailing, 12).padding(.vertical, 10)
+        .frame(minHeight: 70)
         .glass(Capsule(), fill: Color.white.opacity(0.78))
         .accessibilityElement(children: .combine)
     }
@@ -223,7 +224,7 @@ struct MeiIsHome: View {
                 .frame(width: 354)
                 .offset(x: 24, y: 516)
             Button {} label: {
-                Text("Done").textStyle(.button, Ink.navy.opacity(0.8)).frame(width: 120, height: 44)
+                Text("Done").textStyle(.button, Ink.navy).frame(width: 120, height: 44)
             }
             .buttonStyle(Pressable())
             .offset(x: 141, y: 575)
@@ -239,6 +240,8 @@ struct MeiIsHome: View {
 /// M2.1: the invite on Mom's Lock Screen.
 struct MomLockScreen: View {
     var model: MomModel
+    @ScaledMetric(relativeTo: .subheadline) private var s15: CGFloat = 15
+    @ScaledMetric(relativeTo: .footnote) private var s13: CGFloat = 13
 
     var body: some View {
         LockScreenFrame(time: model.clock) {
@@ -247,23 +250,24 @@ struct MomLockScreen: View {
                     Image("mei").resizable().scaledToFill().frame(width: 40, height: 40).clipShape(Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         HStack {
-                            Text("Mei").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(0x1A1A1F))
+                            Text("Mei").font(.system(size: s15, weight: .semibold)).foregroundStyle(Color(0x1A1A1F))
                             Spacer()
-                            Text("now").font(.system(size: 13)).foregroundStyle(Color(0x1A1A1F, 0.5))
+                            Text("now").font(.system(size: s13)).foregroundStyle(Color(0x1A1A1F, 0.72))
                         }
-                        Text("Walking home. Home about 10:42 PM.").font(.system(size: 15)).foregroundStyle(Color(0x1A1A1F, 0.9))
+                        Text("Walking home. Home about 10:42 PM.").font(.system(size: s15)).foregroundStyle(Color(0x1A1A1F))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Button { model.openWalk() } label: {
-                    Text("View Mei's walk").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(0x1A1A1F))
+                    Text("View Mei's walk").font(.system(size: s15, weight: .semibold)).foregroundStyle(Color(0x1A1A1F))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Capsule().fill(Color.white.opacity(0.75)))
+                        .background(Capsule().fill(Color.white.opacity(0.92)))
                 }
                 .buttonStyle(Pressable())
                 .padding(.top, 13)
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.66)))
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.82)))
             .padding(.horizontal, 16)
             .padding(.bottom, 18)
         }

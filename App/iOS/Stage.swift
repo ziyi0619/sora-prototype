@@ -17,6 +17,8 @@ final class StageModel {
 struct LockScreenFrame<Content: View>: View {
     var time: String
     @ViewBuilder var content: Content
+    @ScaledMetric(relativeTo: .title3) private var dateSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 96
 
     var body: some View {
         ZStack {
@@ -26,10 +28,10 @@ struct LockScreenFrame<Content: View>: View {
                 SystemIndicators().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 28).padding(.top, 18)
                     .frame(height: 36, alignment: .top)
                 Icon(name: .lock, size: 16, color: .white, lineWidth: 1.5).padding(.top, 22)
-                Text("Wednesday, December 9").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                    .frame(height: 24).padding(.top, 10)
-                Text(time).font(.system(size: 96, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
-                    .monospacedDigit().frame(height: 115).padding(.top, -4)
+                Text("Wednesday, December 9").font(.system(size: dateSize, weight: .semibold)).foregroundStyle(.white)
+                    .frame(minHeight: 24).padding(.top, 10)
+                Text(time).font(.system(size: min(clockSize, 128), weight: .semibold)).foregroundStyle(.white)
+                    .monospacedDigit().frame(minHeight: 115).padding(.top, -4)
                 Spacer()
                 content
                 HStack {

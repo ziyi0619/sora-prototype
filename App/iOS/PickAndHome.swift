@@ -14,7 +14,7 @@ struct PickSheet: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Walk home").textStyle(.section, Ink.navy)
-                        Text("To 122 W 84th St · from \(model.fromLabel)").textStyle(.meta, Ink.meta)
+                        Text("To 122 W 84th St · from \(model.fromLabel)").textStyle(.meta, Ink.body)
                     }
                     Spacer()
                     Button {} label: { Text("Change").textStyle(.bodyMedium, Ink.body) }
@@ -25,7 +25,7 @@ struct PickSheet: View {
                 HStack(alignment: .top, spacing: 10) {
                     routeTile(selected: true, time: "13 min", via: "Via Amsterdam", icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
                         .frame(width: 173)
-                    routeTile(selected: false, time: "12 min", via: "Via Columbus", icon: .museum, note: "Quiet by the museum", noteColor: Ink.meta)
+                    routeTile(selected: false, time: "12 min", via: "Via Columbus", icon: .museum, note: "Quiet by the museum", noteColor: Ink.body)
                         .frame(width: 171)
                 }
                 .padding(.top, 18)
@@ -37,7 +37,7 @@ struct PickSheet: View {
                     VStack(spacing: 8) {
                         Circle().fill(Ink.tile).frame(width: 56, height: 56)
                             .overlay(Icon(name: .plus, size: 24, color: Ink.navy, lineWidth: 1.8))
-                        Text("Add").textStyle(.meta, Ink.navy)
+                        Text("Add").textStyle(.meta, Ink.navy).fixedSize()
                     }
                     .frame(width: 56)
                     .accessibilityElement(children: .combine)
@@ -84,13 +84,13 @@ struct PickSheet: View {
             Text(via).textStyle(.meta, Ink.body)
             HStack(spacing: 5) {
                 Icon(name: icon, size: 15, color: noteColor, lineWidth: 1.5)
-                Text(note).textStyle(.meta, noteColor).lineLimit(1).fixedSize()
+                Text(note).textStyle(.meta, noteColor).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(height: 24)
+            .frame(minHeight: 24)
         }
         .padding(.horizontal, selected ? 16 : 14)
         .padding(.vertical, selected ? 16 : 14)
-        .frame(height: 100, alignment: .top)
+        .frame(minHeight: 100, alignment: .top)
         .background {
             let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
             if selected {
@@ -117,7 +117,7 @@ struct PickSheet: View {
                     }
                 }
                 .frame(width: 56, height: 56)
-                Text(name).textStyle(.meta, Ink.navy)
+                Text(name).textStyle(.meta, Ink.navy).fixedSize()
             }
             .frame(width: 56)
         }
@@ -189,7 +189,7 @@ struct HomeSafeContent: View {
                     Text("Tonight's walk").textStyle(.button, Ink.navy)
                     Spacer()
                     Text("0.7 mi").textStyle(.button, Ink.navy)
-                    Text("· 13 min").textStyle(.meta, Ink.meta)
+                    Text("· 13 min").textStyle(.meta, Ink.body)
                 }
                 HStack(spacing: 6) {
                     Icon(name: .eyeoff, size: 14, color: Ink.meta, lineWidth: 1.3)
@@ -211,7 +211,7 @@ struct HomeSafeContent: View {
                 .frame(width: 39, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(model.circleNames) can't see you now").textStyle(.body, Ink.navy)
-                    Text(model.homeSafeTime).textStyle(.meta, Ink.meta)
+                    Text(model.homeSafeTime).textStyle(.meta, Ink.body)
                 }
             }
             .offset(x: 70, y: 624)
@@ -221,7 +221,7 @@ struct HomeSafeContent: View {
                 .frame(width: 354)
                 .offset(x: 24, y: 742)
             Button { model.done() } label: {
-                Text("Done").textStyle(.button, Ink.navy.opacity(0.8)).frame(width: 120, height: 44)
+                Text("Done").textStyle(.button, Ink.navy).frame(width: 120, height: 44)
             }
             .buttonStyle(Pressable())
             .offset(x: 141, y: 801)

@@ -14,8 +14,9 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .textStyle(.button, .white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background {
                     let shape = Capsule()
@@ -45,8 +46,9 @@ struct QuietButton: View {
         Button(action: action) {
             Text(title)
                 .textStyle(.button, theme.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(Capsule().fill(theme.tile))
                 .overlay(Capsule().strokeBorder(theme.tileStroke, lineWidth: 1))
@@ -69,8 +71,11 @@ struct CallButton: View {
         } label: {
             HStack(spacing: 8) {
                 Icon(name: .phone, size: 18, color: Ink.coralInk, lineWidth: 1.5)
-                Text(calling ? "Calling…" : title).textStyle(.button, Ink.coralInk).lineLimit(1)
+                Text(calling ? "Calling…" : title).textStyle(.button, Ink.coralInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, 16).padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(Capsule().fill(Ink.coralWash))
             .overlay(Capsule().strokeBorder(Ink.coral.opacity(0.25), lineWidth: 1))
@@ -97,29 +102,33 @@ struct HoldForHelpButton: View {
     var body: some View {
         let night = theme.midnight
         let state = model.hold
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                if state == .rest {
-                    Capsule().strokeBorder(night ? Ink.midHoldRing : Ink.coral.opacity(0.18), lineWidth: 2)
-                        .frame(width: w + 4, height: h + 4)
-                }
+        let ink = night ? Ink.midHoldInk : Ink.coralInk
+        // The label wraps at large text sizes and the capsule grows with it.
+        HStack(spacing: 6) {
+            Icon(name: .hand, size: 20, color: ink, lineWidth: 1.6)
+            Text(label).textStyle(.button, ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background {
+            GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(night ? Ink.midHoldFill : Ink.coralWash)
                     Rectangle().fill(Ink.coral.opacity(0.22))
-                        .frame(width: state == .full ? 0 : max(1.2, (w - 4) * model.holdFraction))
+                        .frame(width: state == .full ? 0 : max(1.2, geo.size.width * model.holdFraction))
                 }
                 .clipShape(Capsule())
-                .overlay(Capsule().strokeBorder(state == .full ? Ink.coral.opacity(0.3) : .clear, lineWidth: 1))
-                .frame(width: w - 4, height: h - 4)
-                HStack(spacing: 6) {
-                    Icon(name: .hand, size: 20, color: night ? Ink.midHoldInk : Ink.coralInk, lineWidth: 1.6)
-                    Text(label).textStyle(.button, night ? Ink.midHoldInk : Ink.coralInk).lineLimit(1).fixedSize()
-                }
             }
-            .frame(width: w, height: h)
         }
-        .frame(height: 56)
+        .overlay(Capsule().strokeBorder(state == .full ? Ink.coral.opacity(0.3) : .clear, lineWidth: 1))
+        .padding(2)
+        .overlay {
+            if state == .rest {
+                Capsule().strokeBorder(night ? Ink.midHoldRing : Ink.coral.opacity(0.18), lineWidth: 2).padding(-2)
+            }
+        }
         .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: WalkModel.holdDuration, maximumDistance: 12) {
         } onPressingChanged: { pressing in
@@ -167,11 +176,11 @@ struct TurnPill: View {
                 Text(distance).textStyle(.section, theme.text).monospacedDigit()
                 Text(street).textStyle(.body, theme.body)
             }
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 70)
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .frame(minHeight: 70)
         .glass(Capsule(), fill: theme.glassFill, edgeTop: theme.midnight ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
                edgeBottom: theme.midnight ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
         .accessibilityElement(children: .combine)
@@ -205,15 +214,15 @@ struct WhoPill: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(signalLost ? "No signal" : "\(names) can see you").textStyle(.pillTitle, theme.text)
                     .contentTransition(.opacity)
-                Text(signalLost ? "Last shared at \(lastShared)" : "Until you're home").textStyle(.meta, theme.midnight ? Ink.midMeta : Ink.meta)
+                Text(signalLost ? "Last shared at \(lastShared)" : "Until you're home").textStyle(.meta, theme.meta)
                     .contentTransition(.opacity)
             }
-            .lineLimit(1)
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.leading, 9)
         .padding(.trailing, 25)
-        .frame(height: 48)
+        .padding(.vertical, 5)
+        .frame(minHeight: 48)
         .glass(RoundedRectangle(cornerRadius: 24, style: .continuous), fill: theme.glassFill,
                edgeTop: theme.midnight ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
                edgeBottom: theme.midnight ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
@@ -240,11 +249,15 @@ struct ToastView: View {
     var body: some View {
         HStack(spacing: 8) {
             if let face = toast.face { Face(name: face, size: 20, ring: 1.5, shadow: false) }
-            Text(toast.text).textStyle(.bodyMedium, Ink.navy).lineLimit(1).fixedSize()
+            Text(toast.text).textStyle(.bodyMedium, Ink.navy)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.leading, toast.face == nil ? 17 : 11)
         .padding(.trailing, 17)
-        .frame(height: toast.face == nil ? 40 : 41)
+        .padding(.vertical, 9)
+        .frame(minHeight: toast.face == nil ? 40 : 41)
+        .frame(maxWidth: 370)
         .glass(RoundedRectangle(cornerRadius: 18, style: .continuous), fill: Color.white.opacity(toast.face == nil ? 0.9 : 0.86))
         .accessibilityElement(children: .combine)
     }
@@ -313,8 +326,8 @@ struct ETABlock: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(eta).textStyle(.number, theme.text).monospacedDigit().contentTransition(.numericText())
             Text(sub).textStyle(.body, theme.body).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 }
@@ -330,7 +343,7 @@ struct MessageBlock: View {
             HStack(alignment: .bottom, spacing: 10) {
                 Face(name: "mom", size: 32, ring: 2, ringColor: theme.midnight ? Color(0x2A3450) : .white, shadow: false)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Mom · just now").textStyle(.meta, theme.midnight ? Ink.midMeta : Ink.meta)
+                    Text("Mom · just now").textStyle(.meta, theme.meta)
                     Text("I'm with you 💜 Text me when you're in.").textStyle(.body, theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -367,7 +380,7 @@ struct ReplyChip: View {
                 .fixedSize()
                 .padding(.horizontal, width == nil ? 17 : 0)
                 .frame(width: width, height: 36)
-                .background(Capsule().fill(sent ? Ink.periwinkle : theme.tile))
+                .background(Capsule().fill(sent ? Ink.action : theme.tile))
                 .overlay(Capsule().strokeBorder(sent ? .clear : theme.tileStroke, lineWidth: 1))
         }
         .buttonStyle(Pressable())

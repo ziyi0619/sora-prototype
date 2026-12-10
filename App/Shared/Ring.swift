@@ -32,8 +32,17 @@ struct CheckInRing: View {
     var label: String = "I'm OK"
     var palette: RingPalette = .day
     var showsText = true
+    /// The ring grows with Dynamic Type as one graphic, so its 11 pt label and 17 pt time grow with it.
+    @ScaledMetric(relativeTo: .caption2) private var grow: CGFloat = 1
 
-    private var k: CGFloat { size / 64 }
+    private var drawn: CGFloat {
+        #if os(watchOS)
+        return size   // the watch keeps its one grid
+        #else
+        return size * min(max(grow, 1), 1.6)
+        #endif
+    }
+    private var k: CGFloat { drawn / 64 }
     private var thickness: CGFloat { max(2, 4 * k) }
 
     var body: some View {
@@ -43,27 +52,27 @@ struct CheckInRing: View {
                 ring(track: palette.accent.opacity(0.15), progress: palette.accent, fraction: f, glow: true)
                 if showsText { texts(label, t, palette.label, palette.time) }
             case .due(let f, let t):
-                Circle().fill(palette.accent).frame(width: size * 56 / 64, height: size * 56 / 64)
+                Circle().fill(palette.accent == Ink.periwinkle ? Ink.action : palette.accent).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: palette.accent.opacity(0.25), progress: palette.accent, fraction: f, glow: true)
                 if showsText { texts(label, t, .white, .white) }
             case .checked:
                 ring(track: palette.accent.opacity(0.15), progress: palette.accent, fraction: 1, glow: false)
                 Icon(name: .check, size: 24 * k, color: palette.accent, lineWidth: 1.8 * k)
             case .missed(let f, let t):
-                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: f, glow: false)
                 if showsText { texts(label, t, Ink.coralInk, Ink.coralDeep) }
             case .sound:
-                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
                 Icon(name: .sound, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
             case .help:
-                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
                 Icon(name: .hand, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: drawn, height: drawn)
         .figmaShadow(isDue ? Ink.periwinkle.opacity(0.4) : .clear, y: 0, blur: 14 * k)
         .animation(.easeOut(duration: 0.3), value: state)
         .accessibilityElement(children: .ignore)
@@ -73,7 +82,7 @@ struct CheckInRing: View {
     private var isDue: Bool { if case .due = state { return true } else { return false } }
 
     private func ring(track: Color, progress: Color, fraction: Double, glow: Bool) -> some View {
-        let r = size / 2 - thickness / 2
+        let r = drawn / 2 - thickness / 2
         let f = min(1, max(0, fraction))
         let end = Angle.degrees(-90 + 360 * f)
         return ZStack {
@@ -96,9 +105,9 @@ struct CheckInRing: View {
     private func texts(_ label: String, _ time: String, _ labelColor: Color, _ timeColor: Color) -> some View {
         VStack(spacing: 0) {
             if !label.isEmpty {
-                Text(label).textStyle(TextStyle.ringLabel.sized(11 * k, 13 * k), labelColor)
+                Text(label).textStyle(TextStyle.ringLabel.fixedSized(11 * k, 13 * k), labelColor)
             }
-            Text(time).textStyle(TextStyle.ringTime.sized(17 * k, 22 * k), timeColor)
+            Text(time).textStyle(TextStyle.ringTime.fixedSized(17 * k, 22 * k), timeColor)
                 .monospacedDigit()
         }
         .lineLimit(1)

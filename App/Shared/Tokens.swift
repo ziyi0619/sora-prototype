@@ -22,13 +22,17 @@ enum Ink {
     static let ground = Color(0xE4EAFC)      // phone ground
     static let sheetSolid = Color(0xFBFAFF)  // full-width sheets and dialogs
     static let periwinkle = Color(0x5972C3)  // her route, her position, the one primary action
-    static let primaryTop = Color(0x5F7BD0)
-    static let primaryBottom = Color(0x5468BC)
+    // The boards' primary gradient (#5F7BD0 to #5468BC) gives white text 4.0:1. One step deeper
+    // keeps the look and reaches 5.5:1 to 6.7:1.
+    static let primaryTop = Color(0x4A64BD)
+    static let primaryBottom = Color(0x4256A8)
+    /// Periwinkle fills that carry white text (the due ring, Open SORA, I'm OK in the Island): 5.5:1.
+    static let action = Color(0x4A64BD)
     static let bubble = Color(0xEEF0FB)
     static let tile = Color(0xEEF0F8)
     static let love = Color(0xE2508A)
     static let placeDisc = Color(0xE3F6EE)
-    static let placeInk = Color(0x1A8565)
+    static let placeInk = Color(0x146B52)   // board #1A8565, deepened for 4.5:1 on its mint disc
     static let washDay = Color(0xEEF0F8, 0.28)
 
     // Hold for help and the missed check-in ladder: one coral material.
@@ -88,9 +92,14 @@ struct TextStyle {
     var lineHeight: CGFloat
     var tracking: CGFloat
     var relativeTo: Font.TextStyle
+    /// Text inside a graphic that scales as a whole (the check-in ring): its size doesn't scale again.
+    var fixed = false
 
     var font: Font {
-        manrope ? .manrope(size, extraBold: extraBold, relativeTo: relativeTo) : .dmSans(size, weight, relativeTo: relativeTo)
+        if fixed {
+            return .custom(manrope ? (extraBold ? "Manrope-ExtraBold" : "Manrope-Bold") : "DMSans-" + weight.rawValue, fixedSize: size)
+        }
+        return manrope ? .manrope(size, extraBold: extraBold, relativeTo: relativeTo) : .dmSans(size, weight, relativeTo: relativeTo)
     }
     /// Line height of the font's own box, as a share of its size (hhea metrics).
     var natural: CGFloat { manrope ? 1.366 : 1.302 }
@@ -114,6 +123,7 @@ struct TextStyle {
     static let watchEmoji = TextStyle(manrope: false, weight: .medium, size: 18, lineHeight: 18, tracking: 0, relativeTo: .body)
 
     func sized(_ s: CGFloat, _ lh: CGFloat) -> TextStyle { var t = self; t.size = s; t.lineHeight = lh; return t }
+    func fixedSized(_ s: CGFloat, _ lh: CGFloat) -> TextStyle { var t = sized(s, lh); t.fixed = true; return t }
 }
 
 private struct FigmaLine: ViewModifier {
@@ -121,14 +131,19 @@ private struct FigmaLine: ViewModifier {
     var ratio: CGFloat
     var natural: CGFloat
 
+    var fixed: Bool
+    var base: CGFloat
+
     init(_ style: TextStyle) {
         _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.relativeTo)
         ratio = style.lineHeight / style.size
         natural = style.natural
+        fixed = style.fixed
+        base = style.size
     }
 
     func body(content: Content) -> some View {
-        let gap = size * (ratio - natural)
+        let gap = (fixed ? base : size) * (ratio - natural)
         content
             .lineSpacing(max(0, gap))
             .padding(.vertical, gap / 2)
@@ -183,7 +198,8 @@ struct Theme: Equatable {
 
     var text: Color { midnight ? Ink.midText : Ink.navy }
     var body: Color { midnight ? Ink.midMeta : Ink.body }
-    var meta: Color { midnight ? Ink.midMeta : Ink.meta }
+    /// Meta text sits on glass or tinted grounds, so it takes the body ink (#4A5275) to reach 4.5:1.
+    var meta: Color { midnight ? Ink.midMeta : Ink.body }
     var glassFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.78) }
     var sheetFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.82) }
     var bubble: Color { midnight ? Ink.midBubble : Ink.bubble }

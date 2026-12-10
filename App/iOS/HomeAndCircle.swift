@@ -74,7 +74,7 @@ struct HomeScreen: View {
                         .overlay(Icon(name: .shield, size: 20, color: link, lineWidth: 1.5))
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Only you can see you").textStyle(.pillTitle, Ink.navy)
-                        Text("Sharing starts when you walk").textStyle(.meta, Ink.meta)
+                        Text("Sharing starts when you walk").textStyle(.meta, Ink.body)
                     }
                     .fixedSize()
                 }
@@ -120,7 +120,7 @@ struct HomeScreen: View {
                     }
                     .buttonStyle(Pressable())
                     .accessibilityHint("Opens Ana's walk.")
-                    personCard("lia", "Lia", icon: .check, status: "Home safe", sub: "9:58 PM", color: Color(0x177A42), live: false)
+                    personCard("lia", "Lia", icon: .check, status: "Home safe", sub: "9:58 PM", color: Color(0x12663A), live: false)
                     personCard("mom", "Mom", icon: .moon, status: "Standing by", sub: "Since 10:29", color: link, live: false)
                 }
                 .padding(.horizontal, 24)
@@ -147,10 +147,11 @@ struct HomeScreen: View {
                 Text(status).textStyle(TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote), color)
             }
             .padding(.top, 4)
-            Text(sub).textStyle(.meta, Ink.meta).padding(.top, 4)
+            Text(sub).textStyle(.meta, Ink.body).padding(.top, 4)
         }
-        .padding(.leading, 18).padding(.top, 18)
-        .frame(width: 150, height: 156, alignment: .topLeading)
+        .padding(.leading, 18).padding(.top, 18).padding(.trailing, 10).padding(.bottom, 14)
+        .frame(width: 150, alignment: .topLeading)
+        .frame(minHeight: 156, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
         .floatShadow()
         .accessibilityElement(children: .combine)
@@ -203,6 +204,7 @@ final class CircleModel {
 
 struct CircleScreen: View {
     @Bindable var model: CircleModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -232,7 +234,7 @@ struct CircleScreen: View {
                             hairline
                             VStack(spacing: 0) {
                                 Button { model.tapLia() } label: {
-                                    row("lia", "Lia", icon: .check, status: "Home safe · 9:58 PM", color: Color(0x177A42), live: false, open: model.liaOpen)
+                                    row("lia", "Lia", icon: .check, status: "Home safe · 9:58 PM", color: Color(0x12663A), live: false, open: model.liaOpen)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityHint(model.liaOpen ? "Closes Lia's options." : "Shows Lia's options.")
@@ -258,7 +260,7 @@ struct CircleScreen: View {
                     .floatShadow()
                     .padding(.top, 10)
                     Text("Others").textStyle(.section, Ink.navy).padding(.top, 28)
-                    row("dad", "Dad", icon: .clock, status: "Taking a break · until 8 AM", color: Ink.meta, live: false)
+                    row("dad", "Dad", icon: .clock, status: "Taking a break · until 8 AM", color: Ink.body, live: false)
                         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
                         .floatShadow()
                         .padding(.top, 10)
@@ -275,8 +277,10 @@ struct CircleScreen: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 56)
             }
-            .scrollDisabled(true)
+            .scrollDisabled(!typeSize.isAccessibilitySize)
             .ignoresSafeArea()
+            // With a sheet up, only the sheet is there for VoiceOver.
+            .accessibilityHidden(model.confirm || model.explainer)
 
             if model.confirm || model.explainer {
                 Color(0x1B2A5E, 0.3).ignoresSafeArea().transition(.opacity)
@@ -316,8 +320,8 @@ struct CircleScreen: View {
                 .rotationEffect(.degrees(open ? 90 : 0))
                 .animation(.easeOut(duration: 0.25), value: open)
         }
-        .padding(.leading, 16).padding(.trailing, 16)
-        .frame(height: 72)
+        .padding(.leading, 16).padding(.trailing, 16).padding(.vertical, 10)
+        .frame(minHeight: 72)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -329,7 +333,7 @@ struct CircleScreen: View {
             Text("Remove Lia from your circle?").textStyle(.title, Ink.navy).padding(.top, 14)
             Text("SORA won't notify Lia.").textStyle(.body, Ink.body).padding(.top, 6)
             Button { model.remove() } label: {
-                Text("Remove").textStyle(.button, Ink.navy.opacity(0.8)).frame(maxWidth: .infinity, minHeight: 48)
+                Text("Remove").textStyle(.button, Ink.navy).frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(Pressable())
             .padding(.top, 22)

@@ -77,9 +77,8 @@ now = datetime.datetime.now().astimezone()
 if (now.hour, now.minute) != (h % 12 + 12, m):
     t = now.replace(hour=h % 12 + 12, minute=m, second=1, microsecond=0)
     print(t.astimezone(datetime.timezone.utc).strftime('%m%d%H%M%Y.%S'))")
-  # Already on that minute: leave the clock alone so it never steps backwards.
-  [ -z "$stamp" ] && return 0
-  sudo date -u "$stamp" > /dev/null || echo "  (could not set the Mac clock to $1)"
+  # Already on that minute: leave the clock alone so it never steps backwards (but still nudge the watch).
+  [ -n "$stamp" ] && { sudo date -u "$stamp" > /dev/null || echo "  (could not set the Mac clock to $1)"; }
   # Tell the watch the clock changed so its time redraws now, not at the next minute.
   if [ -n "${WATCH_UDID:-}" ]; then
     xcrun simctl spawn "$WATCH_UDID" notifyutil -p com.apple.system.clock_set > /dev/null 2>&1 || true
@@ -224,7 +223,7 @@ a11y_shot() { # name demo seek time
   xcrun simctl io "$PHONE_UDID" screenshot "out/accessibility/$1.png" > /dev/null 2>&1 \
     && echo "  shot accessibility/$1" || echo "  shot accessibility/$1 FAILED"
 }
-if [ -z "$ONLY" ]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" a11y "* ]]; then
   echo "== accessibility passes"
   mkdir -p out/accessibility
   xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"

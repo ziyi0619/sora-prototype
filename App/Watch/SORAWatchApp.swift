@@ -340,9 +340,10 @@ enum WatchDemos {
             at(10.6) { m.eta = "7 min"; m.setCountdown(58); Haptic.tick() }
             at(12.6) { m.checkIn() }
             at(14.6) { m.setCountdown(299) }
-            time(16.0, "10:42")
+            time(15.4, "10:42")
             at(16.2) { m.arrival = .atDoor; Haptic.success() }
-            at(19.0) { d.end() }
+            time(17.6, "10:42")
+            at(22.0) { d.end() }
         default:
             time(0, "10:34")
         }
