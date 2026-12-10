@@ -70,14 +70,21 @@ final class AccessibilityAuditTests: XCTestCase {
         return found.isEmpty ? "type \(type.rawValue)" : found.joined(separator: ", ")
     }
 
-    func testWalkerWalking() throws { try audit("walker-walking", ["-demo", "walker", "-seek", "2.6"]) }
-    func testWalkerCheckInDue() throws { try audit("walker-check-in-due", ["-demo", "walker", "-seek", "9.7"]) }
-    func testWalkerMissed() throws { try audit("walker-missed", ["-demo", "walker", "-seek", "18.8"]) }
-    func testWalkerHomeSafe() throws { try audit("walker-home-safe", ["-demo", "walker", "-seek", "42.4"]) }
-    func testHelpDelivered() throws { try audit("help-delivered", ["-demo", "help", "-seek", "8.6"]) }
-    func testHelpCouldntSend() throws { try audit("help-couldnt-send", ["-demo", "helpfail", "-seek", "7.6"]) }
-    func testMissedTwoMinutes() throws { try audit("missed-two-minutes", ["-demo", "missed", "-seek", "14.6"]) }
-    func testMomLockScreen() throws { try audit("mom-lock-screen", ["-demo", "mom", "-seek", "3.8"]) }
-    func testMomMeiIsHome() throws { try audit("mom-mei-is-home", ["-demo", "mom", "-seek", "22"]) }
-    func testFriendWatchingAna() throws { try audit("friend-watching-ana", ["-demo", "friend", "-seek", "1.5"]) }
+    // One audit per key board state, seeking to just after its shot.
+    func testWalking() throws { try audit("3.1-walking", ["-demo", "walking", "-seek", "1.3"]) }
+    func testWordsInSheet() throws { try audit("3.3-words-in-sheet", ["-demo", "walking", "-seek", "7.7"]) }
+    func testEndWalkAsks() throws { try audit("3.5-end-walk-asks", ["-demo", "walking", "-seek", "12.9"]) }
+    func testMidnight() throws { try audit("3.7-midnight", ["-demo", "midnight", "-seek", "1.3"]) }
+    func testPick() throws { try audit("2.1-pick", ["-demo", "start", "-seek", "1.3"]) }
+    func testOneMinuteOut() throws { try audit("1.1-one-minute-out", ["-demo", "arrival", "-seek", "1.3"]) }
+    func testTonightsWalk() throws { try audit("1.3-tonights-walk", ["-demo", "arrival", "-seek", "7.7"]) }
+    func testAlertSent() throws { try audit("4.4-alert-sent", ["-demo", "help", "-seek", "6.7"]) }
+    func testFaceIDFailed() throws { try audit("4.5b-face-id-failed", ["-demo", "helpfail", "-seek", "5.5"]) }
+    func testCheckInDue() throws { try audit("5.2-check-in-due", ["-demo", "checkin", "-seek", "3.9"]) }
+    func testMissedCall() throws { try audit("6.2b-missed-call", ["-demo", "missed", "-seek", "8.3"]) }
+    func testMomInvite() throws { try audit("M2.1-mom-invite", ["-demo", "mom-start", "-seek", "1.3"]) }
+    func testMomHelp() throws { try audit("M4.1-mom-help", ["-demo", "mom-help", "-seek", "1.3"]) }
+    func testMomMeiIsHome() throws { try audit("M1.2-mei-is-home", ["-demo", "mom-arrival", "-seek", "5.1"]) }
+    func testLockScreenDue() throws { try audit("7.3-lock-screen-due", ["-demo", "lockscreen", "-seek", "5.9"]) }
+    func testIslandDue() throws { try audit("7.9-island-due", ["-demo", "island", "-seek", "8.5"]) }
 }

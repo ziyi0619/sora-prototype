@@ -1,0 +1,312 @@
+import SwiftUI
+import CoreText
+
+// MARK: - Colour
+
+extension Color {
+    /// `Color(0x1B2A5E)` or `Color(0x1B2A5E, 0.2)`.
+    init(_ hex: UInt32, _ opacity: Double = 1) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255,
+                  opacity: opacity)
+    }
+}
+
+/// The SORA 5.0 colours, named for their job. Values come from the Figma layers.
+enum Ink {
+    static let navy = Color(0x1B2A5E)        // headlines, numbers, icons
+    static let body = Color(0x4A5275)        // body text
+    static let meta = Color(0x6B7290)        // meta lines
+    static let ground = Color(0xE4EAFC)      // phone ground
+    static let sheetSolid = Color(0xFBFAFF)  // full-width sheets and dialogs
+    static let periwinkle = Color(0x5972C3)  // her route, her position, the one primary action
+    static let primaryTop = Color(0x5F7BD0)
+    static let primaryBottom = Color(0x5468BC)
+    static let bubble = Color(0xEEF0FB)
+    static let tile = Color(0xEEF0F8)
+    static let love = Color(0xE2508A)
+    static let placeDisc = Color(0xE3F6EE)
+    static let placeInk = Color(0x1A8565)
+    static let washDay = Color(0xEEF0F8, 0.28)
+
+    // Hold for help and the missed check-in ladder: one coral material.
+    static let coralWash = Color(0xFBE9EC)
+    static let coralSheet = Color(0xFFF1F4, 0.94)
+    static let coral = Color(0xC8384E)
+    static let coralInk = Color(0xB22E44)
+    static let coralDeep = Color(0x8E2236)
+
+    // Midnight
+    static let midGround = Color(0x0D1220)
+    static let midGlass = Color(0x1A2238, 0.86)
+    static let midText = Color(0xF2F4FF)
+    static let midMeta = Color(0xAEB4CC)
+    static let midAccent = Color(0x8FA2FF)
+    static let midRingLabel = Color(0xAFC0FF)
+    static let midBubble = Color(0x26304F)
+    static let midTile = Color(0x232C47)
+    static let midHoldFill = Color(0x5C2A3D)
+    static let midHoldInk = Color(0xFFB3BE)
+    static let midHoldRing = Color(0xFF9AA8, 0.35)
+}
+
+// MARK: - Type
+
+/// Manrope for headings and numbers, DM Sans for everything else. Sizes follow Dynamic Type
+/// from the Figma size at the default text size.
+enum SoraFont {
+    case display, number, title, section, headline, button, body, bodyMedium, meta, ringLabel, watchLabel
+
+    static func register() {
+        for name in ["Manrope-Bold", "Manrope-ExtraBold", "DMSans-Regular", "DMSans-Medium", "DMSans-SemiBold", "DMSans-Bold"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+}
+
+extension Font {
+    static func manrope(_ size: CGFloat, extraBold: Bool = false, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom(extraBold ? "Manrope-ExtraBold" : "Manrope-Bold", size: size, relativeTo: style)
+    }
+    enum DMWeight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold", bold = "Bold" }
+    static func dmSans(_ size: CGFloat, _ weight: DMWeight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom("DMSans-" + weight.rawValue, size: size, relativeTo: style)
+    }
+}
+
+/// One text style from the boards: family, size, line height and tracking.
+/// Figma draws each line in a box of its line height with the glyphs centred; SwiftUI uses the
+/// font's own (taller) box, so `textStyle` trims or pads the box to the Figma height.
+struct TextStyle {
+    var manrope: Bool
+    var extraBold = false
+    var weight: Font.DMWeight = .regular
+    var size: CGFloat
+    var lineHeight: CGFloat
+    var tracking: CGFloat
+    var relativeTo: Font.TextStyle
+
+    var font: Font {
+        manrope ? .manrope(size, extraBold: extraBold, relativeTo: relativeTo) : .dmSans(size, weight, relativeTo: relativeTo)
+    }
+    /// Line height of the font's own box, as a share of its size (hhea metrics).
+    var natural: CGFloat { manrope ? 1.366 : 1.302 }
+
+    static let display = TextStyle(manrope: true, extraBold: true, size: 34, lineHeight: 38, tracking: -0.6, relativeTo: .largeTitle)
+    static let number = TextStyle(manrope: true, size: 44, lineHeight: 48, tracking: -1, relativeTo: .largeTitle)
+    static let title = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: -0.3, relativeTo: .title)
+    static let section = TextStyle(manrope: true, size: 20, lineHeight: 26, tracking: -0.2, relativeTo: .title3)
+    static let button = TextStyle(manrope: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
+    static let pillTitle = TextStyle(manrope: true, size: 15, lineHeight: 20, tracking: -0.1, relativeTo: .subheadline)
+    static let islandText = TextStyle(manrope: true, size: 15, lineHeight: 20, tracking: -0.1, relativeTo: .subheadline)
+    static let body = TextStyle(manrope: false, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let bodyMedium = TextStyle(manrope: false, weight: .medium, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let meta = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote)
+    static let metaTight = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let ringLabel = TextStyle(manrope: false, weight: .semibold, size: 11, lineHeight: 13, tracking: 0.2, relativeTo: .caption2)
+    static let ringTime = TextStyle(manrope: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
+    static let watchTitle = TextStyle(manrope: true, size: 17, lineHeight: 20, tracking: -0.2, relativeTo: .headline)
+    static let watchLine = TextStyle(manrope: false, weight: .medium, size: 15, lineHeight: 18, tracking: 0, relativeTo: .body)
+    static let watchDistance = TextStyle(manrope: true, size: 20, lineHeight: 26, tracking: -0.2, relativeTo: .title3)
+    static let watchEmoji = TextStyle(manrope: false, weight: .medium, size: 18, lineHeight: 18, tracking: 0, relativeTo: .body)
+
+    func sized(_ s: CGFloat, _ lh: CGFloat) -> TextStyle { var t = self; t.size = s; t.lineHeight = lh; return t }
+}
+
+private struct FigmaLine: ViewModifier {
+    @ScaledMetric var size: CGFloat
+    var ratio: CGFloat
+    var natural: CGFloat
+
+    init(_ style: TextStyle) {
+        _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.relativeTo)
+        ratio = style.lineHeight / style.size
+        natural = style.natural
+    }
+
+    func body(content: Content) -> some View {
+        let gap = size * (ratio - natural)
+        content
+            .lineSpacing(max(0, gap))
+            .padding(.vertical, gap / 2)
+    }
+}
+
+extension View {
+    func textStyle(_ s: TextStyle, _ color: Color) -> some View {
+        self.font(s.font)
+            .tracking(s.tracking)
+            .foregroundStyle(color)
+            .modifier(FigmaLine(s))
+    }
+}
+
+// MARK: - Depth
+
+extension View {
+    /// Figma drop shadow: blur radius as drawn in Figma (SwiftUI's radius is about half of it).
+    func figmaShadow(_ color: Color, x: CGFloat = 0, y: CGFloat, blur: CGFloat) -> some View {
+        self.shadow(color: color, radius: blur / 2, x: x, y: y)
+    }
+
+    /// Cards over a tinted ground: 0 1 2 navy 8% and 0 8 24 navy 10%.
+    func floatShadow() -> some View {
+        self.figmaShadow(Color(0x1B2A5E, 0.08), y: 1, blur: 2)
+            .figmaShadow(Color(0x1B2A5E, 0.10), y: 8, blur: 24)
+    }
+
+    /// Faces and markers on the map: 0 2 6 #10183F 22%.
+    func markerShadow() -> some View {
+        self.figmaShadow(Color(0x10183F, 0.22), y: 2, blur: 6)
+    }
+
+    /// The lift under the one primary action: 0 8 20 periwinkle 28%.
+    func liftShadow() -> some View {
+        self.figmaShadow(Color(0x5972C3, 0.28), y: 8, blur: 20)
+    }
+}
+
+/// How floating chrome is made. `.board` follows the Figma recipe (white over a 20 pt blur with
+/// an edge light); `.liquid` uses Apple's Liquid Glass with the same tint (launch with `-glass liquid`).
+enum GlassKind {
+    case board, liquid
+    static var current: GlassKind { UserDefaults.standard.string(forKey: "glass") == "liquid" ? .liquid : .board }
+}
+
+struct Theme: Equatable {
+    var midnight: Bool
+    static let day = Theme(midnight: false)
+    static let night = Theme(midnight: true)
+
+    var text: Color { midnight ? Ink.midText : Ink.navy }
+    var body: Color { midnight ? Ink.midMeta : Ink.body }
+    var meta: Color { midnight ? Ink.midMeta : Ink.meta }
+    var glassFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.78) }
+    var sheetFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.82) }
+    var bubble: Color { midnight ? Ink.midBubble : Ink.bubble }
+    var tile: Color { midnight ? Ink.midTile : .white }
+    var tileStroke: Color { midnight ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.1) }
+    var grabber: Color { midnight ? Color.white.opacity(0.2) : Color(0x1B2A5E, 0.2) }
+    var hairline: Color { midnight ? Color.white.opacity(0.08) : Color(0x1B2A5E, 0.08) }
+    var accent: Color { midnight ? Ink.midAccent : Ink.navy }
+}
+
+private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme.day }
+extension EnvironmentValues {
+    var soraTheme: Theme {
+        get { self[ThemeKey.self] }
+        set { self[ThemeKey.self] = newValue }
+    }
+}
+
+/// Glass over the map: white at 78 to 82 %, a 20 pt blur, and a 1 pt edge light
+/// (white 70 % along the top, navy 6 % along the bottom). Midnight uses the deep glass.
+struct GlassBackground<S: InsettableShape>: ViewModifier {
+    var shape: S
+    var fill: Color
+    var edgeTop: Color = Color.white.opacity(0.7)
+    var edgeBottom: Color = Color(0x1B2A5E, 0.06)
+    var shadow = true
+
+    func body(content: Content) -> some View {
+        let edge = LinearGradient(colors: [edgeTop, edgeBottom], startPoint: .top, endPoint: .bottom)
+        Group {
+            switch GlassKind.current {
+            case .board:
+                content
+                    .background {
+                        ZStack {
+                            shape.fill(.ultraThinMaterial)
+                            shape.fill(fill)
+                            shape.strokeBorder(edge, lineWidth: 1)
+                        }
+                    }
+            case .liquid:
+                content
+                    .glassEffect(.regular.tint(fill.opacity(0.6)), in: shape)
+                    .overlay(shape.strokeBorder(edge, lineWidth: 1))
+            }
+        }
+        .figmaShadow(shadow ? Color(0x1B2A5E, 0.12) : .clear, y: 6, blur: 20)
+    }
+}
+
+extension View {
+    func glass<S: InsettableShape>(_ shape: S, fill: Color, edgeTop: Color = Color.white.opacity(0.7),
+                                  edgeBottom: Color = Color(0x1B2A5E, 0.06), shadow: Bool = true) -> some View {
+        modifier(GlassBackground(shape: shape, fill: fill, edgeTop: edgeTop, edgeBottom: edgeBottom, shadow: shadow))
+    }
+}
+
+/// A rectangle with its own radius on each corner (the boards use these for bubbles).
+struct Corners: InsettableShape {
+    var tl: CGFloat, tr: CGFloat, br: CGFloat, bl: CGFloat
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: r, cornerRadii: RectangleCornerRadii(
+            topLeading: max(0, tl - inset), bottomLeading: max(0, bl - inset),
+            bottomTrailing: max(0, br - inset), topTrailing: max(0, tr - inset)), style: .continuous)
+    }
+
+    func inset(by amount: CGFloat) -> Corners {
+        var s = self
+        s.inset += amount
+        return s
+    }
+}
+
+/// Top corners 32, bottom corners 39: the inset sheet's shape on iPhone 17 Pro.
+struct SheetShape: InsettableShape {
+    var top: CGFloat = 32
+    var bottom: CGFloat = 39
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: r, cornerRadii: RectangleCornerRadii(
+            topLeading: max(0, top - inset), bottomLeading: max(0, bottom - inset),
+            bottomTrailing: max(0, bottom - inset), topTrailing: max(0, top - inset)), style: .continuous)
+    }
+
+    func inset(by amount: CGFloat) -> SheetShape {
+        var s = self
+        s.inset += amount
+        return s
+    }
+}
+
+// MARK: - Icons
+
+/// An icon from the board's drawn family, on its 24 pt grid.
+struct Icon: View {
+    var name: IconName
+    var size: CGFloat = 24
+    var color: Color = Ink.navy
+    var cut: Color = .white
+    var filled = false
+    /// Stroke width at this size, as set on the board's instance. Defaults to 1.75 at 24 pt.
+    var lineWidth: CGFloat?
+
+    var body: some View {
+        let scale = size / 24
+        let width = (lineWidth ?? 1.75 * scale) / scale
+        ZStack {
+            ForEach(Array(name.layers(filled: filled).enumerated()), id: \.offset) { _, layer in
+                let tint = layer.cut ? cut : color
+                if layer.fill { layer.path.fill(tint) }
+                if layer.stroke {
+                    layer.path.stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .frame(width: 24, height: 24)
+        .scaleEffect(scale)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}

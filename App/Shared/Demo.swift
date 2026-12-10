@@ -1,31 +1,28 @@
 import Foundation
 
-/// Chosen with a launch argument, for example `-demo walker`. Without one the app runs freely.
-enum DemoMode: String {
-    case walker, help, helpfail, missed, mom, friend, interactive
-
-    static var current: DemoMode {
-        DemoMode(rawValue: UserDefaults.standard.string(forKey: "demo") ?? "") ?? .interactive
-    }
-
-    /// `-sync 1`: wait for the recorder's go signal before the timeline starts.
+/// Launch arguments: `-demo walking`, `-theme midnight`, `-seek 4.2`, `-sync 1`, `-stills 1`, `-reduceMotion 1`.
+enum Launch {
+    static var demo: String { UserDefaults.standard.string(forKey: "demo") ?? "" }
+    static var midnight: Bool { UserDefaults.standard.string(forKey: "theme") == "midnight" || demo == "midnight" }
+    /// Wait for the recorder's go signal before the timeline starts.
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
-    /// `-stills 1`: freeze the timeline at each beat until the recorder has taken its screenshot.
+    /// Freeze at each beat until the recorder has taken its screenshot.
     static var takesStills: Bool { UserDefaults.standard.bool(forKey: "stills") }
-    /// `-seek 18.8`: jump straight to that moment of the demo and hold it (UI tests, a11y passes).
-    static var seekTo: Double { UserDefaults.standard.double(forKey: "seek") }
+    /// Jump to this second of the demo and hold it (accessibility audit, side-by-sides).
+    static var seek: Double { UserDefaults.standard.double(forKey: "seek") }
+    /// Crossfades instead of movement, for recording the Reduce Motion version.
+    static var reduceMotion: Bool { UserDefaults.standard.bool(forKey: "reduceMotion") || demo.hasSuffix("-rm") }
 }
 
-/// A clock that keeps counting while the screen is locked or the simulator is busy,
-/// and never jumps if the system time changes.
+/// A clock that keeps counting while the simulator is busy and never jumps with the wall clock.
 func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
-/// Writes one line per event to Documents/beats.log. The recorder in CI follows this file:
+/// Writes one line per event to Documents/beats.log ("<epoch> <kind> <value>"). The recorder follows it:
 /// `time 10:37` sets the status bar, `shot <name>` takes a screenshot, `end` stops the video.
-final class BeatLog {
+final class BeatLog: @unchecked Sendable {
     static let shared = BeatLog()
-    private let url: URL
     let folder: URL
+    private let url: URL
     private let lock = NSLock()
 
     private init() {
@@ -35,7 +32,7 @@ final class BeatLog {
         FileManager.default.createFile(atPath: url.path, contents: Data())
     }
 
-    /// True once the recorder has dropped a file with this name next to the log, which is then removed.
+    /// True once the recorder has dropped a file with this name beside the log (the file is removed).
     func consume(_ name: String) -> Bool {
         let path = folder.appendingPathComponent(name).path
         guard FileManager.default.fileExists(atPath: path) else { return false }
@@ -43,46 +40,14 @@ final class BeatLog {
         return true
     }
 
-    /// Each line starts with the wall-clock time, which the simulator shares with the Mac,
-    /// so the recorder can line beats up with its video.
     func write(_ event: String) {
         lock.lock()
         defer { lock.unlock() }
         let line = String(format: "%.3f ", Date().timeIntervalSince1970) + event + "\n"
-        guard let data = line.data(using: .utf8),
-              let handle = try? FileHandle(forWritingTo: url) else { return }
+        guard let data = line.data(using: .utf8), let handle = try? FileHandle(forWritingTo: url) else { return }
         handle.seekToEndOfFile()
         handle.write(data)
         try? handle.close()
-    }
-}
-
-/// One point on a demo's timeline. Between two keys the values move in a straight line,
-/// or with an ease when the later key is a time-lapse.
-struct Keyframe {
-    var t: Double
-    var clock: Double
-    var countdown: Double
-    var progress: Double
-    var lapse: Bool = false
-}
-
-struct Track {
-    var keys: [Keyframe]
-
-    func sample(_ time: Double) -> Keyframe? {
-        guard let first = keys.first else { return nil }
-        if time <= first.t { return first }
-        for i in 1..<keys.count where time <= keys[i].t {
-            let a = keys[i - 1], b = keys[i]
-            var u = b.t > a.t ? (time - a.t) / (b.t - a.t) : 1
-            if b.lapse { u = u * u * (3 - 2 * u) }
-            return Keyframe(t: time,
-                            clock: a.clock + (b.clock - a.clock) * u,
-                            countdown: a.countdown + (b.countdown - a.countdown) * u,
-                            progress: a.progress + (b.progress - a.progress) * u)
-        }
-        return keys[keys.count - 1]
     }
 }
 
@@ -91,115 +56,117 @@ struct Cue {
     let action: () -> Void
 }
 
-/// Plays a timeline: applies the values for this moment, then fires the cues that are due.
-/// In stills mode a shot cue freezes the timeline until the recorder says it has the picture.
-/// With `-seek` it jumps to one moment and holds it. A tap from a person stops it, and the
-/// prototype carries on from where it was.
+/// Plays a list of cues on a timeline. In stills mode a shot freezes the timeline until the
+/// recorder says it has the picture. With `-seek` it plays every cue up to that moment at once
+/// and holds there. A person's tap stops it, and the prototype carries on by hand.
 @MainActor
 final class Director {
     private(set) var isRunning = false
-    private(set) var isWaiting = false // waiting for go, or for a screenshot
     private(set) var isSeeking = false
+    private var isWaiting = false
     private var base: Double = 0
     private var segmentStart: Double?
     private var cues: [Cue] = []
     private var next = 0
-    private var track = Track(keys: [])
-    private var apply: (Keyframe) -> Void = { _ in }
-    private var onTime: (Double) -> Void = { _ in }
     private var pendingShot: String?
     private var waitingForGo = false
-    private let stills = DemoMode.takesStills
+    private var timer: Timer?
+    private let stills = Launch.takesStills
+    var surface = "phone"
+    /// Called before each cue while seeking, so time-based animations can settle.
+    var settle: (Double) -> Void = { _ in }
 
-    /// `onTime` lets the store finish anything that runs on time, such as a hold in progress,
-    /// before each cue when seeking.
-    func run(track: Track, cues: [Cue], apply: @escaping (Keyframe) -> Void,
-             onTime: @escaping (Double) -> Void = { _ in }) {
-        self.track = track
+    func run(_ cues: [Cue]) {
         self.cues = cues.sorted { $0.t < $1.t }
-        self.apply = apply
-        self.onTime = onTime
         next = 0
         base = 0
         isRunning = true
-        let seek = DemoMode.seekTo
+        BeatLog.shared.write("ready")
+        let seek = Launch.seek
         if seek > 0 {
-            // Play every cue up to that moment at its own time, then hold.
             isSeeking = true
             while next < self.cues.count, self.cues[next].t <= seek {
                 let cue = self.cues[next]
                 next += 1
                 base = cue.t
-                if let key = track.sample(cue.t) { apply(key) }
-                onTime(cue.t)
+                settle(cue.t)
                 cue.action()
             }
             base = seek
-            if let key = track.sample(seek) { apply(key) }
-            onTime(seek)
+            settle(seek)
             isSeeking = false
-            segmentStart = nil
+            isRunning = false
             return
         }
-        if DemoMode.waitsForGo {
+        if Launch.waitsForGo {
             waitingForGo = true
             isWaiting = true
-            segmentStart = nil
         } else {
             BeatLog.shared.write("go")
             segmentStart = uptime()
         }
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
-    func stop() { isRunning = false }
+    func stop() {
+        guard isRunning else { return }
+        isRunning = false
+        timer?.invalidate()
+        BeatLog.shared.write("event takeover")
+    }
 
-    /// Seconds of timeline played so far, not counting the frozen moments.
+    /// Seconds of timeline played, not counting frozen moments.
     var elapsed: Double { base + (segmentStart.map { uptime() - $0 } ?? 0) }
-
-    private func freeze() { base = elapsed; segmentStart = nil; isWaiting = true }
-    private func resume() { segmentStart = uptime(); isWaiting = false }
 
     /// A beat worth a screenshot.
     func shot(_ name: String) {
-        if isSeeking { return }
+        guard !isSeeking else { return }
+        let full = surface == "watch" ? "watch-" + name : name
         if stills {
-            freeze()
-            pendingShot = name
-            BeatLog.shared.write("shot \(name)")
+            base = elapsed
+            segmentStart = nil
+            isWaiting = true
+            pendingShot = full
+            BeatLog.shared.write("shot \(full)")
         } else {
-            BeatLog.shared.write("mark \(name)")
+            BeatLog.shared.write("mark \(full)")
         }
     }
 
-    /// The timeline's values a little ahead of now, for announcing status bar times early.
-    func peek(_ ahead: Double) -> Keyframe? {
-        guard isRunning, !isWaiting, segmentStart != nil else { return nil }
-        return track.sample(elapsed + ahead)
+    /// Story time for the status bar, announced a moment early in the video pass.
+    func time(_ text: String) {
+        BeatLog.shared.write("time \(text)")
     }
 
-    /// In the video pass the recorder needs a moment to change the status bar, so minutes are
-    /// announced this much early. The stills pass freezes for each picture, so it needs none.
-    var statusLead: Double { stills ? 0 : 0.6 }
+    func end() {
+        BeatLog.shared.write("end")
+    }
 
-    func update() {
+    private func tick() {
         guard isRunning else { return }
         if waitingForGo {
             guard BeatLog.shared.consume("go") else { return }
             waitingForGo = false
+            isWaiting = false
             BeatLog.shared.write("go")
-            resume()
+            segmentStart = uptime()
         }
         if let name = pendingShot {
             guard BeatLog.shared.consume("ack-\(name)") else { return }
             pendingShot = nil
-            resume()
+            isWaiting = false
+            segmentStart = uptime()
         }
         let now = elapsed
-        if let key = track.sample(now) { apply(key) }
         while isRunning, !isWaiting, next < cues.count, cues[next].t <= now {
             let cue = cues[next]
             next += 1
             cue.action()
         }
+        if next >= cues.count, !isWaiting { timer?.invalidate(); isRunning = false }
     }
 }

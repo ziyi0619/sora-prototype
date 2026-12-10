@@ -1,0 +1,153 @@
+import SwiftUI
+
+/// The check-in ring: one ring in the same place everywhere (sheet, Lock Screen, Island, watch).
+enum RingState: Equatable {
+    /// Counting down. `fraction` of the five minutes left.
+    case running(fraction: Double, time: String)
+    /// The last minute: the ring brightens in place.
+    case due(fraction: Double, time: String)
+    /// She checked in: the ring closes with a check.
+    case checked
+    /// The check-in ran out: coral, counting down to the sound.
+    case missed(fraction: Double, time: String)
+    /// The sound is playing.
+    case sound
+    /// Help was sent.
+    case help
+}
+
+struct RingPalette {
+    var accent: Color = Ink.periwinkle
+    var label: Color = Ink.navy
+    var time: Color = Ink.navy
+    static let day = RingPalette()
+    static let night = RingPalette(accent: Ink.periwinkle, label: Ink.midRingLabel, time: Ink.midText)
+    static let commute = RingPalette(accent: Color(0x1F8A6A), label: Color(0x17664F), time: Color(0x17664F))
+    static let islandDark = RingPalette(accent: Ink.periwinkle, label: .white, time: .white)
+}
+
+struct CheckInRing: View {
+    var state: RingState
+    var size: CGFloat = 64
+    var label: String = "I'm OK"
+    var palette: RingPalette = .day
+    var showsText = true
+
+    private var k: CGFloat { size / 64 }
+    private var thickness: CGFloat { max(2, 4 * k) }
+
+    var body: some View {
+        ZStack {
+            switch state {
+            case .running(let f, let t):
+                ring(track: palette.accent.opacity(0.15), progress: palette.accent, fraction: f, glow: true)
+                if showsText { texts(label, t, palette.label, palette.time) }
+            case .due(let f, let t):
+                Circle().fill(palette.accent).frame(width: size * 56 / 64, height: size * 56 / 64)
+                ring(track: palette.accent.opacity(0.25), progress: palette.accent, fraction: f, glow: true)
+                if showsText { texts(label, t, .white, .white) }
+            case .checked:
+                ring(track: palette.accent.opacity(0.15), progress: palette.accent, fraction: 1, glow: false)
+                Icon(name: .check, size: 24 * k, color: palette.accent, lineWidth: 1.8 * k)
+            case .missed(let f, let t):
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: f, glow: false)
+                if showsText { texts(label, t, Ink.coralInk, Ink.coralDeep) }
+            case .sound:
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
+                Icon(name: .sound, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
+            case .help:
+                Circle().fill(Ink.coral.opacity(0.1)).frame(width: size * 56 / 64, height: size * 56 / 64)
+                ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
+                Icon(name: .hand, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
+            }
+        }
+        .frame(width: size, height: size)
+        .figmaShadow(isDue ? Ink.periwinkle.opacity(0.4) : .clear, y: 0, blur: 14 * k)
+        .animation(.easeOut(duration: 0.3), value: state)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var isDue: Bool { if case .due = state { return true } else { return false } }
+
+    private func ring(track: Color, progress: Color, fraction: Double, glow: Bool) -> some View {
+        let r = size / 2 - thickness / 2
+        let f = min(1, max(0, fraction))
+        let end = Angle.degrees(-90 + 360 * f)
+        return ZStack {
+            Circle().stroke(track, lineWidth: thickness).frame(width: r * 2, height: r * 2)
+            Circle()
+                .trim(from: 0, to: f)
+                .stroke(progress, style: StrokeStyle(lineWidth: thickness, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: r * 2, height: r * 2)
+            if glow && f > 0.01 && f < 0.999 {
+                Circle()
+                    .fill(progress)
+                    .frame(width: thickness, height: thickness)
+                    .figmaShadow(progress.opacity(0.55), y: 0, blur: 6 * k)
+                    .offset(x: r * cos(end.radians), y: r * sin(end.radians))
+            }
+        }
+    }
+
+    private func texts(_ label: String, _ time: String, _ labelColor: Color, _ timeColor: Color) -> some View {
+        VStack(spacing: 0) {
+            if !label.isEmpty {
+                Text(label).textStyle(TextStyle.ringLabel.sized(11 * k, 13 * k), labelColor)
+            }
+            Text(time).textStyle(TextStyle.ringTime.sized(17 * k, 22 * k), timeColor)
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private var accessibilityText: String {
+        switch state {
+        case .running(_, let t), .due(_, let t): return "Check-in in \(spoken(t))"
+        case .checked: return "Checked in"
+        case .missed(_, let t): return "Sound in \(spoken(t))"
+        case .sound: return "Playing a sound"
+        case .help: return "Help sent"
+        }
+    }
+
+    private func spoken(_ t: String) -> String {
+        let parts = t.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return t }
+        return parts[0] > 0 ? "\(parts[0]) minutes \(parts[1]) seconds" : "\(parts[1]) seconds"
+    }
+}
+
+/// A face from her circle: the photo, a white ring drawn outside it, and the marker shadow.
+struct Face: View {
+    var name: String
+    /// Photo diameter.
+    var size: CGFloat
+    var ring: CGFloat = 2.5
+    var ringColor: Color = .white
+    var shadow = true
+    var grey = false
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .saturation(grey ? 0 : 1)
+            .padding(ring)
+            .background(Circle().fill(ringColor))
+            .markerShadow(shadow)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    @ViewBuilder func markerShadow(_ on: Bool) -> some View {
+        if on { self.markerShadow() } else { self }
+    }
+}

@@ -1,0 +1,531 @@
+import SwiftUI
+import MapKit
+import UIKit
+
+/// How the map is framed. Each frame matches where the boards put her face and her door.
+enum MapPreset: Equatable {
+    case pick       // 2.1: the whole route, small
+    case start      // 2.2 to 2.4: the walk starts, close in
+    case walking    // flows 3 to 6 at 10:34
+    case arrival    // flow 1 at 10:41
+    case card       // tonight's card: the whole route in the card's window
+
+    /// Her position and her door, in screen points of the frame the map fills.
+    var anchors: (her: CGPoint, home: CGPoint) {
+        switch self {
+        case .pick: return (CGPoint(x: 75, y: 378), CGPoint(x: 309, y: 129))
+        case .start: return (CGPoint(x: 112, y: 470), CGPoint(x: 502.5, y: 55.3))
+        case .walking: return (CGPoint(x: 112, y: 442), CGPoint(x: 348.7, y: 258.3))
+        case .arrival: return (CGPoint(x: 185, y: 350.9), CGPoint(x: 288.7, y: 408.3))
+        case .card: return (CGPoint(x: 108.3, y: 146.5), CGPoint(x: 217.7, y: 30.3))
+        }
+    }
+
+    /// Which point of the route the first anchor is.
+    var herProgress: Double {
+        switch self {
+        case .pick, .start, .card: return Route.atStart
+        case .walking: return Route.at1034
+        case .arrival: return Route.at1041
+        }
+    }
+}
+
+/// What the map shows. Mei's phone and Mom's phone both drive it.
+@MainActor
+protocol MapDriving: AnyObject {
+    var mapPreset: MapPreset { get }
+    var progress: Double { get }
+    var theme: Theme { get }
+    var routeDrawn: Double { get }
+    var mapFolded: Bool { get }
+    var isMomView: Bool { get }
+    var showsCompanions: Bool { get }
+    var companionsLeft: Bool { get }
+    var facesLanded: Bool { get }
+    var wordsOnMap: Bool { get }
+    var homeLabel: String? { get }
+    var pickRoutes: Bool { get }
+    var lastStretch: Bool { get }
+}
+
+extension MapDriving {
+    /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
+    var mapSignature: String {
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap)"
+    }
+}
+
+/// Tonight's route on UIKit's map view: muted, no points of interest, no buildings. Faces, places
+/// and the door are SwiftUI views hosted in annotations, so they follow the board's drawings.
+struct MapStage: UIViewRepresentable {
+    var model: any MapDriving
+    var signature: String = ""
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeUIView(context: Context) -> StageMapView {
+        let map = StageMapView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        config.pointOfInterestFilter = .excludingAll
+        config.showsTraffic = false
+        map.preferredConfiguration = config
+        map.pointOfInterestFilter = .excludingAll
+        map.showsBuildings = false
+        map.showsCompass = false
+        map.showsScale = false
+        map.showsUserLocation = false
+        map.isPitchEnabled = false
+        map.delegate = context.coordinator
+        map.overrideUserInterfaceStyle = model.theme.midnight ? .dark : .light
+        context.coordinator.install(on: map)
+        map.onLayout = { [weak coordinator = context.coordinator] in coordinator?.layoutChanged() }
+        return map
+    }
+
+    func updateUIView(_ map: StageMapView, context: Context) {
+        context.coordinator.sync()
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        let model: any MapDriving
+        weak var map: StageMapView?
+
+        private let walker = MKPointAnnotation()
+        private let home = MKPointAnnotation()
+        private var places: [MKPointAnnotation] = []
+        private let callout13 = MKPointAnnotation()
+        private let callout12 = MKPointAnnotation()
+        private let startDot = MKPointAnnotation()
+        private let doorDot = MKPointAnnotation()
+
+        private var lines: [String: MKPolyline] = [:]
+        private var renderers: [String: MKPolylineRenderer] = [:]
+        private var fittedPreset: MapPreset?
+        private var fittedSize: CGSize = .zero
+        private var lastProgress: Double = -1
+        private var lastDrawn: Double = -1
+        private var lastFolded = false
+        private var lastTheme: Theme?
+
+        init(model: any MapDriving) { self.model = model }
+
+        private func line(_ name: String, _ coords: [CLLocationCoordinate2D]) -> MKPolyline {
+            var c = coords
+            let l = MKPolyline(coordinates: &c, count: c.count)
+            l.title = name
+            return l
+        }
+
+        func install(on map: StageMapView) {
+            self.map = map
+            // Lavender wash over the whole region: the board's map tint.
+            let wash = MKPolygon(coordinates: [
+                .init(latitude: 40.80, longitude: -74.02), .init(latitude: 40.80, longitude: -73.94),
+                .init(latitude: 40.75, longitude: -73.94), .init(latitude: 40.75, longitude: -74.02),
+            ], count: 4)
+            wash.title = "wash"
+            map.addOverlay(wash, level: .aboveRoads)
+            // The museum block: MapKit draws it as a coloured 3D model even with buildings off.
+            let museum = MKPolygon(coordinates: [
+                .init(latitude: 40.7808, longitude: -73.9762), .init(latitude: 40.7831, longitude: -73.9746),
+                .init(latitude: 40.7820, longitude: -73.9719), .init(latitude: 40.7797, longitude: -73.9735),
+            ], count: 4)
+            museum.title = "museum"
+            map.addOverlay(museum, level: .aboveRoads)
+
+            walker.coordinate = Route.coordinate(at: model.progress)
+            walker.title = model.isMomView ? "Mei" : "You"
+            home.coordinate = Route.home
+            home.title = "Home"
+            places = Route.places.map { p in
+                let a = MKPointAnnotation(); a.coordinate = p.coordinate; a.title = p.name; return a
+            }
+            callout13.coordinate = Route.coordinate(at: 0.42); callout13.title = "13 min, busier"
+            callout12.coordinate = Route.alternative[3]; callout12.title = "12 min, quiet stretch"
+            startDot.coordinate = Route.start; startDot.title = "Start"
+            doorDot.coordinate = Route.home; doorDot.title = "Door"
+            map.addAnnotations(places + [home, walker])
+            rebuildLines(force: true)
+            sync()
+        }
+
+        func layoutChanged() {
+            fittedSize = .zero
+            sync()
+        }
+
+        /// Called whenever the model changes.
+        func sync() {
+            guard let map else { return }
+            let theme = model.theme
+            if lastTheme != theme {
+                lastTheme = theme
+                map.overrideUserInterfaceStyle = theme.midnight ? .dark : .light
+                for o in map.overlays { (map.renderer(for: o) as? MKOverlayPathRenderer)?.setNeedsDisplay() }
+                rebuildLines(force: true)
+            }
+            if model.progress != lastProgress || model.routeDrawn != lastDrawn || model.mapFolded != lastFolded {
+                lastProgress = model.progress
+                lastDrawn = model.routeDrawn
+                rebuildLines(force: model.mapFolded != lastFolded)
+                lastFolded = model.mapFolded
+                walker.coordinate = Route.coordinate(at: model.progress)
+            }
+            // Annotations that come and go.
+            let wantCallouts = model.pickRoutes
+            let hasCallouts = map.annotations.contains { $0 === callout13 }
+            if wantCallouts && !hasCallouts { map.addAnnotations([callout13, callout12]) }
+            if !wantCallouts && hasCallouts { map.removeAnnotations([callout13, callout12]) }
+            let wantDots = model.mapFolded
+            let hasDots = map.annotations.contains { $0 === startDot }
+            if wantDots && !hasDots { map.addAnnotations([startDot, doorDot]) }
+            if !wantDots && hasDots { map.removeAnnotations([startDot, doorDot]) }
+
+            let size = map.bounds.size
+            let preset = model.mapFolded ? MapPreset.card : model.mapPreset
+            if size.width > 10, preset != fittedPreset || size != fittedSize {
+                let animate = fittedPreset != nil && fittedSize == size
+                fittedPreset = preset
+                fittedSize = size
+                fit(preset, animated: animate)
+            }
+        }
+
+        /// Frames the map so her point lands on the board's face and home on the board's door.
+        private func fit(_ preset: MapPreset, animated: Bool) {
+            guard let map else { return }
+            let (sA, sB) = preset.anchors
+            let a = Route.coordinate(at: preset.herProgress), b = Route.home
+            let mA = MKMapPoint(a), mB = MKMapPoint(b)
+            let vm = CGVector(dx: mB.x - mA.x, dy: mB.y - mA.y)
+            let vs = CGVector(dx: sB.x - sA.x, dy: sB.y - sA.y)
+            let angleMap: Double = atan2(Double(vm.dy), Double(vm.dx))
+            let angleScreen: Double = atan2(Double(vs.dy), Double(vs.dx))
+            let heading: Double = (angleMap - angleScreen) * 180 / Double.pi
+            let screenLength: Double = hypot(Double(vs.dx), Double(vs.dy))
+            let scale: Double = screenLength / hypot(Double(vm.dx), Double(vm.dy)) // screen points per map point
+            // The map point at the view's centre.
+            let cx = Double(map.bounds.midX), cy = Double(map.bounds.midY)
+            let dx: Double = (cx - Double(sA.x)) / scale
+            let dy: Double = (cy - Double(sA.y)) / scale
+            let h: Double = heading * Double.pi / 180
+            let px: Double = mA.x + dx * cos(h) - dy * sin(h)
+            let py: Double = mA.y + dx * sin(h) + dy * cos(h)
+            let center = MKMapPoint(x: px, y: py)
+            let old = map.camera.copy() as! MKMapCamera
+            var distance: CLLocationDistance = 1500
+            let camera = MKMapCamera(lookingAtCenter: center.coordinate, fromDistance: distance, pitch: 0, heading: heading)
+            map.camera = camera
+            // Measure and correct the distance until the two anchors sit the right way apart.
+            for _ in 0..<4 {
+                let pA = map.convert(a, toPointTo: map), pB = map.convert(b, toPointTo: map)
+                let got: Double = hypot(Double(pB.x - pA.x), Double(pB.y - pA.y))
+                guard got > 1 else { break }
+                distance *= got / screenLength
+                map.camera = MKMapCamera(lookingAtCenter: center.coordinate, fromDistance: distance, pitch: 0, heading: heading)
+            }
+            let final = MKMapCamera(lookingAtCenter: center.coordinate, fromDistance: distance, pitch: 0, heading: heading)
+            if animated {
+                map.camera = old
+                UIView.animate(withDuration: 0.45, delay: 0, options: [.curveEaseOut]) { map.camera = final }
+            } else {
+                map.camera = final
+            }
+        }
+
+        // MARK: Lines
+
+        private func rebuildLines(force: Bool) {
+            guard let map else { return }
+            let p = model.progress
+            var want: [(String, [CLLocationCoordinate2D])] = []
+            if model.mapFolded {
+                want.append(("keepsake", Route.points))
+            } else {
+                if model.pickRoutes {
+                    want.append(("altCasing", Route.alternative))
+                    want.append(("alt", Route.alternative))
+                    want.append(("quiet", Route.quietStretch))
+                }
+                if p > 0.001 && !model.isMomView {
+                    want.append(("walkedCasing", Route.slice(0, p)))
+                    want.append(("walked", Route.slice(0, p)))
+                }
+                if model.lastStretch {
+                    let turn = Route.cumulative[Route.points.count - 2] / Route.length
+                    let from = min(p, turn)
+                    let drawnTo = from + (1 - from) * model.routeDrawn
+                    if p < 1 {
+                        want.append(("remainingCasing", Route.slice(p, from)))
+                        want.append(("remaining", Route.slice(p, from)))
+                    }
+                    want.append(("dots", Route.slice(from, 1)))
+                    if model.routeDrawn > 0.001 {
+                        want.append(("drawCasing", Route.slice(from, drawnTo)))
+                        want.append(("draw", Route.slice(from, drawnTo)))
+                    }
+                } else if p < 0.999 {
+                    want.append(("glow", Route.slice(p, 1)))
+                    want.append(("remainingCasing", Route.slice(p, 1)))
+                    want.append(("remaining", Route.slice(p, 1)))
+                }
+            }
+            let old = Array(lines.values)
+            lines = [:]
+            renderers = [:]
+            var added: [MKPolyline] = []
+            for (name, coords) in want where coords.count > 1 {
+                let l = line(name, coords)
+                lines[name] = l
+                added.append(l)
+            }
+            map.addOverlays(added, level: .aboveRoads)
+            map.removeOverlays(old)
+        }
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            let night = model.theme.midnight
+            if let poly = overlay as? MKPolygon {
+                let r = MKPolygonRenderer(polygon: poly)
+                if poly.title == "wash" {
+                    r.fillColor = night ? UIColor(Ink.midGround).withAlphaComponent(0.18) : UIColor(red: 0xEE / 255, green: 0xF0 / 255, blue: 0xF8 / 255, alpha: 0.28)
+                } else {
+                    r.fillColor = night ? UIColor(red: 0.10, green: 0.16, blue: 0.16, alpha: 1) : UIColor(red: 229 / 255, green: 243 / 255, blue: 224 / 255, alpha: 1)
+                }
+                return r
+            }
+            guard let l = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+            let accent = UIColor(night ? Ink.midAccent : Ink.periwinkle)
+            let casing = night ? UIColor(Ink.midGround).withAlphaComponent(0.7) : UIColor.white
+            let close = model.mapPreset == .start && !model.mapFolded
+            let r: MKPolylineRenderer
+            if l.title == "keepsake" {
+                let g = MKGradientPolylineRenderer(polyline: l)
+                g.setColors([UIColor(red: 0x8C / 255, green: 0x7C / 255, blue: 0xF0 / 255, alpha: 0.4), UIColor(Ink.love)], locations: [0, 1])
+                g.lineWidth = 4.5
+                r = g
+            } else {
+                r = MKPolylineRenderer(polyline: l)
+                switch l.title ?? "" {
+                case "walkedCasing": r.strokeColor = casing.withAlphaComponent(0.35 * (night ? 0.7 : 1)); r.lineWidth = 9.1
+                case "walked": r.strokeColor = UIColor(night ? Ink.midAccent : Color(0xA8B5D9)).withAlphaComponent(0.35); r.lineWidth = 4.9
+                case "glow": r.strokeColor = UIColor(red: 0x59 / 255, green: 0x73 / 255, blue: 0xC2 / 255, alpha: 0.16); r.lineWidth = close ? 34 : 24
+                case "remainingCasing", "drawCasing": r.strokeColor = casing; r.lineWidth = close ? 16.7 : 10.5
+                case "remaining", "draw": r.strokeColor = accent; r.lineWidth = close ? 10 : 6.3
+                case "dots":
+                    r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4
+                    r.lineDashPattern = [0.1, 8]
+                case "altCasing": r.strokeColor = .white; r.lineWidth = 9.2
+                case "alt":
+                    r.strokeColor = UIColor(Color(0xA3ABCC)); r.lineWidth = 4
+                    r.lineDashPattern = [2, 6]
+                case "quiet":
+                    r.strokeColor = UIColor(Color(0x8087A3)); r.lineWidth = 5
+                    r.lineDashPattern = [0.4, 9.2]
+                default: break
+                }
+            }
+            r.lineCap = .round
+            r.lineJoin = .round
+            renderers[l.title ?? ""] = r
+            return r
+        }
+
+        // MARK: Annotations
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard let a = annotation as? MKPointAnnotation else { return nil }
+            if a === walker {
+                return Hosted(annotation: a, size: CGSize(width: 260, height: 220), label: a.title ?? "",
+                              content: AnyView(WalkerMarker(model: model)))
+            }
+            if a === home {
+                return Hosted(annotation: a, size: CGSize(width: 140, height: 40), anchor: CGPoint(x: 20 / 140, y: 0.5),
+                              label: model.homeLabel ?? "Home", content: AnyView(HomeMarker(model: model).padding(.leading, 3).frame(width: 140, height: 40, alignment: .leading)))
+            }
+            if a === callout13 || a === callout12 {
+                let busy = a === callout13
+                return Hosted(annotation: a, size: CGSize(width: 110, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
+                              content: AnyView(RouteCallout(time: busy ? "13 min" : "12 min", note: busy ? "Busier" : "Quiet stretch", selected: busy)))
+            }
+            if a === startDot || a === doorDot {
+                let door = a === doorDot
+                return Hosted(annotation: a, size: CGSize(width: 16, height: 16), label: door ? "Home" : "Start",
+                              content: AnyView(KeepsakeDot(door: door)))
+            }
+            let name = a.title ?? ""
+            return Hosted(annotation: a, size: CGSize(width: 150, height: 28), anchor: CGPoint(x: 22 / 150, y: 0.5),
+                          label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .leading)))
+        }
+    }
+}
+
+/// An MKMapView that reports layout changes, so the camera can be fitted to its new size.
+final class StageMapView: MKMapView {
+    var onLayout: (() -> Void)?
+    private var lastSize: CGSize = .zero
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastSize { lastSize = bounds.size; onLayout?() }
+    }
+}
+
+/// A SwiftUI view in an annotation, pinned at `anchor` (a unit point in the view).
+final class Hosted: MKAnnotationView {
+    private let host: UIHostingController<AnyView>
+
+    init(annotation: MKAnnotation?, size: CGSize, anchor: CGPoint = CGPoint(x: 0.5, y: 0.5), label: String, content: AnyView) {
+        host = UIHostingController(rootView: content)
+        super.init(annotation: annotation, reuseIdentifier: nil)
+        host.view.backgroundColor = .clear
+        host.view.isUserInteractionEnabled = false
+        host.view.frame = CGRect(origin: .zero, size: size)
+        host.sizingOptions = []
+        addSubview(host.view)
+        frame = CGRect(origin: .zero, size: size)
+        centerOffset = CGPoint(x: (0.5 - anchor.x) * size.width, y: (0.5 - anchor.y) * size.height)
+        collisionMode = .none
+        displayPriority = .required
+        canShowCallout = false
+        isAccessibilityElement = true
+        accessibilityLabel = label
+        host.view.accessibilityElementsHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+}
+
+// MARK: - Map furniture, drawn as on the boards
+
+/// Her face on the route, the halo behind it, Mom and Lia beside her, and Mom's words.
+struct WalkerMarker: View {
+    var model: any MapDriving
+
+    var body: some View {
+        let mom = model.isMomView
+        let left = model.companionsLeft
+        let landed = model.facesLanded
+        ZStack {
+            if !mom {
+                Circle()
+                    .fill(RadialGradient(colors: [(model.theme.midnight ? Ink.midAccent : Ink.periwinkle).opacity(model.theme.midnight ? 0.22 : 0.18), .clear],
+                                         center: .center, startRadius: 0, endRadius: 56))
+                    .frame(width: 112, height: 112)
+            }
+            if model.showsCompanions && !mom {
+                // Mom and Lia sit beside her. At her door they lift away and turn grey.
+                // They travel in from the pick sheet, land beside her, and at her door lift off grey.
+                Face(name: "mom", size: 28, ring: 2, grey: left)
+                    .opacity(left ? 0.45 : 1)
+                    .offset(x: landed ? (left ? -34.7 : -44.4) : -60, y: landed ? (left ? -142.3 : -20.7) : 217)
+                    .opacity(landed ? 1 : 0)
+                Face(name: "lia", size: 28, ring: 2, grey: left)
+                    .opacity(left ? 0.45 : 1)
+                    .offset(x: landed ? (left ? 23.3 : -42.4) : 14, y: landed ? (left ? -156.3 : 24.5) : 217)
+                    .opacity(landed ? 1 : 0)
+            }
+            Face(name: "mei", size: 56, ring: 2.5)
+            if model.wordsOnMap {
+                WordsBubble()
+                    .offset(x: -96 + 68, y: -80 + 20.5)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing))))
+            }
+        }
+        .frame(width: 260, height: 220)
+        .animation(.spring(duration: 0.5), value: left)
+        .animation(.spring(duration: 0.5, bounce: 0.2), value: landed)
+        .animation(.easeOut(duration: 0.25), value: model.wordsOnMap)
+    }
+}
+
+/// Mom's words beside her face for about four seconds.
+struct WordsBubble: View {
+    var body: some View {
+        Text("I'm with you 💜")
+            .textStyle(.bodyMedium, Ink.navy)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 13)
+            .frame(height: 41)
+            .glass(Corners(tl: 14, tr: 14, br: 4, bl: 14), fill: Color.white.opacity(0.9))
+    }
+}
+
+struct HomeMarker: View {
+    var model: any MapDriving
+
+    var body: some View {
+        let night = model.theme.midnight
+        if let label = model.homeLabel {
+            HStack(spacing: 8) {
+                Circle().fill(.white).frame(width: 26, height: 26)
+                    .overlay(Icon(name: .house, size: 16, color: Ink.navy, cut: .white, filled: true, lineWidth: 1.5))
+                Text(label).textStyle(.meta, .white).fixedSize()
+            }
+            .padding(.leading, 4)
+            .padding(.trailing, 14)
+            .frame(height: 34)
+            .background(Capsule().fill(Ink.navy))
+            .markerShadow()
+        } else {
+            Circle()
+                .fill(night ? Ink.midAccent : Ink.navy)
+                .frame(width: 34, height: 34)
+                .overlay(Icon(name: .house, size: 18, color: night ? Ink.midGround : .white, cut: night ? Ink.midAccent : Ink.navy, filled: true, lineWidth: 1.5))
+                .overlay(Circle().strokeBorder(night ? Ink.midGround : .white, lineWidth: 2.5).padding(-2.5))
+                .markerShadow()
+        }
+    }
+}
+
+struct PlaceChip: View {
+    var name: String
+    var model: any MapDriving
+
+    var body: some View {
+        let night = model.theme.midnight
+        HStack(spacing: 6) {
+            Circle().fill(night ? Color(0x163A33) : Ink.placeDisc).frame(width: 20, height: 20)
+                .overlay(Icon(name: .fork, size: 15, color: night ? Color(0x7FE0C4) : Ink.placeInk, lineWidth: 1.5))
+            Text(name).textStyle(.meta, night ? Ink.midText : Ink.navy).fixedSize()
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(Capsule().fill(night ? Color(0x1A2238, 0.9) : .white))
+        .markerShadow()
+    }
+}
+
+struct RouteCallout: View {
+    var time: String
+    var note: String
+    var selected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(time).textStyle(.pillTitle, selected ? .white : Ink.navy)
+            Text(note).textStyle(.meta, selected ? Color.white.opacity(0.8) : Ink.meta)
+        }
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .frame(height: 51)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(selected ? Ink.navy : .white))
+        .markerShadow()
+    }
+}
+
+struct KeepsakeDot: View {
+    var door: Bool
+    var body: some View {
+        Circle()
+            .fill(door ? Ink.love : .white)
+            .frame(width: door ? 11 : 10, height: door ? 11 : 10)
+            .overlay {
+                if door { Circle().strokeBorder(.white, lineWidth: 2.5).padding(-2.5) }
+                else { Circle().strokeBorder(Color(0x8C7CF0, 0.6), lineWidth: 2) }
+            }
+    }
+}

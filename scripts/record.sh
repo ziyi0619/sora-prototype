@@ -5,7 +5,11 @@
 # The app writes Documents/beats.log ("<epoch> <kind> <value>") and this script follows it:
 #   time 10:37 -> status bar time, shot <name> -> screenshot then an ack file, end -> stop.
 # Both passes wait for a "go" file, so a slow launch never shifts the timeline.
+# MODE=quick takes the stills only; MODE=full (the default) also records video.
+# ONLY="walking help" limits the run to those demos.
 set -uo pipefail
+MODE=${MODE:-full}
+ONLY=${ONLY:-}
 
 PHONE_BUNDLE=com.ziyi0619.sora
 WATCH_BUNDLE=com.ziyi0619.sora.watchkitapp
@@ -162,7 +166,8 @@ pass() { # udid bundle demo name video|stills first-time
 }
 
 demo() { # udid bundle demo name first-time
-  pass "$1" "$2" "$3" "$4" video "$5"
+  if [ -n "$ONLY" ] && [[ " $ONLY " != *" $4 "* ]]; then return; fi
+  [ "$MODE" = full ] && pass "$1" "$2" "$3" "$4" video "$5"
   pass "$1" "$2" "$3" "$4" stills "$5"
 }
 
@@ -170,7 +175,7 @@ demo() { # udid bundle demo name first-time
 echo "Booting $PHONE_NAME ($PHONE_OS) $PHONE_UDID"
 boot "$PHONE_UDID"
 xcrun simctl ui "$PHONE_UDID" appearance light || true
-status_full "$PHONE_UDID" "10:32"
+status_full "$PHONE_UDID" "10:34"
 xcrun simctl install "$PHONE_UDID" "$PHONE_APP"
 
 # Warm up the first launch and the map tiles.
@@ -179,12 +184,25 @@ sleep 25
 xcrun simctl io "$PHONE_UDID" screenshot out/warmup-phone.png > /dev/null 2>&1 || true
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 
-demo "$PHONE_UDID" "$PHONE_BUNDLE" walker walker "10:32"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:32"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" helpfail helpfail "10:32"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" missed missed "10:36"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" mom mom "10:37"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" friend friend "10:55"
+# Mei's phone, flows 1 to 6
+demo "$PHONE_UDID" "$PHONE_BUNDLE" start start "10:29"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" walking walking "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" midnight midnight "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" help help "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" helpfail helpfail "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" checkin checkin "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" missed missed "10:35"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival arrival "10:41"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
+# Mom's phone
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-start mom-start "10:29"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-help mom-help "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-checkin mom-checkin "10:35"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-missed mom-missed "10:36"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-arrival mom-arrival "10:41"
+# Flow 7: Lock Screen and Dynamic Island stages
+demo "$PHONE_UDID" "$PHONE_BUNDLE" lockscreen lockscreen "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" island island "10:34"
 
 # ---------- Accessibility passes: large text and Increase Contrast ----------
 a11y_shot() { # name demo seek time
@@ -195,25 +213,25 @@ a11y_shot() { # name demo seek time
   xcrun simctl io "$PHONE_UDID" screenshot "out/accessibility/$1.png" > /dev/null 2>&1 \
     && echo "  shot accessibility/$1" || echo "  shot accessibility/$1 FAILED"
 }
-echo "== accessibility passes"
-mkdir -p out/accessibility
-xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"
-a11y_shot walker-1-walking-ax-xl walker 2.6 "10:32"
-a11y_shot walker-3-missed-ax-xl walker 18.8 "10:37"
-a11y_shot walker-6-home-safe-ax-xl walker 42.4 "10:42"
-a11y_shot mom-4-mei-is-home-ax-xl mom 22 "10:42"
-xcrun simctl ui "$PHONE_UDID" content_size large || true
-xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
-a11y_shot walker-1-walking-increase-contrast walker 2.6 "10:32"
-a11y_shot walker-6-home-safe-increase-contrast walker 42.4 "10:42"
-xcrun simctl ui "$PHONE_UDID" increase_contrast disabled || true
+if [ -z "$ONLY" ]; then
+  echo "== accessibility passes"
+  mkdir -p out/accessibility
+  xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"
+  a11y_shot 3.3-ax-xl walking 7.7 "10:34"
+  a11y_shot 6.2b-ax-xl missed 8.3 "10:38"
+  a11y_shot 1.3-ax-xl arrival 7.7 "10:42"
+  xcrun simctl ui "$PHONE_UDID" content_size large || true
+  xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
+  a11y_shot 3.3-increase-contrast walking 7.7 "10:34"
+  xcrun simctl ui "$PHONE_UDID" increase_contrast disabled || true
+fi
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 xcrun simctl shutdown "$PHONE_UDID" || true
 
 # ---------- Apple Watch ----------
 STATUS_OK=1
 mac_clock_on
-mac_time "10:32"
+mac_time "10:34"
 echo "Booting $WATCH_NAME ($WATCH_OS) $WATCH_UDID"
 boot "$WATCH_UDID"
 xcrun simctl install "$WATCH_UDID" "$WATCH_APP"
@@ -221,10 +239,13 @@ xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null
 sleep 12
 xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
 
-demo "$WATCH_UDID" "$WATCH_BUNDLE" walker watch-walker "10:32"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:32"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" helpfail watch-helpfail "10:32"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" walking watch-walking "10:34"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" checkin watch-checkin "10:35"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" missed watch-missed "10:36"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" arrival watch-arrival "10:42"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" commute watch-commute "10:34"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" night watch-night "10:34"
 xcrun simctl shutdown "$WATCH_UDID" || true
 mac_clock_off
 

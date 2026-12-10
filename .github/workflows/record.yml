@@ -2,11 +2,20 @@ name: Build and record
 
 on:
   push:
-    branches: [main]
+    branches: [main, ui-5.0]
   workflow_dispatch:
     inputs:
+      mode:
+        description: "quick: build, audit and stills. full: also video and encodes"
+        type: choice
+        options: [quick, full]
+        default: full
+      only:
+        description: "Only these demos, space separated (empty: all)"
+        type: string
+        default: ""
       webm_all:
-        description: "Also make WebM copies of every demo, not just the walker film"
+        description: "Also make WebM copies of every demo, not just the film"
         type: boolean
         default: false
 
@@ -55,10 +64,13 @@ jobs:
         run: scripts/audit.sh
 
       - name: Record demos
+        env:
+          MODE: ${{ inputs.mode || 'quick' }}
+          ONLY: ${{ inputs.only || '' }}
         run: scripts/record.sh
 
-      - name: Encode H.264, and WebM for the walker film
-        if: always()
+      - name: Encode H.264, and WebM for the film
+        if: always() && (inputs.mode || 'quick') == 'full'
         env:
           WEBM_ALL: ${{ inputs.webm_all || false }}
         run: scripts/encode.sh
