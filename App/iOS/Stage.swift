@@ -91,19 +91,22 @@ struct StageScreen: View {
         let s = model.status
         switch model.island {
         case .compact:
-            HStack {
-                IslandRing(status: s)
-                Spacer()
-                IslandCompactTrailing(status: s)
+            // As on a device, the compact Island grows around the camera: the ring on its left,
+            // the status on its right.
+            HStack(spacing: 0) {
+                IslandRing(status: s).frame(width: sideWidth(s), alignment: .leading).padding(.leading, 8)
+                Color.clear.frame(width: 126)
+                IslandCompactTrailing(status: s).frame(width: sideWidth(s), alignment: .trailing).padding(.trailing, 12)
             }
-            .padding(.leading, 8).padding(.trailing, 12)
-            .frame(width: 200, height: 37)
+            .frame(height: 37)
             .background(Capsule().fill(.black))
             .padding(.top, 11)
         case .expanded:
+            // The expanded Island keeps its content below the camera.
             IslandExpanded(status: s)
                 .padding(.horizontal, 22)
-                .frame(width: 371, height: s.kind == .due ? 72 : 68)
+                .padding(.top, 38)
+                .frame(width: 371, height: (s.kind == .due ? 72 : 68) + 30, alignment: .top)
                 .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))
                 .padding(.top, 11)
         case .minimal:
@@ -120,6 +123,17 @@ struct StageScreen: View {
             }
             .padding(.top, 11)
         }
+    }
+}
+
+/// Width of each side of the compact Island: wide enough for the longer of the two.
+private func sideWidth(_ s: ActivityStatus) -> CGFloat {
+    switch s.kind {
+    case .due: return 104
+    case .missed: return 86
+    case .sound, .call: return 116
+    case .home: return 90
+    default: return 44
     }
 }
 

@@ -151,7 +151,7 @@ struct MapStage: UIViewRepresentable {
             startDot.coordinate = Route.start; startDot.title = "Start"
             doorDot.coordinate = Route.home; doorDot.title = "Door"
             busStop.coordinate = Route.start; busStop.title = "Elm St stop"
-            map.addAnnotations(places + [home, walker])
+            map.addAnnotations([home, walker])
             rebuildLines(force: true)
             sync()
         }
@@ -192,9 +192,11 @@ struct MapStage: UIViewRepresentable {
             let hasWalker = map.annotations.contains { $0 === walker }
             if wantWalker && !hasWalker { map.addAnnotation(walker) }
             if !wantWalker && hasWalker { map.removeAnnotation(walker) }
+            // The boards show the places only once she's walking, and not on the card.
+            let wantPlaces = !folded && model.mapPreset != .pick && model.mapPreset != .start
             let hasPlaces = places.first.map { p in map.annotations.contains { $0 === p } } ?? false
-            if folded && hasPlaces { map.removeAnnotations(places) }
-            if !folded && !hasPlaces { map.addAnnotations(places) }
+            if !wantPlaces && hasPlaces { map.removeAnnotations(places) }
+            if wantPlaces && !hasPlaces { map.addAnnotations(places) }
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
             }
@@ -298,8 +300,8 @@ struct MapStage: UIViewRepresentable {
                     want.append(("walked", Route.slice(0, p)))
                 }
                 if model.lastStretch {
-                    let turn = Route.cumulative[Route.points.count - 2] / Route.length
-                    let from = min(p, turn)
+                    // Flow 1: the walk so far fades back, and everything ahead of her is the dotted last stretch.
+                    let from = p
                     let drawnTo = from + (1 - from) * model.routeDrawn
                     if p < 1 {
                         want.append(("remainingCasing", Route.slice(p, from)))
@@ -458,11 +460,13 @@ struct WalkerMarker: View {
         let left = model.companionsLeft
         let landed = model.facesLanded
         ZStack {
-            if !mom {
+            let picking = model.mapPreset == .pick
+            if !mom && (!picking || model.haloMint) {
                 let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.theme.midnight ? Ink.midAccent.opacity(0.22) : Ink.periwinkle.opacity(0.18))
+                let size: CGFloat = picking ? 64 : 112
                 Circle()
-                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: 56))
-                    .frame(width: 112, height: 112)
+                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: size / 2))
+                    .frame(width: size, height: size)
             }
             if model.showsCompanions && !mom {
                 let hasLia = model.circle.contains("lia")
@@ -480,7 +484,9 @@ struct WalkerMarker: View {
                         .opacity(landed ? (model.liaLeaving ? 0 : 1) : 0)
                 }
             }
-            Face(name: model.walkerPhoto, size: 56, ring: 2.5)
+            // On the pick sheet her face is the small one, at the corner where the route starts.
+            Face(name: model.walkerPhoto, size: picking ? 32 : 56, ring: 2.5)
+                .animation(.spring(duration: 0.45), value: picking)
             if model.wordsOnMap {
                 WordsBubble()
                     .offset(x: -96 + 68, y: -80 + 20.5)

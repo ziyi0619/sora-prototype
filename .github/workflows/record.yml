@@ -77,6 +77,7 @@ jobs:
 
       - name: Upload the accessibility audit
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: accessibility-audit-${{ github.run_number }}
