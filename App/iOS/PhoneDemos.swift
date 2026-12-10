@@ -59,9 +59,10 @@ enum PhoneDemos {
             shot(4.6, "2.2")
             at(6.2) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
             shot(7.0, "2.3")
-            at(9.4) { m.hideToast() }
-            shot(10.4, "2.4")
-            at(12.0) { d.end() }
+            at(8.6) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
+            shot(9.4, "2.4")
+            at(11.0) { m.hideToast() }
+            at(12.4) { d.end() }
 
         case "walking", "midnight":
             let night = demo == "midnight"
@@ -93,7 +94,7 @@ enum PhoneDemos {
 
         case "help", "helpfail":
             let fail = demo == "helpfail"
-            at(0) { walking1034(); m.words = .none }
+            at(0) { walking1034(); m.words = .inSheet }
             time(0, "10:34")
             if fail {
                 at(0) { m.help = .sent; m.helpAt = "10:34" }
@@ -288,6 +289,7 @@ enum PhoneDemos {
         mark(1.5, "2.1")
         at(3.0) { m.startWalk(fromUser: false) }
         at(5.0) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
+        at(6.6) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
         at(8.0) { m.hideToast() }
         // She walks up Amsterdam to 10:34.
         at(8.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }

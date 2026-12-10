@@ -140,7 +140,7 @@ struct WalkerScreen: View {
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
         if atDoor { return 98 }
-        if model.isHelp { return 284 }
+        if model.helpSheetShown { return 284 }
         if model.isMissed { return model.missed == .call ? 352 : 284 }
         return showsMessage ? 357 : 188
     }
@@ -157,7 +157,7 @@ struct WalkerScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
-        } else if model.isHelp {
+        } else if model.helpSheetShown {
             HelpSheet(model: model)
         } else if model.isMissed {
             MissedSheet(model: model)

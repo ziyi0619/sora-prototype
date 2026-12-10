@@ -139,7 +139,9 @@ final class WalkModel {
 
     var isMissed: Bool { missed != .none }
     var isHelp: Bool { help != .none }
-    var coral: Bool { isMissed || isHelp }
+    /// The coral sheet takes over once the alert is out; while it sends, the walking sheet stays.
+    var helpSheetShown: Bool { help != .none && help != .sending }
+    var coral: Bool { isMissed || helpSheetShown }
 
     // MARK: Interactive
 

@@ -264,7 +264,7 @@ struct MomLockScreen: View {
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.66)))
             .padding(.horizontal, 16)
-            .padding(.bottom, 116)
+            .padding(.bottom, 18)
         }
     }
 }

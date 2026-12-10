@@ -110,16 +110,20 @@ struct StageScreen: View {
                 .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))
                 .padding(.top, 11)
         case .minimal:
-            HStack(spacing: 0) {
-                Text("Timer 4:12").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A))
-                    .frame(width: 126, height: 37)
-                    .background(Capsule().fill(.black))
-                    .padding(.leading, 94)
-                Spacer()
+            // Two activities: the timer takes the Island around the camera, SORA's ring sits beside it.
+            HStack(spacing: 8) {
+                HStack(spacing: 0) {
+                    Text("Timer").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A))
+                        .frame(width: 52, alignment: .leading).padding(.leading, 12)
+                    Color.clear.frame(width: 126)
+                    Text("4:12").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A)).monospacedDigit()
+                        .frame(width: 40, alignment: .trailing).padding(.trailing, 12)
+                }
+                .frame(height: 37)
+                .background(Capsule().fill(.black))
                 IslandRing(status: s, size: 25)
                     .frame(width: 37, height: 37)
                     .background(Circle().fill(.black))
-                    .padding(.trailing, 100)
             }
             .padding(.top, 11)
         }
