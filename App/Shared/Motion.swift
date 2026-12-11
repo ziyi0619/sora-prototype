@@ -18,6 +18,14 @@ enum Motion {
 }
 
 extension AnyTransition {
+    /// Sheet content swaps in turn: the old fades out in 120 ms while the height springs,
+    /// then the new fades in over 200 ms with a 6 pt rise.
+    static var sheetSwap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: Motion.textRise)).animation(.easeOut(duration: 0.2).delay(0.12)),
+            removal: .opacity.animation(.easeOut(duration: 0.12)))
+    }
+
     /// A block of text: fades in over 200 ms with a 6 pt rise, fades out in place.
     static var textBlock: AnyTransition {
         .asymmetric(insertion: .opacity.combined(with: .offset(y: Motion.textRise)), removal: .opacity)

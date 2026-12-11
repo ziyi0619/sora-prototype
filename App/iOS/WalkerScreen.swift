@@ -80,8 +80,9 @@ struct WalkerScreen: View {
             if showsGround {
                 HomeSafeGround(model: model).transition(.opacity)
             }
-            // The card's own map loads as she nears home, and shows once the fold lands.
-            if model.arrival != .none {
+            // The card's own map is built at launch (building a map mid-walk stalls the app), and
+            // shows once the fold lands.
+            Group {
                 MapStage(model: cardMap, signature: cardMap.mapSignature)
                     .frame(width: 326, height: 164)
                     .saturation(0.7)
@@ -109,9 +110,10 @@ struct WalkerScreen: View {
                 .accessibilityHidden(model.screen == .homeSafe)
                 .accessibilityLabel("Map of your walk home")
 
-            // Built as she nears home, so it can fade in as one block without a first-draw stall.
-            if model.arrival != .none {
-                let shown = model.screen == .homeSafe
+            // Built at launch, so it can fade in as one block without a first-draw stall. Its words
+            // come in as the card settles, from about 900 ms after her door.
+            Group {
+                let shown = model.homeTextShown
                 HomeSafeContent(model: model)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown ? 0 : Motion.textRise)
@@ -248,10 +250,10 @@ struct WalkerScreen: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    .transition(.opacity)
-                case 1: HelpContent(model: model).transition(.opacity)
-                case 2: MissedContent(model: model).transition(.opacity)
-                default: walkingContent.transition(.opacity)
+                    .transition(.sheetSwap)
+                case 1: HelpContent(model: model).transition(.sheetSwap)
+                case 2: MissedContent(model: model).transition(.sheetSwap)
+                default: walkingContent.transition(.sheetSwap)
                 }
             }
             .animation(Motion.content, value: contentKey)

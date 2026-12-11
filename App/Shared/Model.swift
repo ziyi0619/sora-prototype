@@ -83,6 +83,8 @@ final class WalkModel {
     var liaFace: FaceStage = .landed
     /// The sheet says Home safe (200 ms after her door).
     var doorSheet = false
+    /// Tonight's walk card and Home safe show their words (from about 900 ms after her door).
+    var homeTextShown = false
     var momOpened = true
     var liaOpened = true
     var words: Words = .none
@@ -388,16 +390,20 @@ final class WalkModel {
     /// 500 to 1100 ms: the map loses about 30 % of its colour and folds into Tonight's walk.
     func foldIntoCard() {
         if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.25)) { arrival = .folded; screen = .homeSafe }
+            withAnimation(.easeInOut(duration: 0.25)) { arrival = .folded; screen = .homeSafe; homeTextShown = true }
             return
         }
         withAnimation(.easeInOut(duration: 0.6)) { arrival = .folding }
+        // The card's words come in as it settles, so it's never an empty box.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            withAnimation(Motion.text) { self?.homeTextShown = true }
+        }
     }
 
     /// 1100 ms: the Home safe content fades in as one block.
     func showHomeSafe() {
         guard !reduceMotion else { return }
-        withAnimation(Motion.text) { arrival = .folded; screen = .homeSafe }
+        withAnimation(Motion.text) { arrival = .folded; screen = .homeSafe; homeTextShown = true }
     }
 
     /// The whole arrival, by hand.

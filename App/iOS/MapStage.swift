@@ -171,6 +171,21 @@ struct MapStage: UIViewRepresentable {
         }
 
         private var placesShown = false
+        private var chipPreset: MapPreset?
+
+        /// Hides any chip that would leave the map's edge.
+        func hideClippedChips() {
+            guard let map else { return }
+            for p in places {
+                guard let v = map.view(for: p) else { continue }
+                let pt = map.convert(p.coordinate, toPointTo: map)
+                let w: CGFloat = 166
+                let leading = v.centerOffset.x > 0
+                let minX = leading ? pt.x : pt.x - w, maxX = leading ? pt.x + w : pt.x
+                let inside = minX >= 4 && maxX <= map.bounds.width - 4 && pt.y > 20 && pt.y < map.bounds.height - 20
+                v.isHidden = !inside
+            }
+        }
         /// Place chips fade in and out over 200 ms rather than popping.
         private func setPlaces(visible: Bool) {
             guard let map, visible != placesShown else { return }
@@ -241,6 +256,11 @@ struct MapStage: UIViewRepresentable {
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
 
+            // Chips are made for the map they're on; a new framing remakes them.
+            if model.mapPreset != chipPreset {
+                chipPreset = model.mapPreset
+                if placesShown { map.removeAnnotations(places); map.addAnnotations(places) }
+            }
             let size = map.bounds.size
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
             if size.width > 10, preset != fittedPreset || size != fittedSize {
@@ -307,9 +327,10 @@ struct MapStage: UIViewRepresentable {
                 map.camera = old
                 UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
                     map.camera = final
-                }, completion: { [weak self] _ in self?.model.cameraSettled() })
+                }, completion: { [weak self] _ in self?.hideClippedChips(); self?.model.cameraSettled() })
             } else {
                 map.camera = final
+                hideClippedChips()
             }
         }
 
@@ -360,6 +381,12 @@ struct MapStage: UIViewRepresentable {
                 r.set(from: p, visible: visible)
             }
             lastNoSignal = noSignal
+        }
+
+        func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            if views.contains(where: { v in places.contains { $0 === v.annotation } }) {
+                DispatchQueue.main.async { [weak self] in self?.hideClippedChips() }
+            }
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
@@ -443,6 +470,11 @@ struct MapStage: UIViewRepresentable {
                 return v
             }
             let name = a.title ?? ""
+            if model.mapPreset == .arrival {
+                // The final approach runs near the left edge: chips open to the right of their place.
+                return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 0, y: 0.5),
+                              label: "\(name), open now", content: AnyView(PlaceChipHost(name: name, model: model).frame(width: 150, alignment: .leading).padding(.leading, 16)))
+            }
             return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 1, y: 0.5),
                           label: "\(name), open now", content: AnyView(PlaceChipHost(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
         }
