@@ -283,23 +283,25 @@ struct EdgeSpike: View {
         }
     }
 
-    // MARK: B4 · alert sent: no edge, the blush ground carries the state, 911 in the toolbar
+    // MARK: B4 · alert sent: no edge, the blush ground carries the state, 911 in the toolbar.
+    // I'm OK is her card, held for 2 s (Double Tap off); Hold for help keeps its slot and re-sends.
 
     private func alertSent(s: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
-            Text("Alert sent").font(.manrope(22, extraBold: true)).foregroundStyle(Color(0x7E1A2D))
-                .fixedSize()
-                .offset(x: 16 * s, y: 52 * s)
-            Face(name: "mom", size: 38 * s, ring: 3 * s, ringColor: Color(0xF4A9B7), shadow: false).position(x: 78 * s, y: 110 * s)
-            Face(name: "lia", size: 38 * s, ring: 3 * s, ringColor: Color(0xF4A9B7), shadow: false).position(x: 130 * s, y: 110 * s)
-            Text("Mom & Lia · 10:34").font(.dmSans(15, .medium)).foregroundStyle(Color(0x7E1A2D))
-                .fixedSize()
-                .position(x: 104 * s, y: 154 * s)
-            Text("Hold for I'm OK").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                .frame(width: 178 * s, height: 48 * s)
-                .background(Capsule().fill(LinearGradient(colors: [Ink.primaryTop, Ink.primaryBottom], startPoint: .leading, endPoint: .trailing)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
-                .position(x: (15 + 89) * s, y: (174 + 24) * s)
+        let small = s < 0.95
+        return ZStack(alignment: .topLeading) {
+            HoldForOKCard(small: small)
+                .position(x: small ? 14 + 79.5 : 22 + 82, y: small ? 58 + 33 : 58 + 39)
+            HStack(spacing: 3) {
+                if !small {
+                    // On 42 mm the faces drop, so the line fits on one line.
+                    Face(name: "mom", size: 16, ring: 2, ringColor: Color(0xF4A9B7), shadow: false)
+                    Face(name: "lia", size: 16, ring: 2, ringColor: Color(0xF4A9B7), shadow: false)
+                        .padding(.trailing, 4)
+                }
+                Text("Alert sent · 10:34").font(.dmSans(15, .semibold)).foregroundStyle(Color(0x7E1A2D)).fixedSize()
+            }
+            .position(x: small ? 93.5 : 104, y: small ? 142 : 154)
+            holdSlot(s: s, label: "Hold for help")
         }
     }
 
@@ -353,5 +355,49 @@ private struct DisplayShape: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Board B4: after an alert she raised, I'm OK is her own card, held rather than tapped. The ring
+/// around her face fills over 2 s; letting go before it closes changes nothing.
+private struct HoldForOKCard: View {
+    var small: Bool
+    @State private var held: Double = 0
+
+    var body: some View {
+        let ring: CGFloat = small ? 50 : 54
+        let face: CGFloat = small ? 35 : 39
+        HStack(spacing: small ? 4 : 5) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.3), lineWidth: 3).frame(width: ring - 3, height: ring - 3)
+                Circle().trim(from: 0, to: held)
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: ring - 3, height: ring - 3)
+                Face(name: "mei", size: face, ring: 2.5, shadow: false)
+            }
+            .frame(width: ring, height: ring)
+            VStack(alignment: .leading, spacing: -2) {
+                Text("Hold for").font(.dmSans(15, .semibold)).foregroundStyle(.white.opacity(0.92)).fixedSize()
+                Text("I'm OK").font(.manrope(small ? 22 : 24, extraBold: true)).foregroundStyle(.white).fixedSize()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, small ? 10 : 11)
+        .frame(width: small ? 159 : 164, height: small ? 66 : 78)
+        .background(RoundedRectangle(cornerRadius: small ? 27 : 30, style: .continuous)
+            .fill(LinearGradient(colors: [Color(0x5468C4), Color(0x3F51A0)], startPoint: .top, endPoint: .bottom)))
+        .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .onLongPressGesture(minimumDuration: 2) {
+        } onPressingChanged: { pressing in
+            if pressing {
+                withAnimation(.linear(duration: 2)) { held = 1 }
+            } else {
+                withAnimation(.easeOut(duration: 0.25)) { held = 0 }
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Hold for I'm OK")
+        .accessibilityAddTraits(.isButton)
     }
 }
