@@ -4,7 +4,10 @@ import SwiftUI
 struct SORAWatchApp: App {
     init() { SoraFont.register() }
     var body: some Scene {
-        WindowGroup { WatchRoot() }
+        WindowGroup {
+            // `-demo edge`: the direction B edge-clock spike (HomeInSight.swift).
+            if Launch.demo == "edge" { EdgeSpike() } else { WatchRoot() }
+        }
     }
 }
 

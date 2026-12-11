@@ -64,7 +64,9 @@ targets:
   SORA Watch:
     type: application
     platform: watchOS
-    scheme: {}
+    scheme:
+      testTargets:
+        - SORAWatchUITests
     sources:
       - path: App/Watch
       - path: App/Shared
@@ -91,3 +93,16 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: SORA
         TARGETED_DEVICE_FAMILY: "1"
+  SORAWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - path: WatchUITests
+    dependencies:
+      - target: SORA Watch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ziyi0619.sora.watchuitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SORA Watch
+        TARGETED_DEVICE_FAMILY: "4"

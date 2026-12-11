@@ -3,6 +3,10 @@ import Foundation
 /// Launch arguments: `-demo walking`, `-theme midnight`, `-seek 4.2`, `-sync 1`, `-stills 1`, `-reduceMotion 1`.
 enum Launch {
     static var demo: String { UserDefaults.standard.string(forKey: "demo") ?? "" }
+    /// `-liveActivity 1`: start the walk's Live Activity even in a demo (the watch Smart Stack spike);
+    /// `-liveActivityDue 1` starts it with a check-in due.
+    static var startsLiveActivity: Bool { UserDefaults.standard.bool(forKey: "liveActivity") }
+    static var liveActivityDue: Bool { UserDefaults.standard.bool(forKey: "liveActivityDue") }
     static var midnight: Bool { UserDefaults.standard.string(forKey: "theme") == "midnight" || demo == "midnight" }
     /// Wait for the recorder's go signal before the timeline starts.
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }

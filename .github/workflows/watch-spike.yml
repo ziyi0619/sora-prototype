@@ -1,0 +1,55 @@
+name: Watch B spike
+
+on:
+  push:
+    branches: [spike/watch-b-edge]
+  workflow_dispatch: {}
+
+concurrency:
+  group: watch-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain and simulators
+        run: |
+          mkdir -p out
+          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i watch; } 2>&1 | tee out/environment.txt
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Create simulators (iPhone, Watch 46 mm and 42 mm)
+        run: scripts/spike-sims.sh | tee -a out/environment.txt >> "$GITHUB_ENV"
+
+      - name: Build SORA Watch
+        run: scripts/build.sh watch
+
+      - name: Capture the edge on 46 and 42 mm
+        run: scripts/spike-edge.sh
+
+      - name: The Live Activity in the watch Smart Stack (best effort)
+        continue-on-error: true
+        run: scripts/spike-stack.sh
+
+      - name: Upload stills and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-spike-${{ github.run_number }}
+          path: |
+            out/
+            !out/stack/stack.xcresult
+          if-no-files-found: warn

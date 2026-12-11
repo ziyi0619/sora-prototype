@@ -98,6 +98,8 @@ struct Root: View {
         default:
             walk.director.run(PhoneDemos.mei(demo.replacingOccurrences(of: "-rm", with: ""), walk))
         }
+        // The watch Smart Stack spike: the iPhone's Live Activity, started on its own.
+        if Launch.startsLiveActivity { LiveActivityManager.shared.start(model: walk) }
     }
 }
 
