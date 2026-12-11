@@ -74,6 +74,9 @@ struct WalkerScreen: View {
     @State private var cardMap = CardMapModel()
     /// Her message shows 120 ms after the sheet starts growing for it.
     @State private var messageVisible = false
+    /// The sheet's drawn height. It follows `sheetHeight` with its own spring (0.35, 0.9), so a
+    /// change springs whatever transaction it arrives in.
+    @State private var shownHeight: CGFloat = 188
 
     /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
     private var folding: Bool {
@@ -168,7 +171,10 @@ struct WalkerScreen: View {
         .environment(\.soraTheme, theme)
         .animation(.easeOut(duration: 0.3), value: model.confirmEnd)
         .animation(Motion.text, value: model.help)
-        .onAppear { messageVisible = showsMessage }
+        .onAppear { messageVisible = showsMessage; shownHeight = sheetHeight }
+        .onChange(of: sheetHeight) { _, h in
+            withAnimation(Motion.sheet) { shownHeight = h }
+        }
         .onChange(of: showsMessage) { _, on in
             guard on else { messageVisible = false; return }
             // The sheet springs from the moment her words move in; her message fades in 120 ms later.
@@ -186,7 +192,7 @@ struct WalkerScreen: View {
     private var doorSheet: Bool { model.doorSheet }
 
     @ViewBuilder private var walkingChrome: some View {
-        let sheetTop = 874 - 16 - sheetHeight
+        let sheetTop = 874 - 16 - shownHeight
         // Turn card and today's pill; at her door they slide away.
         VStack(alignment: .leading, spacing: 10) {
             TurnPill(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
@@ -257,7 +263,7 @@ struct WalkerScreen: View {
 
     @ViewBuilder private var walkingSheet: some View {
         let ax = typeSize.isAccessibilitySize
-        FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : sheetHeight) {
+        FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : shownHeight) {
             ZStack(alignment: .top) {
                 switch contentKey {
                 case 0:
