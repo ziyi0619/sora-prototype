@@ -22,6 +22,10 @@ on:
         description: "Run the accessibility audit"
         type: boolean
         default: true
+      contrast_audit:
+        description: "Also run the audit with Increase Contrast on"
+        type: boolean
+        default: false
 
 concurrency:
   group: record-${{ github.ref }}
@@ -67,6 +71,14 @@ jobs:
         if: inputs.audit != false
         continue-on-error: true
         run: scripts/audit.sh
+
+      - name: Accessibility audit with Increase Contrast
+        if: inputs.contrast_audit == true
+        continue-on-error: true
+        run: |
+          xcrun simctl ui "$PHONE_UDID" increase_contrast enabled
+          AUDIT_OUT=audit-increase-contrast.txt AUDIT_NOTE="Increase Contrast on" scripts/audit.sh
+          xcrun simctl ui "$PHONE_UDID" increase_contrast disabled
 
       - name: Record demos
         env:

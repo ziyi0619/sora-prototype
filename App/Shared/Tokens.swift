@@ -16,12 +16,28 @@ extension Color {
 
 /// The SORA 5.0 colours, named for their job. Values come from the Figma layers.
 enum Ink {
+    /// A colour that turns darker when the person has Increase Contrast on (iOS); on the watch the
+    /// normal value.
+    static func contrast(_ normal: UInt32, high: UInt32) -> Color {
+        #if os(iOS)
+        func ui(_ v: UInt32) -> UIColor {
+            UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+                    blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        }
+        return Color(UIColor { $0.accessibilityContrast == .high ? ui(high) : ui(normal) })
+        #else
+        return Color(normal)
+        #endif
+    }
+
     static let navy = Color(0x1B2A5E)        // headlines, numbers, icons
-    static let body = Color(0x4A5275)        // body text
-    static let meta = Color(0x6B7290)        // meta lines
+    static let body = Ink.contrast(0x4A5275, high: 0x353B5C)   // body text; darker with Increase Contrast
+    static let meta = Ink.contrast(0x6B7290, high: 0x4A5070)   // meta lines; darker with Increase Contrast
+    /// The visible edge on solid surfaces with Increase Contrast or Reduce Transparency (board 12.2).
+    static let contrastEdge = Color(0x8E8AA8)
     static let ground = Color(0xE4EAFC)      // phone ground
     static let sheetSolid = Color(0xFBFAFF)  // full-width sheets and dialogs
-    static let periwinkle = Color(0x5972C3)  // her route, her position, the one primary action
+    static let periwinkle = Ink.contrast(0x5972C3, high: 0x3F52B0)  // her route, her position, the one primary action
     // The boards' primary gradient (#5F7BD0 to #5468BC) gives white text 4.0:1. One step deeper
     // keeps the look and reaches 5.5:1 to 6.7:1.
     static let primaryTop = Color(0x4A64BD)
@@ -229,9 +245,25 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
     var edgeBottom: Color = Color(0x1B2A5E, 0.06)
     var shadow = true
 
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+
     func body(content: Content) -> some View {
         let edge = LinearGradient(colors: [edgeTop, edgeBottom], startPoint: .top, endPoint: .bottom)
         Group {
+            if contrast == .increased || reduceTransparency {
+                // Increase Contrast or Reduce Transparency (board 12.2): a solid surface with a
+                // visible edge, nothing of the map showing through.
+                content
+                    .background {
+                        ZStack {
+                            shape.fill(scheme == .dark ? Color(0x1A2238) : Color.white)
+                            shape.fill(fill)
+                            shape.strokeBorder(Ink.contrastEdge, lineWidth: 1.5)
+                        }
+                    }
+            } else {
             switch GlassKind.current {
             case .board:
                 content
@@ -246,6 +278,7 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
                 content
                     .glassEffect(.regular.tint(fill.opacity(0.6)), in: shape)
                     .overlay(shape.strokeBorder(edge, lineWidth: 1))
+            }
             }
         }
         .figmaShadow(shadow ? Color(0x1B2A5E, 0.12) : .clear, y: 6, blur: 20)
@@ -327,4 +360,28 @@ struct Icon: View {
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
+}
+
+
+/// Increase Contrast or Reduce Transparency on a chip or pill drawn with its own fill: a solid
+/// surface behind it and the visible #8E8AA8 edge (board 12.2).
+struct ContrastEdge<S: InsettableShape>: ViewModifier {
+    var shape: S
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if contrast == .increased || reduceTransparency {
+            content
+                .background(shape.fill(scheme == .dark ? Color(0x1A2238) : Color.white))
+                .overlay(shape.strokeBorder(Ink.contrastEdge, lineWidth: 1.5))
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func contrastEdge<S: InsettableShape>(_ shape: S) -> some View { modifier(ContrastEdge(shape: shape)) }
 }

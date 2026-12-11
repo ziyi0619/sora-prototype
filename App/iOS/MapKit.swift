@@ -37,6 +37,7 @@ struct StatusPill: View {
         .padding(.vertical, 9)
         .frame(minHeight: 56)
         .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+        .contrastEdge(Capsule())
         .floatShadow()
         .accessibilityElement(children: .combine)
     }
@@ -150,6 +151,7 @@ struct HomeMarkerKit: View {
                     .padding(.horizontal, 12)
                     .frame(height: 28)
                     .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+        .contrastEdge(Capsule())
                     .floatShadow()
             }
         }
@@ -172,6 +174,7 @@ struct PlaceChipKit: View {
         .padding(.trailing, 12)
         .frame(height: 28)
         .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+        .contrastEdge(Capsule())
         .floatShadow()
     }
 }

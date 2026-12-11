@@ -52,6 +52,7 @@ struct QuietButton: View {
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(Capsule().fill(theme.tile))
                 .overlay(Capsule().strokeBorder(theme.tileStroke, lineWidth: 1))
+                .contrastEdge(Capsule())
         }
         .buttonStyle(Pressable())
         .accessibilityHint(hint)
@@ -353,6 +354,7 @@ struct MessageBlock: View {
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Corners(tl: 16, tr: 16, br: 16, bl: 6).fill(theme.bubble))
+                .contrastEdge(Corners(tl: 16, tr: 16, br: 16, bl: 6))
                 .accessibilityElement(children: .combine)
             }
             HStack(spacing: 8) {
@@ -384,6 +386,7 @@ struct ReplyChip: View {
                 .frame(width: width, height: 36)
                 .background(Capsule().fill(sent ? Ink.action : theme.tile))
                 .overlay(Capsule().strokeBorder(sent ? .clear : theme.tileStroke, lineWidth: 1))
+                .contrastEdge(Capsule())
         }
         .buttonStyle(Pressable())
         .accessibilityHint(label == "Almost home" ? "Sends Mom \"Almost home\"." : "")

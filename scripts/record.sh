@@ -305,8 +305,18 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" a11y "* ]]; then
   a11y_shot 1.3-ax-xl arrival 5.1 "10:42"
   xcrun simctl ui "$PHONE_UDID" content_size large || true
   xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
+  a11y_shot 3.1-increase-contrast walking 1.3 "10:34"
   a11y_shot 3.3-increase-contrast walking 7.7 "10:34"
   xcrun simctl ui "$PHONE_UDID" increase_contrast disabled || true
+  # simctl has no Reduce Transparency switch; try the accessibility preference behind it, and
+  # say whether the app saw it (the still matches the plain one if it didn't).
+  if xcrun simctl spawn "$PHONE_UDID" defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool YES; then
+    a11y_shot 3.1-reduce-transparency walking 1.3 "10:34"
+    xcrun simctl spawn "$PHONE_UDID" defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool NO || true
+  else
+    echo "  (could not write the Reduce Transparency preference)"
+  fi
+  a11y_shot 3.1-plain walking 1.3 "10:34"
 fi
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 xcrun simctl shutdown "$PHONE_UDID" || true
