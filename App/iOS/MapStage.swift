@@ -373,7 +373,8 @@ struct MapStage: UIViewRepresentable {
             guard let map else { return }
             if aheadOverlays.isEmpty && !model.mapFolded {
                 aheadOverlays = ["line", "dots"].map { line($0, Route.points) }
-                map.addOverlays(aheadOverlays, level: .aboveRoads)
+                // Routes draw above MapKit's street names, so no lettering crosses them.
+                map.addOverlays(aheadOverlays, level: .aboveLabels)
             }
             let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute)"
             if key != lastStatic || force {
@@ -383,7 +384,7 @@ struct MapStage: UIViewRepresentable {
                 if model.pickRoutes { add.append(line("alt", Route.alternative)) }
                 if model.mapFolded && model.showsRoute { add.append(line("past", Route.points)) }
                 staticOverlays = add
-                map.addOverlays(add, level: .aboveRoads)
+                map.addOverlays(add, level: .aboveLabels)
             }
             updateAhead()
         }
