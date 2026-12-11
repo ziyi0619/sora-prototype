@@ -166,7 +166,9 @@ pass() { # udid bundle demo name video|stills first-time
   echo "== $name: $kind pass (-demo $demo)"
   xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
   local macpass=0
-  if [ "$kind" = video ] && [ "$udid" = "$PHONE_UDID" ] && { [ "$demo" = arrival ] || [ "$demo" = film ]; }; then macpass=1; fi
+  # The Mac-clock mode (phone_mac_on) is kept for reference but off: the simulator's status bar
+  # turned late after a clock jump, and jumps of several minutes dropped story times.
+  if [ "${PHONE_MAC_CLOCK:-0}" = 1 ] && [ "$kind" = video ] && [ "$udid" = "$PHONE_UDID" ] && { [ "$demo" = arrival ] || [ "$demo" = film ]; }; then macpass=1; fi
   if [ $macpass = 1 ]; then phone_mac_on "$udid" "$first"; else status_time "$udid" "$first"; fi
   sleep 1
   local data docs log
