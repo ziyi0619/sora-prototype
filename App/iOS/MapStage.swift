@@ -374,8 +374,8 @@ struct MapStage: UIViewRepresentable {
             let p = model.progress
             let noSignal = model.noSignal
             for (name, r) in aheadRenderers {
-                let dots = name == "dots"
-                let visible = on && (dots ? model.lastStretch : !model.lastStretch)
+                // The kit draws the route ahead as one solid line, the last stretch included.
+                let visible = on && name == "line"
                 if name == "line" && noSignal != lastNoSignal {
                     // No signal: the route ahead dashes 4/6 at 60 %.
                     let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
@@ -422,9 +422,8 @@ struct MapStage: UIViewRepresentable {
                 r.lineCap = .round
                 r.lineJoin = .round
                 aheadRenderers[name] = r
-                let dots = name == "dots"
                 let on = model.showsRoute && !model.mapFolded
-                r.set(from: model.progress, visible: on && (dots ? model.lastStretch : !model.lastStretch))
+                r.set(from: model.progress, visible: on && name == "line")
                 return r
             }
             let r = MKPolylineRenderer(polyline: l)
