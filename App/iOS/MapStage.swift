@@ -400,9 +400,10 @@ struct MapStage: UIViewRepresentable {
                     // No signal: the route ahead dashes 4/6 at 60 %.
                     let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
                     r.strokeColor = noSignal ? accent.withAlphaComponent(0.6) : accent
-                    // No signal: small round dots, as board 10.3 draws the stale route.
-                    r.lineWidth = noSignal ? 4 : 6
-                    r.lineDashPattern = noSignal ? [0.1, 8] : nil
+                    // No signal: the kit's stale route, 6 pt dashed 4/6 at 60 % with round caps, which
+                    // board 10.3 draws as a chain of beads.
+                    r.lineWidth = 6
+                    r.lineDashPattern = noSignal ? [4, 6] : nil
                     r.lineCap = .round
                     r.setNeedsDisplay()
                 }
@@ -469,8 +470,8 @@ struct MapStage: UIViewRepresentable {
                 switch name {
                 case "line":
                     r.strokeColor = model.noSignal ? accent.withAlphaComponent(0.6) : accent
-                    r.lineWidth = model.noSignal ? 4 : 6
-                    if model.noSignal { r.lineDashPattern = [0.1, 8] }
+                    r.lineWidth = 6
+                    if model.noSignal { r.lineDashPattern = [4, 6] }
                     lastNoSignal = model.noSignal
                 default: r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4; r.lineDashPattern = [0.1, 8]
                 }
