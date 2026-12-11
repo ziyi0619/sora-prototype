@@ -503,7 +503,7 @@ enum WatchDemos {
             shot(1.2, "8.9")
             at(3.0) { d.end() }
         case "commute":
-            time(0, "10:34")
+            time(0, "6:28")   // board 8.1c: the late shift ends at 6:28
             at(0) { m.watchMode = .commute }
             shot(1.2, "8.1c")
             at(3.0) { d.end() }

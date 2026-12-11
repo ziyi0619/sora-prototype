@@ -10,9 +10,10 @@ enum Launch {
     static var takesStills: Bool { UserDefaults.standard.bool(forKey: "stills") }
     /// Jump to this second of the demo and hold it (accessibility audit, side-by-sides).
     static var seek: Double { UserDefaults.standard.double(forKey: "seek") }
-    /// How early the video pass announces a status bar time: changing it takes the Simulator about
-    /// 2.4 s on CI, so the clock then turns at its beat. Stills wait for the bar and need no lead.
-    static var statusLead: Double { takesStills || seek > 0 ? 0 : 2.4 }
+    /// How early the video pass announces a status bar time: on CI the bar changes about 1.45 s
+    /// after the app asks (measured in the arrival capture), so the clock turns at its beat. Stills
+    /// wait for the bar and need no lead.
+    static var statusLead: Double { takesStills || seek > 0 ? 0 : 1.45 }
     /// Crossfades instead of movement, for recording the Reduce Motion version.
     static var reduceMotion: Bool { UserDefaults.standard.bool(forKey: "reduceMotion") || demo.hasSuffix("-rm") }
 }

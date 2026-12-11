@@ -266,7 +266,7 @@ demo "$WATCH_UDID" "$WATCH_BUNDLE" checkin watch-checkin "10:35"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" missed watch-missed "10:36"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" arrival watch-arrival "10:42"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" commute watch-commute "10:34"
+demo "$WATCH_UDID" "$WATCH_BUNDLE" commute watch-commute "6:28"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" night watch-night "10:34"
 
 # Larger text on the watch (8.1L, 8.4L): the Simulator's own text size setting when simctl can set

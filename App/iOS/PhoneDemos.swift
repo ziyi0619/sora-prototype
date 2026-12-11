@@ -36,7 +36,7 @@ enum PhoneDemos {
             }
             time(0, "10:41")
             shot(1.2, "1.1")
-            time(3.0, "10:42")
+            time(3.5, "10:42")   // as her pin reaches the door (the glide from 3.2 takes 0.3 s)
             // t = 0: her pin reaches home and the route ahead retracts into it.
             at(3.2) { m.arriveAtDoor() }
             if m.reduceMotion {
@@ -333,7 +333,7 @@ enum PhoneDemos {
             m.setCountdown(192)
         }
         // 1.2 to 1.4: her door, the card, a heart from Mom.
-        time(39.4, "10:42")
+        time(39.9, "10:42")   // as her pin reaches the door
         at(39.6) { m.arriveAtDoor() }
         at(39.8) { m.circleLetsGo() }
         at(40.1) { m.foldIntoCard() }
