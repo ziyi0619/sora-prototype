@@ -72,8 +72,8 @@ struct WalkerScreen: View {
     @Bindable var model: WalkModel
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cardMap = CardMapModel()
-    /// The warm-up views are drawn for the first moments only, then leave the hierarchy.
-    @State private var warm = true
+    /// Her message shows 120 ms after the sheet starts growing for it.
+    @State private var messageVisible = false
 
     /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
     private var folding: Bool {
@@ -168,6 +168,15 @@ struct WalkerScreen: View {
         .environment(\.soraTheme, theme)
         .animation(.easeOut(duration: 0.3), value: model.confirmEnd)
         .animation(Motion.text, value: model.help)
+        .onAppear { messageVisible = showsMessage }
+        .onChange(of: showsMessage) { _, on in
+            guard on else { messageVisible = false; return }
+            // The sheet springs from the moment her words move in; her message fades in 120 ms later.
+            messageVisible = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.easeOut(duration: 0.2)) { messageVisible = showsMessage }
+            }
+        }
     }
 
     // MARK: Walking
@@ -310,15 +319,15 @@ struct WalkerScreen: View {
                 .accessibilityHint("Tap to check in now.")
             }
             if showsMessage {
-                // The sheet starts growing first; her message fades in 120 ms later.
-                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
-                                            removal: .opacity.animation(.easeOut(duration: 0.12))))
-                MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
-                    .padding(.top, 16)
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: Motion.textRise)).animation(.easeOut(duration: 0.2).delay(0.12)),
-                        removal: .opacity.animation(.easeOut(duration: 0.12))))
+                // The sheet springs first; her message fades in 120 ms after it starts growing.
+                Group {
+                    Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
+                    MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
+                        .padding(.top, 16)
+                        .offset(y: messageVisible ? 0 : Motion.textRise)
+                }
+                .opacity(messageVisible ? 1 : 0)
+                .transition(.identity)
             }
         }
     }

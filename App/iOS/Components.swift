@@ -313,8 +313,6 @@ struct FloatingSheet<Content: View>: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height, alignment: .top)
-        // Nothing draws outside the sheet's animated height while it springs.
-        .clipShape(SheetShape())
         .glass(SheetShape(), fill: coral ? Ink.coralSheet : theme.sheetFill,
                edgeTop: coral ? Color.white.opacity(0.8) : (theme.midnight ? Color.white.opacity(0.16) : Color.white.opacity(0.7)),
                edgeBottom: coral ? Ink.coral.opacity(0.12) : (theme.midnight ? Color.white.opacity(0.04) : Color(0x1B2A5E, 0.06)))

@@ -411,10 +411,16 @@ struct MapStage: UIViewRepresentable {
             lastNoSignal = noSignal
         }
 
-        /// The map's points per map point at its current (or just-set) camera.
+        /// The map's points per map point at its current (or just-set) camera, measured along a
+        /// 100 pt line through the centre, so a rotated camera can't skew it (the visible map rect
+        /// of a turned map is its bounding box, which is wider than the screen).
         private func pointsPerMapPoint() -> Double {
-            guard let map, map.visibleMapRect.size.width > 0 else { return 0 }
-            return Double(map.bounds.width) / map.visibleMapRect.size.width
+            guard let map, map.bounds.width > 0 else { return 0 }
+            let c = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
+            let a = MKMapPoint(map.convert(c, toCoordinateFrom: map))
+            let b = MKMapPoint(map.convert(CGPoint(x: c.x + 100, y: c.y), toCoordinateFrom: map))
+            let d = hypot(b.x - a.x, b.y - a.y)
+            return d > 0 ? 100 / d : 0
         }
 
         /// Tells every route renderer the map's scale and redraws it, so strokes stay exact in points.
