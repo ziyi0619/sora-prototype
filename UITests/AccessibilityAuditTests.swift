@@ -73,11 +73,11 @@ final class AccessibilityAuditTests: XCTestCase {
     // One audit per key board state, seeking to just after its shot.
     func testWalking() throws { try audit("3.1-walking", ["-demo", "walking", "-seek", "1.3"]) }
     func testWordsInSheet() throws { try audit("3.3-words-in-sheet", ["-demo", "walking", "-seek", "7.7"]) }
-    func testEndWalkAsks() throws { try audit("3.5-end-walk-asks", ["-demo", "walking", "-seek", "12.9"]) }
+    func testEndWalkAsks() throws { try audit("3.5-end-walk-asks", ["-demo", "walking", "-seek", "13.7"]) }
     func testMidnight() throws { try audit("3.7-midnight", ["-demo", "midnight", "-seek", "1.3"]) }
     func testPick() throws { try audit("2.1-pick", ["-demo", "start", "-seek", "1.3"]) }
     func testOneMinuteOut() throws { try audit("1.1-one-minute-out", ["-demo", "arrival", "-seek", "1.3"]) }
-    func testTonightsWalk() throws { try audit("1.3-tonights-walk", ["-demo", "arrival", "-seek", "7.7"]) }
+    func testTonightsWalk() throws { try audit("1.3-tonights-walk", ["-demo", "arrival", "-seek", "5.1"]) }
     func testAlertSent() throws { try audit("4.4-alert-sent", ["-demo", "help", "-seek", "6.7"]) }
     func testFaceIDFailed() throws { try audit("4.5b-face-id-failed", ["-demo", "helpfail", "-seek", "5.5"]) }
     func testCheckInDue() throws { try audit("5.2-check-in-due", ["-demo", "checkin", "-seek", "3.9"]) }

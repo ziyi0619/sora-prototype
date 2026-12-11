@@ -58,6 +58,7 @@ struct CheckInRing: View {
             case .checked:
                 ring(track: palette.accent.opacity(0.15), progress: palette.accent, fraction: 1, glow: false)
                 Icon(name: .check, size: 24 * k, color: palette.accent, lineWidth: 1.8 * k)
+                    .transition(.scale(scale: 1.06).combined(with: .opacity))
             case .missed(let f, let t):
                 Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: f, glow: false)
@@ -109,6 +110,7 @@ struct CheckInRing: View {
             }
             Text(time).textStyle(TextStyle.ringTime.fixedSized(17 * k, 22 * k), timeColor)
                 .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
         }
         .lineLimit(1)
         .fixedSize()

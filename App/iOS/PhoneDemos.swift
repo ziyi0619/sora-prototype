@@ -34,13 +34,26 @@ enum PhoneDemos {
             time(0, "10:41")
             shot(1.2, "1.1")
             time(3.0, "10:42")
+            // t = 0: her pin reaches home and the route ahead retracts into it.
             at(3.2) { m.arriveAtDoor() }
-            shot(4.4, m.reduceMotion ? "1.2R" : "1.2")
-            at(6.4) { m.foldIntoCard() }
-            shot(7.6, m.reduceMotion ? "1.3R" : "1.3")
-            at(9.4) { m.heartArrives() }
-            shot(11.0, "1.4")
-            at(13.0) { d.end() }
+            if m.reduceMotion {
+                // Reduce Motion: one 250 ms crossfade at each change.
+                shot(4.0, "1.2R")
+                at(5.2) { m.foldIntoCard() }
+                shot(6.0, "1.3R")
+                at(7.4) { m.heartArrives() }
+                shot(9.0, "1.4")
+                at(10.6) { d.end() }
+            } else {
+                at(3.4) { m.circleLetsGo() }        // 200 ms: Mom and Lia lift and fade; success haptic
+                shot(3.66, "1.2")
+                at(3.7) { m.foldIntoCard() }        // 500 to 1100 ms: the map folds into the card
+                at(4.3) { m.showHomeSafe() }        // 1100 ms: Home safe, as one block
+                shot(5.0, "1.3")
+                at(6.4) { m.heartArrives() }
+                shot(8.0, "1.4")
+                at(9.6) { d.end() }
+            }
 
         case "start":
             at(0) {
@@ -52,18 +65,14 @@ enum PhoneDemos {
             }
             time(0, "10:29")
             shot(1.2, "2.1")
-            at(3.0) {
-                m.startPreset = true
-                withAnimation(.easeOut(duration: 0.35)) { m.chromeShown = true }
-                m.startWalk(fromUser: false)
-            }
+            at(3.0) { m.startWalk(fromUser: false) }
             shot(4.6, "2.2")
-            at(6.2) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
-            shot(7.0, "2.3")
-            at(8.6) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
-            shot(9.4, "2.4")
-            at(11.0) { m.hideToast() }
-            at(12.4) { d.end() }
+            at(5.6) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
+            shot(6.4, "2.3")
+            at(8.8) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
+            shot(9.6, "2.4")
+            at(11.8) { m.hideToast() }
+            at(13.0) { d.end() }
 
         case "walking", "midnight":
             let night = demo == "midnight"
@@ -77,20 +86,20 @@ enum PhoneDemos {
                 at(7.0) { d.end() }
             } else {
                 shot(1.2, "3.1")
-                at(2.6) { withAnimation(.easeOut(duration: 0.25)) { m.words = .onMap } }
+                at(2.6) { withAnimation(Motion.text) { m.words = .onMap } }
                 shot(3.4, "3.2")
-                at(6.6) { withAnimation(.easeIn(duration: 0.3)) { m.words = .inSheet } }
+                at(6.6) { withAnimation(Motion.sheet) { m.words = .inSheet } }
                 shot(7.6, "3.3")
                 at(9.2) { m.sendReply(fromUser: false) }
                 shot(9.6, "3.4")
-                at(11.0) { m.hideToast(); withAnimation { m.replySent = false } }
-                at(12.0) { m.askEndWalk(fromUser: false) }
-                shot(12.8, "3.5")
-                at(14.6) { m.keepWalking(fromUser: false) }
-                at(15.8) { m.setSheet(.compact, fromUser: false) }
-                shot(16.8, "3.6")
-                at(18.4) { m.setSheet(.full, fromUser: false) }
-                at(19.6) { d.end() }
+                at(12.2) { m.hideToast(); withAnimation(Motion.text) { m.replySent = false } }
+                at(12.8) { m.askEndWalk(fromUser: false) }
+                shot(13.6, "3.5")
+                at(15.4) { m.keepWalking(fromUser: false) }
+                at(16.6) { m.setSheet(.compact, fromUser: false) }
+                shot(17.6, "3.6")
+                at(19.2) { m.setSheet(.full, fromUser: false) }
+                at(20.4) { d.end() }
             }
 
         case "help", "helpfail":
@@ -195,9 +204,11 @@ enum PhoneDemos {
             at(12.0) { m.hideToast() }
             time(12.4, "11:53")
             at(12.6) { m.arriveAtDoor() }
-            at(14.4) { m.foldIntoCard() }
-            shot(15.6, "10.4")
-            at(17.4) { d.end() }
+            at(12.8) { m.circleLetsGo() }
+            at(13.1) { m.foldIntoCard() }
+            at(13.7) { m.showHomeSafe() }
+            shot(14.6, "10.4")
+            at(16.4) { d.end() }
 
         case "circle-walk":
             // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
@@ -267,16 +278,6 @@ enum PhoneDemos {
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func mark(_ t: Double, _ name: String) { at(t) { d.shot("film-" + name) } }
         func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
-        /// Walk the face along the route between two shares, ten steps a second.
-        func walk(_ t0: Double, _ t1: Double, _ p0: Double, _ p1: Double) {
-            let steps = Int((t1 - t0) * 10)
-            for i in 1...steps {
-                let f = Double(i) / Double(steps)
-                let eased = f * f * (3 - 2 * f)
-                at(t0 + (t1 - t0) * f) { m.progress = p0 + (p1 - p0) * eased }
-            }
-        }
-
         // 2.1 to 2.4: she picks Mom and Lia and taps Start.
         at(0) {
             router.screen = .walker
@@ -290,51 +291,54 @@ enum PhoneDemos {
         mark(1.5, "2.1")
         at(3.0) { m.startWalk(fromUser: false) }
         at(5.0) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
-        at(6.6) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
-        at(8.0) { m.hideToast() }
-        // She walks up Amsterdam to 10:34.
-        at(8.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }
-        walk(8.6, 12.0, Route.atStart, Route.at1034)
-        time(10.0, "10:31")
-        time(12.0, "10:34")
-        at(12.0) { m.eta = "8 min"; m.miles = "0.4 mi" }
-        // 3.2 to 3.4: Mom's words, then into the sheet, and a reply.
-        at(13.0) { withAnimation(.easeOut(duration: 0.25)) { m.words = .onMap } }
-        at(17.0) { withAnimation(.easeIn(duration: 0.3)) { m.words = .inSheet } }
-        at(19.0) { m.sendReply(fromUser: false) }
-        at(20.6) { m.hideToast(); withAnimation { m.replySent = false } }
+        at(8.2) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
+        at(11.2) { m.hideToast() }
+        // She walks up Amsterdam to 10:34: first the camera settles, then her pin glides.
+        at(11.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }
+        at(12.3) { m.glide(to: Route.at1034, duration: 3.0) }
+        time(13.0, "10:31")
+        time(15.3, "10:34")
+        at(15.3) { m.eta = "8 min"; m.miles = "0.4 mi" }
+        // 3.2 to 3.4: Mom's words beside her face, then in the sheet, and a reply.
+        at(16.0) { withAnimation(Motion.text) { m.words = .onMap } }
+        at(20.0) { withAnimation(Motion.sheet) { m.words = .inSheet } }
+        at(22.0) { m.sendReply(fromUser: false) }
+        at(25.0) { m.hideToast(); withAnimation(Motion.text) { m.replySent = false } }
         // 5.1 to 5.4: the ring runs down, she checks in.
-        at(21.4) { m.setCountdown(72) }
-        time(22.6, "10:35")
-        at(22.8) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
-        at(24.6) { m.checkIn() }
-        at(26.2) { withAnimation(.easeOut(duration: 0.5)) { m.eta = "7 min"; m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
-        at(29.0) { m.hideToast() }
+        at(25.6) { m.setCountdown(72) }
+        time(26.4, "10:35")
+        at(26.6) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
+        at(28.4) { m.checkIn() }
+        at(30.0) { withAnimation(.easeOut(duration: 0.5)) { m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
+        at(33.0) { m.hideToast() }
         // On to the last stretch.
-        at(29.4) { withAnimation { m.words = .none } }
-        walk(29.4, 32.4, Route.at1034, Route.at1041)
-        time(30.8, "10:38")
-        at(30.8) { m.eta = "4 min"; m.miles = "0.2 mi" }
-        time(32.4, "10:41")
-        at(32.4) {
+        at(33.4) { withAnimation(Motion.sheet) { m.words = .none } }
+        at(33.8) { m.glide(to: Route.at1041, duration: 3.0) }
+        time(35.0, "10:38")
+        at(35.0) { m.eta = "4 min"; m.miles = "0.2 mi" }
+        time(36.8, "10:41")
+        at(36.8) {
+            m.stretchFrom = Route.at1041
             m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
             m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
             m.setCountdown(192)
         }
-        // 1.2 to 1.4: home safe, the card, hearts.
-        time(35.0, "10:42")
-        at(35.2) { m.arriveAtDoor() }
-        at(38.0) { m.foldIntoCard() }
-        at(40.6) { m.heartArrives() }
+        // 1.2 to 1.4: her door, the card, a heart from Mom.
+        time(39.4, "10:42")
+        at(39.6) { m.arriveAtDoor() }
+        at(39.8) { m.circleLetsGo() }
+        at(40.1) { m.foldIntoCard() }
+        at(40.7) { m.showHomeSafe() }
+        at(42.8) { m.heartArrives() }
         // 9.1 to 9.4: Mei, home, keeps Ana company.
-        time(44.0, "10:44")
-        at(44.2) { router.screen = .home }
-        at(47.2) { open() }
-        at(50.0) { mom.sendLove(fromUser: false) }
-        at(52.6) { mom.hideToast() }
-        time(53.4, "10:50")
-        at(53.6) { mom.screen = .home; Haptic.tick() }
-        at(57.0) { d.end() }
+        time(46.6, "10:44")
+        at(46.8) { router.screen = .home }
+        at(49.8) { open() }
+        at(52.6) { mom.sendLove(fromUser: false) }
+        at(56.2) { mom.hideToast() }
+        time(56.6, "10:50")
+        at(56.8) { mom.screen = .home; Haptic.tick() }
+        at(60.4) { d.end() }
         return cues
     }
 
@@ -383,8 +387,8 @@ enum PhoneDemos {
             time(0, "10:41")
             shot(1.2, "M1.1")
             time(2.8, "10:42")
-            at(3.0) { withAnimation(.easeOut(duration: 0.6)) { m.routeDrawn = 1; m.progress = 1 } }
-            at(3.8) { m.screen = .home; Haptic.success() }
+            at(3.0) { m.glide(to: 1, duration: 0.3) }
+            at(3.6) { m.screen = .home; Haptic.success() }
             shot(5.0, "M1.2")
             at(7.0) { d.end() }
         default:

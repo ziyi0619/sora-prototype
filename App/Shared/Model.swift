@@ -47,7 +47,7 @@ final class WalkModel {
     enum Help: Equatable { case none, sending, sent, cancelAsk, faceID, faceIDFailed }
     /// The missed check-in ladder, in place.
     enum Missed: Equatable { case none, sending, alertSent, sound, call }
-    enum Arrival: Equatable { case none, oneMinute, atDoor, folded, hearts }
+    enum Arrival: Equatable { case none, oneMinute, atDoor, folding, folded, hearts }
     enum Words: Equatable { case none, onMap, inSheet }
 
     var screen: Screen = .walking
@@ -78,6 +78,11 @@ final class WalkModel {
     var placesNote = "9 places open"
     var homeSafeTime = "10:42 PM"
     var facesLanded = true
+    /// Mom's and Lia's faces beside hers.
+    var momFace: FaceStage = .landed
+    var liaFace: FaceStage = .landed
+    /// The sheet says Home safe (200 ms after her door).
+    var doorSheet = false
     var momOpened = true
     var liaOpened = true
     var words: Words = .none
@@ -195,22 +200,22 @@ final class WalkModel {
 
     func missCheckIn(at time: String = "10:36") {
         missedAt = time
-        withAnimation(.easeOut(duration: 0.4)) { missed = .sending; ring = .missed(fraction: 1, time: "1:00") }
+        withAnimation(Motion.sheet) { missed = .sending; ring = .missed(fraction: 1, time: "1:00") }
         Haptic.warning()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self, self.missed == .sending, !self.director.isRunning else { return }
-            withAnimation(.easeOut(duration: 0.25)) { self.missed = .alertSent }
+            withAnimation(Motion.text) { self.missed = .alertSent }
         }
     }
 
     func playSound() {
-        withAnimation(.easeOut(duration: 0.25)) { missed = .sound; ring = .sound }
+        withAnimation(Motion.text) { missed = .sound; ring = .sound }
         Haptic.strong()
         AlarmSound.shared.play()
     }
 
     func offerCall() {
-        withAnimation(.easeOut(duration: 0.25)) { missed = .call }
+        withAnimation(Motion.sheet) { missed = .call }
     }
 
     /// I'm OK stops every step of the missed check-in ladder.
@@ -272,7 +277,7 @@ final class WalkModel {
     }
 
     func confirmHelp() {
-        withAnimation(.easeOut(duration: 0.4)) {
+        withAnimation(Motion.sheet) {
             help = .sent
             hold = .rest
             holdFraction = 0
@@ -282,7 +287,7 @@ final class WalkModel {
     /// I'm OK on the alert: stopping needs Face ID.
     func askToCancel(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.3)) { help = .cancelAsk }
+        withAnimation(Motion.text) { help = .cancelAsk }
         #if os(iOS)
         if fromUser { FaceIDCheck.run { [weak self] ok in self?.faceIDResult(ok) } }
         #endif
@@ -292,7 +297,7 @@ final class WalkModel {
 
     func faceIDResult(_ ok: Bool) {
         if ok {
-            withAnimation(.easeOut(duration: 0.3)) { help = .none; hold = .rest }
+            withAnimation(Motion.sheet) { help = .none; hold = .rest }
             Haptic.success()
             show(Toast(text: "Update sent to \(circleNames)"))
         } else {
@@ -329,37 +334,86 @@ final class WalkModel {
     func endWalk(fromUser: Bool = true) {
         if fromUser { takeOver() }
         confirmEnd = false
-        arriveAtDoor()
+        arriveHome()
     }
 
     func setSheet(_ s: Sheet, fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.spring(duration: 0.3)) { sheet = s }
+        withAnimation(Motion.sheet) { sheet = s }
     }
 
     func show(_ t: Toast) {
-        withAnimation(.easeOut(duration: 0.25)) { toast = t }
+        withAnimation(Motion.text) { toast = t }
         Haptic.tick()
         let id = t.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self, self.toast?.id == id, !self.director.isRunning else { return }
-            withAnimation(.easeIn(duration: 0.25)) { self.toast = nil }
+            withAnimation(Motion.text) { self.toast = nil }
         }
     }
 
-    func hideToast() { withAnimation(.easeIn(duration: 0.25)) { toast = nil } }
+    func hideToast() { withAnimation(Motion.text) { toast = nil } }
 
     // MARK: Arrival
 
+    // Arriving home. The demos call each step on its beat; by hand, `arriveHome` runs them in order.
+
+    /// t = 0: her pin reaches home, and the route ahead retracts into it over 300 ms.
+    /// The turn card and today's pill lift away; the place chips fade in 200 ms.
     func arriveAtDoor() {
-        withAnimation(.easeOut(duration: reduceMotion ? 0.3 : 0.6)) { routeDrawn = 1; progress = 1 }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.5)) { arrival = .atDoor }
-        Haptic.success()
         AlarmSound.shared.stop()
+        if reduceMotion {
+            // Reduce Motion: one 250 ms crossfade to her at the door.
+            withAnimation(.easeInOut(duration: 0.25)) {
+                progress = 1; arrival = .atDoor; doorSheet = true; momFace = .left; liaFace = .left
+            }
+            Haptic.success()
+            return
+        }
+        withAnimation(.easeOut(duration: 0.3)) { arrival = .atDoor }
+        glide(to: 1, duration: 0.3, easeOut: true)
     }
 
+    /// 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart; the success haptic; the sheet says Home safe.
+    func circleLetsGo() {
+        guard !reduceMotion else { return }
+        Haptic.success()
+        withAnimation(Motion.sheet) { doorSheet = true }
+        momFace = .left
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in self?.liaFace = .left }
+    }
+
+    /// 500 to 1100 ms: the map loses about 30 % of its colour and folds into Tonight's walk.
     func foldIntoCard() {
-        withAnimation(.easeOut(duration: reduceMotion ? 0.3 : 0.45)) { arrival = .folded; screen = .homeSafe }
+        if reduceMotion {
+            withAnimation(.easeInOut(duration: 0.25)) { arrival = .folded; screen = .homeSafe }
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.6)) { arrival = .folding }
+    }
+
+    /// 1100 ms: the Home safe content fades in as one block.
+    func showHomeSafe() {
+        guard !reduceMotion else { return }
+        withAnimation(Motion.text) { arrival = .folded; screen = .homeSafe }
+    }
+
+    /// The whole arrival, by hand.
+    func arriveHome() {
+        arriveAtDoor()
+        guard !reduceMotion else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.foldIntoCard() }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.circleLetsGo() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.foldIntoCard() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in self?.showHomeSafe() }
+    }
+
+    /// Moves her pin along the route at 60 fps. The route ahead follows the pin, so it never trails.
+    @ObservationIgnored private let glider = Glide()
+    func glide(to target: Double, duration: Double, easeOut: Bool = false) {
+        glider.run(from: progress, to: target, duration: duration, easeOut: easeOut) { [weak self] v in self?.progress = v }
     }
 
     func sendLoveBack(fromUser: Bool = true) {
@@ -397,16 +451,25 @@ final class WalkModel {
     /// Navigation and sharing start the moment she taps Start.
     func startWalk(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.35)) {
+        momFace = .away
+        liaFace = .away
+        withAnimation(.easeInOut(duration: 0.35)) {
             screen = .walking
             walkStarted = true
-            facesLanded = false
-            chromeShown = true
             startPreset = true
         }
         Haptic.tick()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            withAnimation(.spring(duration: 0.5, bounce: 0.2)) { self?.facesLanded = true }
+        // The pick sheet goes down, then today's sheet and pills come up as the camera settles.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            withAnimation(Motion.sheet) { self?.chromeShown = true }
+        }
+        // Faces land once the 600 ms camera move is done: Mom, then Lia 80 ms later, a light tap each.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
+            self?.momFace = .landed
+            Haptic.tick()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.73) { [weak self] in
+            self?.liaFace = .landed
             Haptic.tick()
         }
         #if os(iOS)

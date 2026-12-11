@@ -52,7 +52,10 @@ protocol MapDriving: AnyObject {
     var showsRoute: Bool { get }
     /// Where the last stretch starts in flow 1: her spot at one minute out.
     var stretchFrom: Double { get }
+    /// Mom's and Lia's faces beside hers: on their way in, landed, or lifted away at her door.
+    func face(_ who: String) -> FaceStage
 }
+
 
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
@@ -159,6 +162,28 @@ struct MapStage: UIViewRepresentable {
             sync()
         }
 
+        private var placesShown = false
+        /// Place chips fade in and out over 200 ms rather than popping.
+        private func setPlaces(visible: Bool) {
+            guard let map, visible != placesShown else { return }
+            placesShown = visible
+            if visible {
+                map.addAnnotations(places)
+                for p in places {
+                    if let v = map.view(for: p) {
+                        v.alpha = 0
+                        UIView.animate(withDuration: 0.2) { v.alpha = 1 }
+                    }
+                }
+            } else {
+                let views = places.compactMap { map.view(for: $0) }
+                UIView.animate(withDuration: 0.2, animations: { views.forEach { $0.alpha = 0 } }) { [weak self] _ in
+                    guard let self, !self.placesShown else { return }
+                    map.removeAnnotations(self.places)
+                }
+            }
+        }
+
         func layoutChanged() {
             fittedSize = .zero
             sync()
@@ -174,15 +199,11 @@ struct MapStage: UIViewRepresentable {
                 for o in map.overlays { (map.renderer(for: o) as? MKOverlayPathRenderer)?.setNeedsDisplay() }
                 rebuildLines(force: true)
             }
-            let shape = "\(model.pickRoutes) \(model.lastStretch) \(model.showsRoute) \(model.mapPreset)"
-            if model.progress != lastProgress || model.routeDrawn != lastDrawn || model.mapFolded != lastFolded || shape != lastShape {
-                lastShape = shape
+            if model.progress != lastProgress {
                 lastProgress = model.progress
-                lastDrawn = model.routeDrawn
-                rebuildLines(force: model.mapFolded != lastFolded)
-                lastFolded = model.mapFolded
                 walker.coordinate = Route.coordinate(at: model.progress)
             }
+            rebuildLines(force: false)
             // Annotations that come and go.
             let wantCallouts = model.pickRoutes
             let hasCallouts = map.annotations.contains { $0 === callout13 }
@@ -200,9 +221,7 @@ struct MapStage: UIViewRepresentable {
             // The boards show the places only once she's walking, and not on the card.
             let doorNow = model.lastStretch && model.progress >= 0.999
             let wantPlaces = !folded && !doorNow && model.mapPreset != .pick && model.mapPreset != .start
-            let hasPlaces = places.first.map { p in map.annotations.contains { $0 === p } } ?? false
-            if !wantPlaces && hasPlaces { map.removeAnnotations(places) }
-            if wantPlaces && !hasPlaces { map.addAnnotations(places) }
+            setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
             }
@@ -212,10 +231,6 @@ struct MapStage: UIViewRepresentable {
             let hasHome = map.annotations.contains { $0 === home }
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
-            let wantDots = model.mapFolded
-            let hasDots = map.annotations.contains { $0 === startDot }
-            if wantDots && !hasDots { map.addAnnotations([startDot, doorDot]) }
-            if !wantDots && hasDots { map.removeAnnotations([startDot, doorDot]) }
 
             let size = map.bounds.size
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
@@ -281,7 +296,7 @@ struct MapStage: UIViewRepresentable {
             let final = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
             if animated {
                 map.camera = old
-                UIView.animate(withDuration: 0.45, delay: 0, options: [.curveEaseOut]) { map.camera = final }
+                UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) { map.camera = final }
             } else {
                 map.camera = final
             }
@@ -289,56 +304,43 @@ struct MapStage: UIViewRepresentable {
 
         // MARK: Lines
 
+        // The route always runs from her pin to home; no walked trail is drawn. Its layers (glow,
+        // casing, line, and the dotted last stretch) each have one renderer over the whole route,
+        // so moving her pin redraws them in place instead of swapping overlays.
+        private var aheadOverlays: [MKPolyline] = []
+        private var aheadRenderers: [String: RouteAheadRenderer] = [:]
+        private var staticOverlays: [MKOverlay] = []
+        private var lastStatic = ""
+
         private func rebuildLines(force: Bool) {
             guard let map else { return }
-            let p = model.progress
-            var want: [(String, [CLLocationCoordinate2D])] = []
-            if !model.showsRoute {
-                // Home: no route between walks.
-            } else if model.mapFolded {
-                want.append(("keepsake", Route.points))
-            } else {
+            if aheadOverlays.isEmpty && !model.mapFolded {
+                aheadOverlays = ["glow", "casing", "line", "dots"].map { line($0, Route.points) }
+                map.addOverlays(aheadOverlays, level: .aboveRoads)
+            }
+            let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute)"
+            if key != lastStatic || force {
+                lastStatic = key
+                map.removeOverlays(staticOverlays)
+                var add: [MKPolyline] = []
                 if model.pickRoutes {
-                    want.append(("altCasing", Route.alternative))
-                    want.append(("alt", Route.alternative))
-                    want.append(("quiet", Route.quietStretch))
+                    add += [line("altCasing", Route.alternative), line("alt", Route.alternative), line("quiet", Route.quietStretch)]
                 }
-                let walkedTo = model.lastStretch ? min(p, model.stretchFrom) : p
-                if walkedTo > 0.001 && !model.isMomView {
-                    want.append(("walkedCasing", Route.slice(0, walkedTo)))
-                    want.append(("walked", Route.slice(0, walkedTo)))
-                }
-                if model.lastStretch {
-                    // Flow 1: the walk so far fades back, the stretch ahead is dotted, and at her door it
-                    // draws in solid all the way to her face.
-                    let from = model.stretchFrom
-                    let drawnTo = from + (1 - from) * model.routeDrawn
-                    if p < 1 {
-                        want.append(("remainingCasing", Route.slice(p, from)))
-                        want.append(("remaining", Route.slice(p, from)))
-                    }
-                    want.append(("dots", Route.slice(from, 1)))
-                    if model.routeDrawn > 0.001 {
-                        want.append(("drawCasing", Route.slice(from, drawnTo)))
-                        want.append(("draw", Route.slice(from, drawnTo)))
-                    }
-                } else if p < 0.999 {
-                    want.append(("glow", Route.slice(p, 1)))
-                    want.append(("remainingCasing", Route.slice(p, 1)))
-                    want.append(("remaining", Route.slice(p, 1)))
-                }
+                if model.mapFolded && model.showsRoute { add.append(line("past", Route.points)) }
+                staticOverlays = add
+                map.addOverlays(add, level: .aboveRoads)
             }
-            let old = Array(lines.values)
-            lines = [:]
-            renderers = [:]
-            var added: [MKPolyline] = []
-            for (name, coords) in want where coords.count > 1 {
-                let l = line(name, coords)
-                lines[name] = l
-                added.append(l)
+            updateAhead()
+        }
+
+        private func updateAhead() {
+            let on = model.showsRoute && !model.mapFolded
+            let p = model.progress
+            for (name, r) in aheadRenderers {
+                let dots = name == "dots"
+                let visible = on && (dots ? model.lastStretch : !model.lastStretch)
+                r.set(from: p, visible: visible)
             }
-            map.addOverlays(added, level: .aboveRoads)
-            map.removeOverlays(old)
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
@@ -355,37 +357,39 @@ struct MapStage: UIViewRepresentable {
             guard let l = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let accent = UIColor(night ? Ink.midAccent : Ink.periwinkle)
             let casing = night ? UIColor(Ink.midGround).withAlphaComponent(0.7) : UIColor.white
-            let close = model.mapPreset == .start && !model.mapFolded
-            let r: MKPolylineRenderer
-            if l.title == "keepsake" {
-                let g = MKGradientPolylineRenderer(polyline: l)
-                g.setColors([UIColor(red: 0x8C / 255, green: 0x7C / 255, blue: 0xF0 / 255, alpha: 0.4), UIColor(Ink.love)], locations: [0, 1])
-                g.lineWidth = 4.5
-                r = g
-            } else {
-                r = MKPolylineRenderer(polyline: l)
-                switch l.title ?? "" {
-                case "walkedCasing": r.strokeColor = casing.withAlphaComponent(0.35 * (night ? 0.7 : 1)); r.lineWidth = 9.1
-                case "walked": r.strokeColor = UIColor(night ? Ink.midAccent : Color(0xA8B5D9)).withAlphaComponent(0.35); r.lineWidth = 4.9
-                case "glow": r.strokeColor = UIColor(red: 0x59 / 255, green: 0x73 / 255, blue: 0xC2 / 255, alpha: 0.16); r.lineWidth = close ? 34 : 24
-                case "remainingCasing", "drawCasing": r.strokeColor = casing; r.lineWidth = close ? 16.7 : 10.5
-                case "remaining", "draw": r.strokeColor = accent; r.lineWidth = close ? 10 : 6.3
-                case "dots":
-                    r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4
-                    r.lineDashPattern = [0.1, 8]
-                case "altCasing": r.strokeColor = .white; r.lineWidth = 9.2
-                case "alt":
-                    r.strokeColor = UIColor(Color(0xA3ABCC)); r.lineWidth = 4
-                    r.lineDashPattern = [2, 6]
-                case "quiet":
-                    r.strokeColor = UIColor(Color(0x8087A3)); r.lineWidth = 5
-                    r.lineDashPattern = [0.4, 9.2]
-                default: break
+            let name = l.title ?? ""
+            if ["glow", "casing", "line", "dots"].contains(name) {
+                let r = RouteAheadRenderer(route: l)
+                switch name {
+                case "glow": r.strokeColor = UIColor(red: 0x59 / 255, green: 0x73 / 255, blue: 0xC2 / 255, alpha: 0.16); r.lineWidth = 24
+                case "casing": r.strokeColor = casing; r.lineWidth = 10.5
+                case "line": r.strokeColor = accent; r.lineWidth = 6.3
+                default: r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4; r.lineDashPattern = [0.1, 8]
                 }
+                r.lineCap = .round
+                r.lineJoin = .round
+                aheadRenderers[name] = r
+                let dots = name == "dots"
+                let on = model.showsRoute && !model.mapFolded
+                r.set(from: model.progress, visible: on && (dots ? model.lastStretch : !model.lastStretch))
+                return r
+            }
+            let r = MKPolylineRenderer(polyline: l)
+            switch name {
+            case "past":
+                // Tonight's walk, in a quiet past style: no pins, nothing live.
+                r.strokeColor = UIColor(Color(0x6B7290)).withAlphaComponent(0.6); r.lineWidth = 2
+            case "altCasing": r.strokeColor = .white; r.lineWidth = 9.2
+            case "alt":
+                r.strokeColor = UIColor(Color(0xA3ABCC)); r.lineWidth = 4
+                r.lineDashPattern = [2, 6]
+            case "quiet":
+                r.strokeColor = UIColor(Color(0x8087A3)); r.lineWidth = 5
+                r.lineDashPattern = [0.4, 9.2]
+            default: break
             }
             r.lineCap = .round
             r.lineJoin = .round
-            renderers[l.title ?? ""] = r
             return r
         }
 
@@ -429,6 +433,34 @@ struct MapStage: UIViewRepresentable {
             return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 1, y: 0.5),
                           label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
         }
+    }
+}
+
+/// Draws the route from her pin (`from`, a share of the route) to home. Moving her pin only
+/// rebuilds this path, so the line never flickers.
+final class RouteAheadRenderer: MKOverlayPathRenderer {
+    private(set) var from: Double = -1
+    private var visible = true
+
+    init(route: MKPolyline) { super.init(overlay: route) }
+
+    func set(from: Double, visible: Bool) {
+        guard from != self.from || visible != self.visible else { return }
+        self.from = from
+        self.visible = visible
+        invalidatePath()
+    }
+
+    override func createPath() {
+        guard visible, from < 0.9995 else { path = nil; return }
+        let coords = Route.slice(max(0, from), 1)
+        guard coords.count > 1 else { path = nil; return }
+        let p = CGMutablePath()
+        for (i, c) in coords.enumerated() {
+            let pt = point(for: MKMapPoint(c))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        path = p
     }
 }
 
@@ -476,8 +508,6 @@ struct WalkerMarker: View {
 
     var body: some View {
         let mom = model.isMomView
-        let left = model.companionsLeft
-        let landed = model.facesLanded
         ZStack {
             let picking = model.mapPreset == .pick
             if !mom && (!picking || model.haloMint) {
@@ -488,19 +518,18 @@ struct WalkerMarker: View {
                     .frame(width: size, height: size)
             }
             if model.showsCompanions && !mom {
-                let hasLia = model.circle.contains("lia")
-                let liaGone = left || model.liaLeaving
-                // Mom and Lia sit beside her. At her door they lift away and turn grey.
-                // They travel in from the pick sheet, land beside her, and at her door lift off grey.
-                Face(name: "mom", size: 28, ring: 2, grey: left)
-                    .opacity(left ? 0.45 : 1)
-                    .offset(x: landed ? (left ? -34.7 : -44.4) : -60, y: landed ? (left ? -142.3 : -20.7) : 217)
-                    .opacity(landed ? 1 : 0)
-                if hasLia {
-                    Face(name: "lia", size: 28, ring: 2, grey: liaGone)
-                        .opacity(liaGone ? 0.45 : 1)
-                        .offset(x: landed ? (liaGone ? 23.3 : -42.4) : 14, y: landed ? (liaGone ? -156.3 : 24.5) : 217)
-                        .opacity(landed ? (model.liaLeaving ? 0 : 1) : 0)
+                // Mom and Lia land beside her with a spring, and at her door lift 12 pt and fade.
+                ForEach(["mom", "lia"], id: \.self) { who in
+                    if model.circle.contains(who) || (who == "lia" && model.liaLeaving) {
+                        let stage = (who == "lia" && model.liaLeaving) ? FaceStage.left : model.face(who)
+                        let spot = who == "mom" ? CGPoint(x: -44.4, y: -20.7) : CGPoint(x: -42.4, y: 24.5)
+                        let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
+                        Face(name: who, size: 28, ring: 2)
+                            .scaleEffect(stage == .away && !still ? 0.6 : 1)
+                            .offset(x: spot.x, y: spot.y + (still ? 0 : (stage == .away ? 18 : (stage == .left ? -12 : 0))))
+                            .opacity(stage == .landed ? 1 : 0)
+                            .animation(stage == .left ? .easeOut(duration: 0.3) : Motion.land, value: stage)
+                    }
                 }
             }
             // On the pick sheet her face is the small one, at the corner where the route starts.
@@ -509,14 +538,11 @@ struct WalkerMarker: View {
             if model.wordsOnMap {
                 WordsBubble()
                     .offset(x: -96 + 68, y: -80 + 20.5)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing))))
+                    .transition(.textBlock)
             }
         }
         .frame(width: 260, height: 220)
-        .animation(.spring(duration: 0.5), value: left)
-        .animation(.spring(duration: 0.5), value: model.liaLeaving)
-        .animation(.spring(duration: 0.5, bounce: 0.2), value: landed)
-        .animation(.easeOut(duration: 0.25), value: model.wordsOnMap)
+        .animation(Motion.text, value: model.wordsOnMap)
     }
 }
 

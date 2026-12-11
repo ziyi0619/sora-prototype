@@ -37,6 +37,12 @@ final class MomModel: MapDriving {
     var walkerPhoto: String { watched }
     var showsRoute: Bool { true }
     var stretchFrom: Double = 0.849
+    func face(_ who: String) -> FaceStage { .landed }
+    @ObservationIgnored private let glider = Glide()
+    /// Mei's pin glides home and the route ahead retracts into it.
+    func glide(to target: Double, duration: Double) {
+        glider.run(from: progress, to: target, duration: duration, easeOut: true) { [weak self] v in self?.progress = v }
+    }
     var watched = "mei"
     var watchedName = "Mei"
     var homeTime = "10:42 PM"

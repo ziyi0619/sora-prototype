@@ -35,6 +35,7 @@ final class HomeMapModel: MapDriving {
     var walkerPhoto: String { "mei" }
     var showsRoute: Bool { false }
     var stretchFrom: Double { 0 }
+    func face(_ who: String) -> FaceStage { .landed }
 }
 
 private let link = Color(0x4558BF)

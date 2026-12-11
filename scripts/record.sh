@@ -229,7 +229,7 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" a11y "* ]]; then
   xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"
   a11y_shot 3.3-ax-xl walking 7.7 "10:34"
   a11y_shot 6.2b-ax-xl missed 8.3 "10:38"
-  a11y_shot 1.3-ax-xl arrival 7.7 "10:42"
+  a11y_shot 1.3-ax-xl arrival 5.1 "10:42"
   xcrun simctl ui "$PHONE_UDID" content_size large || true
   xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
   a11y_shot 3.3-increase-contrast walking 7.7 "10:34"

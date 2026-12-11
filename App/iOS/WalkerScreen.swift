@@ -4,17 +4,17 @@ extension WalkModel: MapDriving {
     var mapPreset: MapPreset {
         switch screen {
         case .pick: return .pick
-        case .homeSafe: return .card
+        case .homeSafe: return .arrival
         case .walking:
             if arrival != .none { return .arrival }
             if startPreset { return .start }
             return .walking
         }
     }
-    var mapFolded: Bool { screen == .homeSafe }
+    var mapFolded: Bool { false }
     var isMomView: Bool { false }
     var showsCompanions: Bool { screen != .pick }
-    var companionsLeft: Bool { arrival == .atDoor || arrival == .folded || arrival == .hearts }
+    var companionsLeft: Bool { arrival != .none && arrival != .oneMinute }
     var wordsOnMap: Bool { words == .onMap }
     var homeLabel: String? { (screen == .pick || startPreset || arrival == .oneMinute) ? "Home" : nil }
     var pickRoutes: Bool { screen == .pick }
@@ -24,12 +24,47 @@ extension WalkModel: MapDriving {
     var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
     var showsRoute: Bool { true }
+    func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
+}
+
+/// Tonight's walk card's own map: the whole walk in a quiet past style, no pins, nothing live.
+@MainActor
+@Observable
+final class CardMapModel: MapDriving {
+    var mapPreset: MapPreset { .card }
+    var progress: Double { 1 }
+    var theme: Theme { .day }
+    var routeDrawn: Double { 0 }
+    var mapFolded: Bool { true }
+    var isMomView: Bool { false }
+    var showsCompanions: Bool { false }
+    var companionsLeft: Bool { false }
+    var facesLanded: Bool { false }
+    var wordsOnMap: Bool { false }
+    var homeLabel: String? { nil }
+    var pickRoutes: Bool { false }
+    var lastStretch: Bool { false }
+    var haloMint: Bool { false }
+    var showsBusStop: Bool { false }
+    var circle: [String] { [] }
+    var liaLeaving: Bool { false }
+    var walkerPhoto: String { "mei" }
+    var showsRoute: Bool { true }
+    var stretchFrom: Double { 0 }
+    func face(_ who: String) -> FaceStage { .left }
 }
 
 /// Mei's phone: the map, the floating chrome and the sheet, in every flow.
 struct WalkerScreen: View {
     @Bindable var model: WalkModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var cardMap = CardMapModel()
+
+    /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
+    private var folding: Bool {
+        !model.reduceMotion && (model.arrival == .folding || model.arrival == .folded || model.arrival == .hearts)
+    }
+    private var showsGround: Bool { folding || model.screen == .homeSafe }
 
     private var theme: Theme { model.theme }
 
@@ -37,19 +72,41 @@ struct WalkerScreen: View {
         ZStack(alignment: .top) {
             (theme.midnight ? Ink.midGround : Ink.ground).ignoresSafeArea()
 
-            if model.screen == .homeSafe {
+            // Under the map: the dusk ground and Tonight's walk card, uncovered as the map folds.
+            if showsGround {
                 HomeSafeGround(model: model).transition(.opacity)
             }
+            // The card's own map loads as she nears home, and shows once the fold lands.
+            if model.arrival != .none {
+                MapStage(model: cardMap, signature: cardMap.mapSignature)
+                    .frame(width: 326, height: 164)
+                    .saturation(0.7)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .position(x: 201, y: 448)
+                    .opacity(model.screen == .homeSafe ? 1 : 0)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(model.screen != .homeSafe)
+                    .accessibilityLabel("Map of tonight's walk")
+            }
 
+            // The live map. At her door it loses some colour and folds into the card's window.
             MapStage(model: model, signature: model.mapSignature)
-                .frame(width: model.mapFolded ? 326 : 402, height: model.mapFolded ? 164 : 874)
-                .clipShape(RoundedRectangle(cornerRadius: model.mapFolded ? 10 : 55, style: .continuous))
-                .position(x: model.mapFolded ? 38 + 163 : 201, y: model.mapFolded ? 366 + 82 : 437)
+                .frame(width: 402, height: 874)
+                .saturation(folding ? 0.7 : 1)
+                .mask {
+                    RoundedRectangle(cornerRadius: folding ? 10 : 55, style: .continuous)
+                        .frame(width: folding ? 326 : 402, height: folding ? 164 : 874)
+                        .position(x: 201, y: folding ? 448 : 437)
+                }
+                .opacity(model.screen == .homeSafe ? 0 : 1)
+                .position(x: 201, y: 437)
                 .ignoresSafeArea()
+                .allowsHitTesting(model.screen != .homeSafe)
+                .accessibilityHidden(model.screen == .homeSafe)
                 .accessibilityLabel("Map of your walk home")
 
             if model.screen == .homeSafe {
-                HomeSafeContent(model: model).transition(.opacity)
+                HomeSafeContent(model: model).transition(.textBlock)
             }
 
             if model.screen == .walking { walkingChrome }
@@ -79,14 +136,15 @@ struct WalkerScreen: View {
             }
         }
         .environment(\.soraTheme, theme)
-        .animation(.easeOut(duration: 0.35), value: model.screen)
         .animation(.easeOut(duration: 0.3), value: model.confirmEnd)
-        .animation(.easeOut(duration: 0.2), value: model.help)
+        .animation(Motion.text, value: model.help)
     }
 
     // MARK: Walking
 
     private var atDoor: Bool { model.companionsLeft }
+    /// The sheet says Home safe once Mom and Lia let go (200 ms after her door).
+    private var doorSheet: Bool { model.doorSheet }
 
     @ViewBuilder private var walkingChrome: some View {
         let sheetTop = 874 - 16 - sheetHeight
@@ -98,17 +156,17 @@ struct WalkerScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)
-        .offset(y: atDoor ? -146 : (model.chromeShown ? 0 : -146))
+        .offset(y: atDoor ? -12 : (model.chromeShown ? 0 : -12))
         .opacity(atDoor || !model.chromeShown ? 0 : 1)
         .ignoresSafeArea()
-        .animation(.spring(duration: 0.45), value: atDoor)
-        .animation(.easeOut(duration: 0.35), value: model.chromeShown)
+        .animation(.easeOut(duration: 0.3), value: atDoor)
+        .animation(Motion.text, value: model.chromeShown)
 
         if let toast = model.toast {
             ToastView(toast: toast)
                 .position(x: 201, y: 196 + 20)
                 .ignoresSafeArea()
-                .transition(.opacity.combined(with: .offset(y: -6)))
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity))
                 .id(toast.id)
                 .zIndex(2)
         }
@@ -127,21 +185,20 @@ struct WalkerScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
                 .offset(y: model.chromeShown ? 0 : 300)
+                .opacity(folding ? 0 : 1)
                 .gesture(DragGesture(minimumDistance: 12).onEnded { g in
                     if g.translation.height > 40 { model.setSheet(.compact) }
                     if g.translation.height < -40 { model.setSheet(.full) }
                 })
         }
         .ignoresSafeArea()
-        .animation(.spring(duration: 0.35), value: model.sheet)
-        .animation(.spring(duration: 0.3), value: model.words)
-        .animation(.easeOut(duration: 0.4), value: model.coral)
-        .animation(.easeOut(duration: 0.35), value: model.chromeShown)
+        .animation(Motion.sheet, value: model.chromeShown)
+        .animation(.easeOut(duration: 0.2), value: folding)
     }
 
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
-        if atDoor { return 98 }
+        if doorSheet { return 98 }
         if model.helpSheetShown { return 284 }
         if model.isMissed { return model.missed == .call ? 352 : 284 }
         return showsMessage ? 357 : 188
@@ -149,40 +206,55 @@ struct WalkerScreen: View {
 
     private var showsMessage: Bool { model.words == .inSheet && model.sheet == .full }
 
+    /// Which content the sheet holds; a change crossfades over 150 ms while the height springs.
+    private var contentKey: Int {
+        if doorSheet { return 0 }
+        if model.helpSheetShown { return 1 }
+        if model.isMissed { return 2 }
+        return 3
+    }
+
     @ViewBuilder private var walkingSheet: some View {
-        if atDoor {
-            FloatingSheet(theme: theme) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Home safe!").textStyle(.title, theme.text)
-                    Text("\(model.circleNames) can't see you now").textStyle(.body, theme.text)
+        let ax = typeSize.isAccessibilitySize
+        FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : sheetHeight) {
+            ZStack(alignment: .top) {
+                switch contentKey {
+                case 0:
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Home safe!").textStyle(.title, theme.text)
+                        Text("\(model.circleNames) can't see you now").textStyle(.body, theme.text)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .transition(.opacity)
+                case 1: HelpContent(model: model).transition(.opacity)
+                case 2: MissedContent(model: model).transition(.opacity)
+                default: walkingContent.transition(.opacity)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
             }
-        } else if model.helpSheetShown {
-            HelpSheet(model: model)
-        } else if model.isMissed {
-            MissedSheet(model: model)
-        } else {
-            FloatingSheet(theme: theme) {
-                VStack(spacing: 0) {
-                    // At accessibility text sizes the middle scrolls; End walk and Hold for help stay at the bottom.
-                    if typeSize.isAccessibilitySize {
-                        ScrollView { sheetMiddle }.frame(maxHeight: 400)
-                    } else {
-                        sheetMiddle
-                    }
-                    if typeSize.isAccessibilitySize {
-                        VStack(spacing: 12) { endWalkButton; HoldForHelpButton(model: model, theme: theme) }
-                            .padding(.top, 16)
-                    } else {
-                        HStack(spacing: 12) {
-                            endWalkButton.frame(width: 126)
-                            HoldForHelpButton(model: model, theme: theme)
-                        }
-                        .padding(.top, 16)
-                    }
+            .animation(Motion.content, value: contentKey)
+        }
+        .animation(Motion.sheet, value: sheetHeight)
+    }
+
+    @ViewBuilder private var walkingContent: some View {
+        VStack(spacing: 0) {
+            // At accessibility text sizes the middle scrolls; End walk and Hold for help stay at the bottom.
+            if typeSize.isAccessibilitySize {
+                ScrollView { sheetMiddle }.frame(maxHeight: 400)
+            } else {
+                sheetMiddle
+            }
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 12) { endWalkButton; HoldForHelpButton(model: model, theme: theme) }
+                    .padding(.top, 16)
+            } else {
+                Spacer(minLength: 0)
+                HStack(spacing: 12) {
+                    endWalkButton.frame(width: 126)
+                    HoldForHelpButton(model: model, theme: theme)
                 }
+                .padding(.top, 16)
             }
         }
     }
@@ -204,10 +276,10 @@ struct WalkerScreen: View {
                 .accessibilityHint("Tap to check in now.")
             }
             if showsMessage {
-                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
+                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16).transition(.opacity)
                 MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
                     .padding(.top, 16)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.textBlock)
             }
         }
     }
@@ -219,16 +291,21 @@ struct WalkerScreen: View {
 }
 
 /// Hold for help, quiet: the sheet she's on turns coral and says what was sent and to whom.
-struct HelpSheet: View {
+struct HelpContent: View {
     var model: WalkModel
 
     var body: some View {
-        FloatingSheet(coral: true) {
+        Group {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
-                    Text(model.help == .cancelAsk || model.help == .faceID ? "Cancel the alert?" : (model.help == .sending ? "Sending alert" : "Alert sent"))
-                        .textStyle(.title, Ink.coralDeep)
-                        .fixedSize(horizontal: false, vertical: true)
+                    let title = model.help == .cancelAsk || model.help == .faceID ? "Cancel the alert?" : (model.help == .sending ? "Sending alert" : "Alert sent")
+                    ZStack(alignment: .leading) {
+                        Text(title).textStyle(.title, Ink.coralDeep)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .id(title)
+                            .transition(.textBlock)
+                    }
+                    .animation(Motion.text, value: title)
                     Spacer()
                     CheckInRing(state: .help)
                 }
@@ -249,11 +326,11 @@ struct HelpSheet: View {
 }
 
 /// Missed check-in, in place: Are you okay? and the ladder, with I'm OK at the bottom.
-struct MissedSheet: View {
+struct MissedContent: View {
     var model: WalkModel
 
     var body: some View {
-        FloatingSheet(coral: true) {
+        Group {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
                     Text("Are you okay?").textStyle(.title, Ink.coralDeep).fixedSize(horizontal: false, vertical: true)
@@ -261,14 +338,18 @@ struct MissedSheet: View {
                     CheckInRing(state: model.ring, label: "Sound")
                 }
                 .frame(minHeight: 64)
-                Text(line).textStyle(.metaTight, Ink.coralDeep)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 16)
-                    .contentTransition(.opacity)
+                ZStack(alignment: .leading) {
+                    Text(line).textStyle(.metaTight, Ink.coralDeep)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .id(line)
+                        .transition(.textBlock)
+                }
+                .padding(.top, 16)
+                .animation(Motion.text, value: line)
                 VStack(spacing: 12) {
                     HoldForHelpButton(model: model)
                     if model.missed == .call {
-                        CallButton().transition(.opacity.combined(with: .move(edge: .bottom)))
+                        CallButton().transition(.textBlock)
                     }
                     PrimaryButton(title: "I'm OK", height: 56, hint: "Lets Mom and Lia know you're OK and stops the alert.") { model.imOK() }
                 }
