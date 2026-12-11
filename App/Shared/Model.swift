@@ -88,8 +88,13 @@ final class WalkModel {
     var momOpened = true
     var liaOpened = true
     var words: Words = .none { didSet { if words != oldValue { BeatLog.shared.write("event words \(words)") } } }
-    var replySent = false
-    var toast: Toast?
+    /// The reply she tapped turns into a check with "Sent" for 1.5 s, where she acted.
+    var sentReply: String?
+    var replySent: Bool { sentReply != nil }
+    /// The docked card's status row: an event shows there for 3 s, then the row goes back.
+    var statusEvent: StatusEvent?
+    /// The line under the minutes after she acts (I'm OK sent, Check-in sent), for 3 s.
+    var etaNote: String?
     var confirmEnd = false
 
     // Safety
@@ -136,6 +141,20 @@ final class WalkModel {
         /// Shown just above the sheet, off the route (Back online).
         var low = false
         var id = UUID()
+    }
+
+    /// An event in the card's status row. No toasts on a map: an event updates what's already there.
+    enum StatusEvent: Equatable { case opened(String), backOnline }
+    /// What the card's status row says: who can see her, an event, or that the signal is gone.
+    enum StatusRow: Equatable { case sharing, opened(String), noSignal(lastShared: String), backOnline }
+
+    var statusRow: StatusRow {
+        if signalLost { return .noSignal(lastShared: lastShared) }
+        switch statusEvent {
+        case .opened(let who)?: return .opened(who)
+        case .backOnline?: return .backOnline
+        case nil: return .sharing
+        }
     }
 
     enum WatchMode { case nightwalk, commute }
@@ -231,7 +250,8 @@ final class WalkModel {
             setCountdown(299)
         }
         Haptic.success()
-        show(Toast(text: "Check-in sent to \(circleNames)"))
+        // 6.3: the minutes stay, and for 3 s the line under them says what was sent.
+        flashETANote("Check-in sent to \(circleNames)")
     }
 
     // Hold for help: a 2 s press and hold, letting go cancels.
@@ -303,25 +323,24 @@ final class WalkModel {
         if ok {
             withAnimation(Motion.sheet) { help = .none; hold = .rest }
             Haptic.success()
-            show(Toast(text: "Update sent to \(circleNames)"))
+            // 4.6: back to the walk; the minutes stay and the line under them says I'm OK was sent.
+            flashETANote("I'm OK sent to \(circleNames)")
         } else {
+            // 4.5b: the alert stays on, and the alert sheet's own line says so. Nothing floats over the map.
             withAnimation(.easeOut(duration: 0.3)) { help = .faceIDFailed }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                guard let self, self.help == .faceIDFailed else { return }
-                withAnimation(.easeOut(duration: 0.3)) { self.help = .sent }
-            }
+            Haptic.warning()
         }
     }
 
     // The sheet and the end of a walk
-    func sendReply(fromUser: Bool = true) {
+    /// Once the reply has gone, the chip she tapped turns into a check with "Sent" for 1.5 s.
+    func sendReply(_ label: String = "Almost home", fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.15)) { replySent = true }
+        withAnimation(.easeOut(duration: 0.2)) { sentReply = label }
         Haptic.tick()
-        show(Toast(text: "Sent to Mom"))
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self, !self.director.isRunning else { return }
-            withAnimation(.easeOut(duration: 0.3)) { self.replySent = false }
+            guard let self, self.sentReply == label, !self.director.isRunning else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.sentReply = nil }
         }
     }
 
@@ -346,17 +365,57 @@ final class WalkModel {
         withAnimation(Motion.sheet) { sheet = s }
     }
 
-    func show(_ t: Toast) {
-        withAnimation(Motion.text) { toast = t }
-        Haptic.tick()
-        let id = t.id
+    // MARK: Events in place (no toasts on a map)
+
+    @ObservationIgnored private var statusToken = UUID()
+    @ObservationIgnored private var noteToken = UUID()
+
+    /// "Mom opened your walk" or "Back online": the card's status row crossfades in 200 ms, holds
+    /// 3 s, then goes back. In a demo, the timeline puts it back.
+    func flashStatus(_ e: StatusEvent) {
+        withAnimation(.easeOut(duration: 0.2)) { statusEvent = e }
+        if case .opened = e { Haptic.tick() }
+        announce(e)
+        let token = UUID()
+        statusToken = token
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            guard let self, self.toast?.id == id, !self.director.isRunning else { return }
-            withAnimation(Motion.text) { self.toast = nil }
+            guard let self, self.statusToken == token, !self.director.isRunning else { return }
+            self.clearStatus()
         }
     }
 
-    func hideToast() { withAnimation(Motion.text) { toast = nil } }
+    func clearStatus() { withAnimation(.easeOut(duration: 0.2)) { statusEvent = nil } }
+
+    /// The signal is back: the row says "Back online · Sharing resumed" for 3 s, then who can see her.
+    func signalBack() {
+        withAnimation(.easeOut(duration: 0.2)) { signalLost = false }
+        flashStatus(.backOnline)
+    }
+
+    /// Feedback under the minutes, where she acted, for 3 s. The minutes stay.
+    func flashETANote(_ s: String) {
+        withAnimation(.easeOut(duration: 0.2)) { etaNote = s }
+        let token = UUID()
+        noteToken = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.noteToken == token, !self.director.isRunning else { return }
+            self.clearETANote()
+        }
+    }
+
+    func clearETANote() { withAnimation(.easeOut(duration: 0.2)) { etaNote = nil } }
+
+    /// VoiceOver hears an event that changes the row, as a sighted person sees it.
+    private func announce(_ e: StatusEvent) {
+        #if os(iOS)
+        let text: String
+        switch e {
+        case .opened(let who): text = "\(who == "mom" ? "Mom" : (who == "lia" ? "Lia" : who.capitalized)) opened your walk"
+        case .backOnline: text = "Back online. Sharing resumed."
+        }
+        UIAccessibility.post(notification: .announcement, argument: text)
+        #endif
+    }
 
     // MARK: Arrival
 

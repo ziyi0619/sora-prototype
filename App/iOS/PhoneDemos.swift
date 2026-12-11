@@ -70,12 +70,15 @@ enum PhoneDemos {
             shot(1.2, "2.1")
             at(3.0) { m.startWalk(fromUser: false) }
             shot(4.6, "2.2")
-            at(5.6) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
+            // Each opener shows in the card's status row for 3 s, her face ringed, then the row goes back.
+            at(5.6) { m.flashStatus(.opened("mom")) }
             shot(6.4, "2.3")
-            at(8.8) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
+            at(8.6) { m.clearStatus() }
+            at(8.8) { m.flashStatus(.opened("lia")) }
             shot(9.6, "2.4")
-            at(11.8) { m.hideToast() }
-            at(13.0) { d.end() }
+            at(11.8) { m.clearStatus() }
+            shot(12.6, "2.5")
+            at(13.8) { d.end() }
 
         case "walking", "midnight":
             let night = demo == "midnight"
@@ -93,9 +96,9 @@ enum PhoneDemos {
                 shot(3.4, "3.2")
                 at(6.6) { withAnimation(Motion.sheet) { m.words = .inSheet } }
                 shot(7.6, "3.3")
-                at(9.2) { m.sendReply(fromUser: false) }
+                at(9.2) { m.sendReply("Almost home", fromUser: false) }
                 shot(9.6, "3.4")
-                at(12.2) { m.hideToast(); withAnimation(Motion.text) { m.replySent = false } }
+                at(10.7) { withAnimation(.easeOut(duration: 0.2)) { m.sentReply = nil } }
                 at(12.8) { m.askEndWalk(fromUser: false) }
                 shot(13.6, "3.5")
                 at(15.4) { m.keepWalking(fromUser: false) }
@@ -117,8 +120,7 @@ enum PhoneDemos {
                 shot(3.6, "4.5")
                 at(4.8) { m.faceIDResult(false) }
                 shot(5.4, "4.5b")
-                at(7.6) { withAnimation(.easeOut(duration: 0.3)) { m.help = .sent } }
-                at(9.0) { d.end() }
+                at(8.0) { d.end() }
             } else {
                 shot(1.2, "4.1")
                 // Her thumb holds for two seconds. The timeline drives the fill, so a still is exact.
@@ -138,7 +140,8 @@ enum PhoneDemos {
                 time(10.6, "10:35")
                 at(10.8) { m.eta = "7 min"; m.faceIDResult(true) }
                 shot(11.4, "4.6")
-                at(14.0) { d.end() }
+                at(13.8) { m.clearETANote() }
+                at(14.6) { d.end() }
             }
 
         case "checkin":
@@ -150,7 +153,7 @@ enum PhoneDemos {
             shot(3.8, "5.2")
             at(5.4) { m.checkIn() }
             shot(6.0, "5.3")
-            at(7.6) { withAnimation(.easeOut(duration: 0.5)) { m.eta = "7 min"; m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
+            at(7.6) { withAnimation(.easeOut(duration: 0.5)) { m.eta = "7 min"; m.setCountdown(299) } }
             shot(8.4, "5.4")
             at(11.0) { d.end() }
 
@@ -169,7 +172,8 @@ enum PhoneDemos {
             shot(8.2, "6.2b")
             at(10.0) { m.eta = "4 min"; m.miles = "0.2 mi"; m.turnDistance = "0.1 mi"; m.imOK(fromUser: false) }
             shot(10.8, "6.3")
-            at(13.0) { d.end() }
+            at(13.0) { m.clearETANote() }
+            at(13.8) { d.end() }
 
         case "commute":
             // Flow 10: the late-shift walk from the bus stop, Mom only, Commute's mint.
@@ -186,32 +190,31 @@ enum PhoneDemos {
             shot(1.2, "10.1")
             at(2.6) { m.startWalk(fromUser: false) }
             shot(4.0, "10.2")
-            at(4.4) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
-            at(6.0) { m.hideToast() }
+            at(4.4) { m.flashStatus(.opened("mom")) }
             time(6.4, "11:47")
             at(6.6) {
                 d.bars(0)
                 m.startPreset = false; m.progress = Route.at1034
                 m.eta = "6 min"; m.miles = "0.3 mi"; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St"
+                m.statusEvent = nil
                 m.signalLost = true
             }
             shot(7.8, "10.3")
             time(9.4, "11:48")
             at(9.6) {
                 d.bars(4)
-                m.signalLost = false
                 m.eta = "5 min"; m.miles = "0.2 mi"
-                m.show(.init(text: "Back online", low: true))
+                m.signalBack()
             }
             shot(10.4, "10.3b")
-            at(12.0) { m.hideToast() }
-            time(12.4, "11:53")
-            at(12.6) { m.arriveAtDoor() }
-            at(12.8) { m.circleLetsGo() }
-            at(13.1) { m.foldIntoCard() }
-            at(13.7) { m.showHomeSafe() }
-            shot(14.6, "10.4")
-            at(16.4) { d.end() }
+            at(12.6) { m.clearStatus() }
+            time(13.0, "11:53")
+            at(13.0) { m.arriveAtDoor() }
+            at(13.2) { m.circleLetsGo() }
+            at(13.5) { m.foldIntoCard() }
+            at(14.1) { m.showHomeSafe() }
+            shot(15.0, "10.4")
+            at(16.8) { d.end() }
 
         case "circle-walk":
             // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
@@ -244,7 +247,7 @@ enum PhoneDemos {
         shot(4.0, "9.2")
         at(5.4) { m.sendLove(fromUser: false) }
         shot(6.3, "9.3")
-        at(8.2) { m.hideToast() }
+        at(7.5) { m.endLove() }
         time(8.6, "10:50")
         at(8.8) { m.screen = .home; Haptic.tick() }
         shot(10.0, "9.4")
@@ -299,9 +302,10 @@ enum PhoneDemos {
         time(0, "10:29")
         mark(1.5, "2.1")
         at(3.0) { m.startWalk(fromUser: false) }
-        at(5.0) { m.show(.init(text: "Mom opened your walk", face: "mom")) }
-        at(8.2) { m.show(.init(text: "Lia opened your walk", face: "lia")) }
-        at(11.2) { m.hideToast() }
+        at(5.0) { m.flashStatus(.opened("mom")) }
+        at(8.0) { m.clearStatus() }
+        at(8.2) { m.flashStatus(.opened("lia")) }
+        at(11.2) { m.clearStatus() }
         // She walks up Amsterdam to 10:34: first the camera settles, then her pin glides.
         at(11.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }
         at(12.3) { m.glide(to: Route.at1034, duration: 3.0) }
@@ -311,15 +315,14 @@ enum PhoneDemos {
         // 3.2 to 3.4: Mom's words beside her face, then in the sheet, and a reply.
         at(16.0) { withAnimation(Motion.text) { m.words = .onMap } }
         at(20.0) { withAnimation(Motion.sheet) { m.words = .inSheet } }
-        at(22.0) { m.sendReply(fromUser: false) }
-        at(25.0) { m.hideToast(); withAnimation(Motion.text) { m.replySent = false } }
+        at(22.0) { m.sendReply("Almost home", fromUser: false) }
+        at(23.5) { withAnimation(.easeOut(duration: 0.2)) { m.sentReply = nil } }
         // 5.1 to 5.4: the ring runs down, she checks in.
         at(25.6) { m.setCountdown(72) }
         time(26.4, "10:35")
         at(26.6) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
         at(28.4) { m.checkIn() }
-        at(30.0) { withAnimation(.easeOut(duration: 0.5)) { m.setCountdown(299) }; m.show(.init(text: "Check-in sent to Mom & Lia")) }
-        at(33.0) { m.hideToast() }
+        at(30.0) { withAnimation(.easeOut(duration: 0.5)) { m.setCountdown(299) } }
         // On to the last stretch.
         at(33.4) { withAnimation(Motion.sheet) { m.words = .none } }
         at(33.8) { m.glide(to: Route.at1041, duration: 3.0) }
@@ -344,7 +347,7 @@ enum PhoneDemos {
         at(46.8) { router.screen = .home }
         at(49.8) { open() }
         at(52.6) { mom.sendLove(fromUser: false) }
-        at(56.2) { mom.hideToast() }
+        at(54.7) { mom.endLove() }
         time(56.6, "10:50")
         at(56.8) { mom.screen = .home; Haptic.tick() }
         at(60.4) { d.end() }
@@ -377,23 +380,26 @@ enum PhoneDemos {
             time(0, "10:34")
             shot(1.2, "M4.1")
             time(3.0, "10:35")
-            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "7 min"; m.show(.init(text: "Mei says she's OK", face: "mei")) }
+            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "7 min"; m.flashPillNote("Mei says she's OK") }
             shot(4.0, "M4.2")
-            at(6.4) { d.end() }
+            at(6.2) { m.clearPillNote() }
+            at(7.0) { d.end() }
         case "mom-checkin":
             at(0) { m.screen = .watching; m.eta = "7 min"; m.miles = "0.4 mi" }
             time(0, "10:35")
-            at(0.8) { m.show(.init(text: "Mei checked in", face: "mei")) }
+            at(0.8) { m.flashPillNote("Mei checked in") }
             shot(1.6, "M5.1")
-            at(4.4) { d.end() }
+            at(3.8) { m.clearPillNote() }
+            at(4.6) { d.end() }
         case "mom-missed":
             at(0) { m.screen = .watching; m.eta = "6 min"; m.miles = "0.3 mi"; m.card = .missed; Haptic.warning() }
             time(0, "10:36")
             shot(1.2, "M6.1")
             time(3.0, "10:38")
-            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "4 min"; m.miles = "0.2 mi"; m.show(.init(text: "Mei checked in", face: "mei")) }
+            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "4 min"; m.miles = "0.2 mi"; m.flashPillNote("Mei checked in") }
             shot(4.0, "M6.2")
-            at(6.4) { d.end() }
+            at(6.2) { m.clearPillNote() }
+            at(7.0) { d.end() }
         case "mom-arrival":
             at(0) { m.screen = .watching; m.mapPreset = .arrival; m.progress = Route.at1041; m.arriving = true; m.eta = "1 min"; m.miles = "0.1 mi" }
             time(0, "10:41")

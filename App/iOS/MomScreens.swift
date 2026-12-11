@@ -21,6 +21,9 @@ final class MomModel: MapDriving {
     var miles = "0.6 mi"
     var toast: WalkModel.Toast?
     var clock = "10:29"
+    /// On a viewer's map, events change the Viewer pill's subtitle in place for 3 s ("Mei checked in").
+    var pillNote: String?
+    /// The Send love button she tapped says Sent for 1.5 s once the heart arrives.
     var loveSent = false
     let director = Director()
 
@@ -65,20 +68,41 @@ final class MomModel: MapDriving {
         }
     }
 
-    /// On Ana's walk (flow 9) a drawn heart travels from the button to her face, then Sent to Ana.
+    /// On Ana's walk (flow 9) a drawn heart travels from the button to her face, and the button she
+    /// tapped says Sent for 1.5 s. No toast on the map.
     func sendLove(fromUser: Bool = true) {
         if fromUser { takeOver() }
         Haptic.tick()
         guard watchedName == "Ana", screen == .watching else { return }
         withAnimation(.spring(duration: 0.6)) { heartTravel = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self else { return }
-            self.show(WalkModel.Toast(text: "Sent to \(self.watchedName)"))
+            withAnimation(.easeOut(duration: 0.2)) { self?.loveSent = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak self] in
-            withAnimation(.easeIn(duration: 0.25)) { self?.heartTravel = false }
+            guard let self, !self.director.isRunning else { return }
+            self.endLove()
         }
     }
+
+    func endLove() {
+        withAnimation(.easeIn(duration: 0.25)) { heartTravel = false; loveSent = false }
+    }
+
+    @ObservationIgnored private var noteToken = UUID()
+
+    /// The Viewer pill's subtitle changes in place: a 200 ms crossfade, 3 s, then back.
+    func flashPillNote(_ s: String) {
+        withAnimation(.easeOut(duration: 0.2)) { pillNote = s }
+        Haptic.tick()
+        let token = UUID()
+        noteToken = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.noteToken == token, !self.director.isRunning else { return }
+            self.clearPillNote()
+        }
+    }
+
+    func clearPillNote() { withAnimation(.easeOut(duration: 0.2)) { pillNote = nil } }
 
     func hideToast() { withAnimation(.easeIn(duration: 0.25)) { toast = nil } }
 
@@ -112,7 +136,7 @@ struct MomScreen: View {
                 .accessibilityLabel("Map of Mei's walk home")
 
             VStack(alignment: .leading, spacing: 20) {
-                StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName))
+                StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName), note: model.pillNote)
                 if model.card != .none {
                     alertCard.transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -120,14 +144,6 @@ struct MomScreen: View {
             .padding(.horizontal, 16)
             .padding(.top, 56)
             .ignoresSafeArea()
-
-            if let toast = model.toast {
-                ToastView(toast: toast)
-                    .position(x: 201, y: 138 + 20)
-                    .ignoresSafeArea()
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity))
-                    .id(toast.id)
-            }
 
             // The heart Mei sends Ana: from the Send love button to beside Ana's face.
             Icon(name: .heart, size: model.heartTravel ? 22 : 14, color: Ink.love, cut: .white, filled: true, lineWidth: 1.3)
@@ -153,7 +169,9 @@ struct MomScreen: View {
                             } else {
                                 HStack(spacing: 12) {
                                     QuietButton(title: "Call \(model.watchedName)", height: 54) {}.frame(width: 132)
-                                    PrimaryButton(title: "Send love") { model.sendLove() }
+                                    PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
+                                                  hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
+                                        .animation(.easeOut(duration: 0.2), value: model.loveSent)
                                 }
                                 .transition(.opacity)
                             }

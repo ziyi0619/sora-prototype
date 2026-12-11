@@ -26,10 +26,10 @@ extension WalkModel: MapDriving {
     var showsRoute: Bool { true }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
-    /// While walking, chips stay clear of the turn card (56 to 112) and the status pill (122 to 178).
+    /// While walking, chips stay clear of the docked card (y 56 to 173).
     var chipKeepOut: [CGRect] {
         guard chromeShown, arrival == .none || arrival == .oneMinute else { return [] }
-        return [CGRect(x: 16, y: 52, width: 370, height: 64), CGRect(x: 16, y: 118, width: 270, height: 64)]
+        return [CGRect(x: 16, y: 52, width: 370, height: 125)]
     }
     /// Mom, then Lia 80 ms later, a light tap each, timed from the camera's start.
     func faceLands(_ index: Int) {
@@ -164,9 +164,6 @@ struct WalkerScreen: View {
             if model.help == .faceID {
                 FaceIDHUD().position(x: 201, y: 355).ignoresSafeArea().transition(.opacity).zIndex(6)
             }
-            if model.help == .faceIDFailed {
-                FaceIDFailed().position(x: 201, y: 319).ignoresSafeArea().transition(.opacity).zIndex(6)
-            }
         }
         .environment(\.soraTheme, theme)
         .animation(.easeOut(duration: 0.3), value: model.confirmEnd)
@@ -193,13 +190,10 @@ struct WalkerScreen: View {
 
     @ViewBuilder private var walkingChrome: some View {
         let sheetTop = 874 - 16 - shownHeight
-        // Turn card and today's pill; at her door they slide away.
-        VStack(alignment: .leading, spacing: 10) {
-            TurnPill(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
-                     drawnIcon: model.startPreset, theme: theme)
-            StatusPill(kind: model.signalLost ? .noSignal(lastShared: model.lastShared) : .sharing(model.circle), theme: theme)
-                .id(model.signalLost)
-        }
+        // One docked card: the turn, then who can see her. Events change its status row in place,
+        // and at her door it slides away.
+        TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
+                       circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme)
         .padding(.horizontal, 16)
         .padding(.top, 56)
         .offset(y: atDoor ? -12 : (model.chromeShown ? 0 : -12))
@@ -207,15 +201,6 @@ struct WalkerScreen: View {
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.3), value: atDoor)
         .animation(Motion.text, value: model.chromeShown)
-
-        if let toast = model.toast {
-            ToastView(toast: toast)
-                .position(x: 201, y: toast.low ? 614 + 20 : 196 + 20)
-                .ignoresSafeArea()
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity))
-                .id(toast.id)
-                .zIndex(2)
-        }
 
         if !atDoor && model.chromeShown && !model.startPreset && !typeSize.isAccessibilitySize {
             LocateButton(theme: theme)
@@ -315,7 +300,7 @@ struct WalkerScreen: View {
     @ViewBuilder private var sheetMiddle: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
-                ETABlock(eta: model.eta, sub: etaSub, theme: theme)
+                ETABlock(eta: model.eta, sub: model.etaNote ?? etaSub, theme: theme)
                 Spacer(minLength: 8)
                 Button { model.tapRing() } label: {
                     CheckInRing(state: model.ring, palette: theme.midnight ? .night : .day)
@@ -328,7 +313,7 @@ struct WalkerScreen: View {
                 // The sheet springs first; her message fades in 120 ms after it starts growing.
                 Group {
                     Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
-                    MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
+                    MessageBlock(theme: theme, sent: model.sentReply) { model.sendReply($0) }
                         .padding(.top, 16)
                         .offset(y: messageVisible ? 0 : Motion.textRise)
                 }
@@ -364,10 +349,17 @@ struct HelpContent: View {
                     CheckInRing(state: .help)
                 }
                 .frame(minHeight: 64)
-                Text("To \(model.circleNames) at \(model.helpAt)")
-                    .textStyle(.metaTight, Ink.coralDeep)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 16)
+                // If Face ID doesn't match, the alert stays on and this line says so (4.5b).
+                let line = model.help == .faceIDFailed ? "Face ID didn't match · Alert still on" : "To \(model.circleNames) at \(model.helpAt)"
+                ZStack(alignment: .leading) {
+                    Text(line)
+                        .textStyle(.metaTight, Ink.coralDeep)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .id(line)
+                        .transition(.opacity)
+                }
+                .animation(.easeOut(duration: 0.2), value: line)
+                .padding(.top, 16)
                 VStack(spacing: 12) {
                     CallButton()
                     PrimaryButton(title: "I'm OK", height: 56, hint: "Stopping the alert needs Face ID.") { model.askToCancel() }
@@ -457,9 +449,10 @@ struct WarmUp: View {
     var body: some View {
         VStack(spacing: 4) {
             WordsBubble()
-            MessageBlock(theme: theme, replySent: false) {}
-            ToastView(toast: .init(text: "Mom opened your walk", face: "mom"))
-            ToastView(toast: .init(text: "Lia opened your walk", face: "lia"))
+            MessageBlock(theme: theme, sent: nil) { _ in }
+            MessageBlock(theme: theme, sent: "Almost home") { _ in }
+            TurnStatusCard(distance: "0.3 mi", street: "Right on W 84th St", circle: ["mom", "lia"], row: .opened("mom"), theme: theme)
+            TurnStatusCard(distance: "0.3 mi", street: "Right on W 84th St", circle: ["mom"], row: .noSignal(lastShared: "11:46"), theme: theme)
             CheckInRing(state: .checked)
             CheckInRing(state: .help)
             Text("Home safe!").textStyle(.display, Ink.navy)

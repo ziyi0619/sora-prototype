@@ -8,6 +8,137 @@ extension TextStyle {
     static let chipLabel = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
     static let statusLine = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
     static let personName = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
+    /// The docked card's status row: DM Sans SemiBold 13/18, then Regular 13/18.
+    static let rowPrimary = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+}
+
+/// While she walks, the turn and who can see her dock as one glass card, 16 pt from the screen
+/// edges ("5.0 / Turn card + status", 370 x 117, radius 28). Events change the status row in
+/// place: a 200 ms crossfade, 3 s, then back. There are no toasts on a map.
+struct TurnStatusCard: View {
+    var distance: String
+    var street: String
+    var home = false
+    var circle: [String]
+    /// A face lifting off the row as that person's view ends (11.4b): 500 ms.
+    var leaving: String? = nil
+    var row: WalkModel.StatusRow
+    var theme: Theme = .day
+
+    private var night: Bool { theme.midnight }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            turnRow
+            Rectangle().fill(night ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.08))
+                .frame(height: 1)
+                .padding(.horizontal, 16)
+                .accessibilityHidden(true)
+            statusRow
+        }
+        .padding(1)
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), fill: theme.glassFill,
+               edgeTop: night ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
+               edgeBottom: night ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
+    }
+
+    // The turn: a 48 pt disc with the turn (or her home, on the last stretch), the distance and the street.
+    private var turnRow: some View {
+        HStack(spacing: 12) {
+            Circle().fill(night ? Ink.midAccent : Ink.navy).frame(width: 48, height: 48)
+                .overlay {
+                    if home {
+                        Icon(name: .house, size: 22, color: night ? Ink.navy : .white, cut: night ? Ink.midAccent : Ink.navy,
+                             filled: true, lineWidth: 1.6)
+                    } else {
+                        Icon(name: .turn, size: 24, color: night ? Ink.navy : .white, lineWidth: 1.75)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(distance).textStyle(.section, night ? Ink.midText : Ink.navy).monospacedDigit()
+                Text(street).textStyle(.body, night ? Ink.midMeta : Ink.body)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 11).padding(.trailing, 20).padding(.vertical, 11)
+        .frame(minHeight: 70)
+        .accessibilityElement(children: .combine)
+    }
+
+    // Who can see her: 24 pt faces (or the no-signal clock) and one line, 44 pt.
+    private var statusRow: some View {
+        HStack(spacing: 8) {
+            ZStack(alignment: .leading) {
+                if case .noSignal = row {
+                    Circle().fill(night ? Color(0x24304F) : Ink.tile).frame(width: 24, height: 24)
+                        .overlay(Icon(name: .clock, size: 14, color: night ? Ink.midRingLabel : Ink.meta, lineWidth: 1.3))
+                        .transition(.opacity)
+                } else {
+                    faces.transition(.opacity)
+                }
+            }
+            ZStack(alignment: .leading) {
+                line.id(primary + secondary).transition(.opacity)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 44)
+        .animation(.easeOut(duration: 0.2), value: row)
+        .animation(.easeOut(duration: 0.2), value: circle)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(primary). \(secondary)")
+    }
+
+    private var faces: some View {
+        let shown = Array(circle.prefix(2))
+        return ZStack(alignment: .leading) {
+            ForEach(Array(shown.enumerated()), id: \.element) { i, who in
+                let opener = isOpener(who)
+                let lifting = leaving == who
+                Face(name: who, size: 20, ring: 2,
+                     ringColor: opener ? (night ? Ink.midAccent : Ink.periwinkle) : (night ? Color(0x1A2238) : .white),
+                     shadow: false)
+                    .offset(x: CGFloat(i) * 16, y: lifting ? -8 : 0)
+                    .opacity(lifting ? 0 : 1)
+                    .zIndex(opener ? 3 : Double(shown.count - i))
+                    .animation(.easeOut(duration: 0.5), value: lifting)
+            }
+        }
+        .frame(width: shown.count > 1 ? 40 : 24, height: 24, alignment: .leading)
+    }
+
+    private var line: some View {
+        Text("\(Text(primary).font(TextStyle.rowPrimary.font).foregroundStyle(night ? Ink.midText : Ink.navy))\(Text(" · " + secondary))")
+            .textStyle(.pillSub, night ? Ink.midMeta : Ink.body)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func name(_ who: String) -> String { who == "mom" ? "Mom" : (who == "lia" ? "Lia" : who.capitalized) }
+
+    /// The person who just opened her walk: their face gets a periwinkle ring for those 3 s.
+    private func isOpener(_ who: String) -> Bool {
+        if case .opened(let w) = row { return w == who }
+        return false
+    }
+
+    private var primary: String {
+        switch row {
+        case .sharing: return "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
+        case .opened(let who): return "\(name(who)) opened your walk"
+        case .noSignal: return "No signal"
+        case .backOnline: return "Back online"
+        }
+    }
+
+    private var secondary: String {
+        switch row {
+        case .sharing, .opened: return "Until you're home"
+        case .noSignal(let t): return "Last shared at \(t)"
+        case .backOnline: return "Sharing resumed"
+        }
+    }
 }
 
 /// The status pill, 56 pt: who can see her, or that only she can.
@@ -20,6 +151,8 @@ struct StatusPill: View {
     }
     var kind: Kind
     var theme: Theme = .day
+    /// On a viewer's map an event changes the subtitle in place ("Mei checked in"), for 3 s.
+    var note: String? = nil
 
     var body: some View {
         let night = theme.midnight
@@ -27,10 +160,11 @@ struct StatusPill: View {
             lead
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
-                Text(subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
+                Text(note ?? subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
             }
             .fixedSize(horizontal: false, vertical: true)
             .contentTransition(.opacity)
+            .animation(.easeOut(duration: 0.2), value: note)
         }
         .padding(.leading, 12)
         .padding(.trailing, 20)

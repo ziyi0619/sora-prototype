@@ -5,6 +5,8 @@ import SwiftUI
 /// The one primary action: periwinkle gradient, a top highlight and the lift shadow.
 struct PrimaryButton: View {
     var title: String
+    /// A glyph before the title, e.g. the check when Send love has gone.
+    var icon: IconName? = nil
     var height: CGFloat = 54
     var fill: Color? = nil
     var hint = ""
@@ -12,10 +14,13 @@ struct PrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .textStyle(.button, .white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                if let icon { Icon(name: icon, size: 18, color: .white, lineWidth: 2) }
+                Text(title)
+                    .textStyle(.button, .white)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background {
@@ -278,19 +283,6 @@ struct FaceIDHUD: View {
     }
 }
 
-struct FaceIDFailed: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            Icon(name: .lock, size: 18, color: .white, lineWidth: 1.5)
-            Text("Face ID didn't match").font(.system(size: 15)).foregroundStyle(.white.opacity(0.95))
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
-        .background(Capsule().fill(Color(0x1C1C1E, 0.92)))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 // MARK: - Sheet pieces
 
 /// The floating sheet: 16 pt from the edges, 21 pt inside, a grabber, top 32 and bottom 39 corners.
@@ -331,8 +323,10 @@ struct ETABlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(eta).textStyle(.number, theme.text).monospacedDigit().contentTransition(.numericText())
+            // After she acts, this line says what was sent for 3 s (a 200 ms crossfade); the minutes stay.
             Text(sub).textStyle(.body, theme.body).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
         }
         .accessibilityElement(children: .combine)
     }
@@ -341,8 +335,9 @@ struct ETABlock: View {
 /// Mom's words in the sheet, with today's three replies under them.
 struct MessageBlock: View {
     var theme: Theme = .day
-    var replySent: Bool
-    var onReply: () -> Void
+    /// The reply she tapped, shown as a check with "Sent" for 1.5 s.
+    var sent: String?
+    var onReply: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -361,13 +356,14 @@ struct MessageBlock: View {
                 .accessibilityElement(children: .combine)
             }
             HStack(spacing: 8) {
-                ReplyChip(label: "💜", width: 50, theme: theme, action: onReply)
-                    .accessibilityLabel("Send a heart")
-                ReplyChip(label: "👋", width: 50, theme: theme, action: onReply)
-                    .accessibilityLabel("Send a wave")
-                ReplyChip(label: "Almost home", width: nil, sent: replySent, theme: theme, action: onReply)
+                ReplyChip(label: "💜", width: 50, sent: sent == "💜", theme: theme) { onReply("💜") }
+                    .accessibilityLabel(sent == "💜" ? "Sent to Mom" : "Send a heart")
+                ReplyChip(label: "👋", width: 50, sent: sent == "👋", theme: theme) { onReply("👋") }
+                    .accessibilityLabel(sent == "👋" ? "Sent to Mom" : "Send a wave")
+                ReplyChip(label: "Almost home", width: nil, sent: sent == "Almost home", theme: theme) { onReply("Almost home") }
             }
             .padding(.leading, 42)
+            .animation(.easeOut(duration: 0.2), value: sent)
         }
     }
 }
@@ -381,17 +377,28 @@ struct ReplyChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label)
-                .textStyle(.bodyMedium, sent ? .white : theme.text)
+            // Once the reply has gone, the chip itself turns into a check with "Sent" (3.4).
+            ZStack {
+                if sent {
+                    HStack(spacing: 6) {
+                        Icon(name: .check, size: 16, color: .white, lineWidth: 2)
+                        Text("Sent").textStyle(.bodyMedium, .white)
+                    }
+                    .transition(.opacity)
+                } else {
+                    Text(label).textStyle(.bodyMedium, theme.text).transition(.opacity)
+                }
+            }
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, width == nil ? 17 : 0)
-                .frame(width: width, height: 36)
+                .padding(.horizontal, width == nil || sent ? 17 : 0)
+                .frame(width: sent ? nil : width, height: 36)
                 .background(Capsule().fill(sent ? Ink.action : theme.tile))
                 .overlay(Capsule().strokeBorder(sent ? .clear : theme.tileStroke, lineWidth: 1))
                 .contrastEdge(Capsule())
         }
         .buttonStyle(Pressable())
-        .accessibilityHint(label == "Almost home" ? "Sends Mom \"Almost home\"." : "")
+        .accessibilityLabel(sent ? "Sent to Mom" : label)
+        .accessibilityHint(label == "Almost home" && !sent ? "Sends Mom \"Almost home\"." : "")
     }
 }
