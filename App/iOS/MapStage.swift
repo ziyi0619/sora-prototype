@@ -398,6 +398,8 @@ struct MapStage: UIViewRepresentable {
                     let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
                     r.strokeColor = noSignal ? accent.withAlphaComponent(0.6) : accent
                     r.lineDashPattern = noSignal ? [4, 6] : nil
+                    // Butt caps keep each dash 4 pt long, as on the kit; round caps would stretch them.
+                    r.lineCap = noSignal ? .butt : .round
                     r.setNeedsDisplay()
                 }
                 r.set(from: p, visible: visible)
@@ -436,7 +438,7 @@ struct MapStage: UIViewRepresentable {
                     lastNoSignal = model.noSignal
                 default: r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4; r.lineDashPattern = [0.1, 8]
                 }
-                r.lineCap = .round
+                r.lineCap = (name == "line" && model.noSignal) ? .butt : .round
                 r.lineJoin = .round
                 aheadRenderers[name] = r
                 let on = model.showsRoute && !model.mapFolded

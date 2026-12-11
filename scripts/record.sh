@@ -32,10 +32,13 @@ status_full() {
 }
 STATUS_OK=1
 CLOCK=status # "status": simctl status bar override; "mac": move the Mac's own clock (watch)
+STATUS_SHOWN=/tmp/sora-status-shown
 status_time() {
   if [ "$CLOCK" = mac ]; then mac_time "$2"; return; fi
   [ $STATUS_OK -eq 1 ] || return 0
+  [ "$(cat "$STATUS_SHOWN" 2> /dev/null)" = "$1 $2" ] && return 0
   xcrun simctl status_bar "$1" override --time "$2" > /dev/null 2>&1 \
+    && echo "$1 $2" > "$STATUS_SHOWN" \
     || { echo "  (status bar override not supported on this device; skipping it from now on)"; STATUS_OK=0; }
 }
 

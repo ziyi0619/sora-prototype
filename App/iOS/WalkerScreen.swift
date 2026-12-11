@@ -131,16 +131,13 @@ struct WalkerScreen: View {
 
             // Emoji, photos and the message drawn once at launch, out of sight: their first draw
             // during a walk would otherwise stall the animation that shows them.
-            if warm {
-                WarmUp(theme: theme)
-                    .opacity(0.001)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        warm = false
-                    }
-            }
+            // The warm-up stays mounted: taking it away brought back the first-draw stall that ate the
+            // sheet's spring when Mom's words move in. VoiceOver and the audit get nothing from it.
+            WarmUp(theme: theme)
+                .opacity(0.001)
+                .allowsHitTesting(false)
+                .accessibilityRepresentation { EmptyView() }
+                .accessibilityHidden(true)
 
             if model.screen == .pick {
                 PickSheet(model: model)

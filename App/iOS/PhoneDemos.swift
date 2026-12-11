@@ -11,7 +11,10 @@ enum PhoneDemos {
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
-        func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
 
         // Board defaults at 10:34.
         func walking1034() {
@@ -233,7 +236,7 @@ enum PhoneDemos {
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
-        func time(_ t: Double, _ s: String) { at(t) { d.time(s) } }
+        func time(_ t: Double, _ s: String) { at(max(0, t - Launch.statusLead)) { d.time(s) } }
         at(0) { router.screen = .home }
         time(0, "10:44")
         shot(1.2, "9.1")
@@ -280,7 +283,10 @@ enum PhoneDemos {
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func mark(_ t: Double, _ name: String) { at(t) { d.shot("film-" + name) } }
-        func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
         // 2.1 to 2.4: she picks Mom and Lia and taps Start.
         at(0) {
             router.screen = .walker
@@ -352,7 +358,10 @@ enum PhoneDemos {
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
-        func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
 
         switch demo {
         case "mom-start":
@@ -407,7 +416,10 @@ enum PhoneDemos {
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
-        func time(_ t: Double, _ s: String) { at(t) { d.time(s); m.clock = s } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
         func status(_ s: ActivityStatus) { withAnimation(.easeOut(duration: 0.3)) { m.status = s } }
 
         if demo == "lockscreen" {
