@@ -114,13 +114,8 @@ struct WalkerScreen: View {
 
             // Built at launch, so it can fade in as one block without a first-draw stall. Its words
             // come in as the card settles, from about 900 ms after her door.
-            if model.companionsLeft || model.screen == .homeSafe {
-                let shown = model.homeTextShown
-                HomeSafeContent(model: model)
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown ? 0 : Motion.textRise)
-                    .allowsHitTesting(shown)
-                    .accessibilityHidden(!shown)
+            if model.homeTextShown {
+                HomeSafeContent(model: model).transition(.textBlock)
             }
 
             // Today's chrome stays built behind the pick sheet, so Start only has to move it.
@@ -141,6 +136,7 @@ struct WalkerScreen: View {
 
             if model.screen == .pick {
                 PickSheet(model: model)
+                    .accessibilityAddTraits(.isModal)
                     .transition(.move(edge: .bottom))
                     .zIndex(3)
             }
@@ -187,7 +183,6 @@ struct WalkerScreen: View {
         .padding(.top, 56)
         .offset(y: atDoor ? -12 : (model.chromeShown ? 0 : -12))
         .opacity(atDoor || !model.chromeShown ? 0 : 1)
-        .accessibilityHidden(atDoor || !model.chromeShown)
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.3), value: atDoor)
         .animation(Motion.text, value: model.chromeShown)
@@ -216,7 +211,6 @@ struct WalkerScreen: View {
                 .padding(.bottom, 16)
                 .offset(y: model.chromeShown ? 0 : 300)
                 .opacity(folding ? 0 : 1)
-                .accessibilityHidden(!model.chromeShown)
                 .gesture(DragGesture(minimumDistance: 12).onEnded { g in
                     if g.translation.height > 40 { model.setSheet(.compact) }
                     if g.translation.height < -40 { model.setSheet(.full) }
