@@ -265,6 +265,32 @@ demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" arrival watch-arrival "10:42"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" commute watch-commute "10:34"
 demo "$WATCH_UDID" "$WATCH_BUNDLE" night watch-night "10:34"
+
+# Larger text on the watch (8.1L, 8.4L): the Simulator's own text size setting when simctl can set
+# it on watchOS, otherwise the same preferred size passed at launch. The method used is logged.
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" watch-a11y "* ]]; then
+  echo "== watch larger text"
+  mkdir -p out/watch-a11y/screens
+  if xcrun simctl ui "$WATCH_UDID" content_size accessibility-large; then
+    WAX=simctl; WAX_ARGS=()
+    echo "watch larger text: set with simctl ui content_size accessibility-large" | tee out/watch-a11y/method.txt
+  else
+    WAX=launch; WAX_ARGS=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL)
+    echo "watch larger text: simctl could not set it on watchOS; passed UICTContentSizeCategoryAccessibilityL at launch" | tee out/watch-a11y/method.txt
+  fi
+  watch_ax_shot() { # name demo seek time
+    xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+    mac_time "$4"
+    xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" -demo "$2" -seek "$3" ${WAX_ARGS[@]+"${WAX_ARGS[@]}"} > /dev/null
+    sleep 6
+    xcrun simctl io "$WATCH_UDID" screenshot "out/watch-a11y/screens/$1.png" > /dev/null 2>&1 \
+      && echo "  shot watch-a11y/$1" || echo "  shot watch-a11y/$1 FAILED"
+  }
+  watch_ax_shot watch-8.1L walking 1.3 "10:34"
+  watch_ax_shot watch-8.4L checkin 1.3 "10:35"
+  if [ "$WAX" = simctl ]; then xcrun simctl ui "$WATCH_UDID" content_size large || true; fi
+  xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+fi
 xcrun simctl shutdown "$WATCH_UDID" || true
 mac_clock_off
 

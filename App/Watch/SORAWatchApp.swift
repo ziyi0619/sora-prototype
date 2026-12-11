@@ -87,6 +87,9 @@ struct WatchPalette {
 struct WatchFace: View {
     @Bindable var model: WalkModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The title and slot labels grow with the wearer's text size.
+    @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var slotSize: CGFloat = 15
 
     private var state: WatchState { model.watchState }
     /// The coral ground: the missed check-in ladder and an alert she raised.
@@ -118,7 +121,8 @@ struct WatchFace: View {
                         }
                         .padding(.horizontal, 15)
                     }
-                    bottomSlot.padding(.horizontal, 15).padding(.vertical, 8)
+                    // The slot stays where it is at every text size: 178 x 48 at y 174.
+                    bottomSlot.padding(.horizontal, 15).padding(.bottom, 26)
                 }
             } else {
                 title.offset(x: 15, y: titleY)
@@ -137,7 +141,7 @@ struct WatchFace: View {
     // MARK: Title row: a 16 pt system-style title with the mode glyph
 
     private func titleText(_ s: String, _ color: Color) -> some View {
-        Text(s).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1)
+        Text(s).font(.system(size: titleSize, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1)
     }
 
     @ViewBuilder private var title: some View {
@@ -250,15 +254,18 @@ struct WatchFace: View {
         switch state {
         case .walking, .checked:
             HStack(spacing: 6) {
-                ZStack(alignment: .leading) {
-                    Face(name: "mom", size: 17, ring: 1.5, shadow: false)
-                    Face(name: "lia", size: 17, ring: 1.5, shadow: false).offset(x: 14)
+                // At larger text the line keeps its words and drops the faces, as on 8.1L.
+                if !typeSize.isAccessibilitySize {
+                    ZStack(alignment: .leading) {
+                        Face(name: "mom", size: 17, ring: 1.5, shadow: false)
+                        Face(name: "lia", size: 17, ring: 1.5, shadow: false).offset(x: 14)
+                    }
+                    .frame(width: 34, height: 20, alignment: .leading)
                 }
-                .frame(width: 34, height: 20, alignment: .leading)
                 Text(model.watchMode == .commute ? "12 min · home 6:40" : "\(model.eta) · \(model.homeAt.replacingOccurrences(of: "Home at", with: "home"))")
-                    .textStyle(.watchLine, p.ink).lineLimit(1).monospacedDigit()
+                    .textStyle(.watchLine, p.ink).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
             }
-            .fixedSize()
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
         case .turn: line("Right on W 84th St", p.ink)
         case .missed: line(model.missed == .alertSent || model.missed == .sending ? "Alert sent" : "Sound on your phone", Ink.coralInk)
         case .holding: line(model.hold == .full || model.help == .sending ? "Sending alert" : "Keep holding", p.ink)
@@ -298,7 +305,7 @@ struct WatchFace: View {
     }
 
     private func system(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1)
+        Text(text).font(.system(size: slotSize, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8)
     }
 
     private func slot<L: View>(fill: Color, @ViewBuilder label: () -> L, action: @escaping () -> Void) -> some View {
@@ -399,6 +406,8 @@ struct WatchRing: View {
             }
         }
         .frame(width: d, height: d)
+        // The ring's words grow with the text size, but no larger than the ring can hold.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .figmaShadow(due ? Ink.periwinkle.opacity(0.45) : .clear, y: 0, blur: 16)
         .animation(.easeOut(duration: 0.3), value: state)
         .accessibilityElement(children: .ignore)
