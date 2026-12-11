@@ -218,9 +218,10 @@ struct MapStage: UIViewRepresentable {
             let hasWalker = map.annotations.contains { $0 === walker }
             if wantWalker && !hasWalker { map.addAnnotation(walker) }
             if !wantWalker && hasWalker { map.removeAnnotation(walker) }
-            // The boards show the places only once she's walking, and not on the card.
             let doorNow = model.lastStretch && model.progress >= 0.999
-            let wantPlaces = !folded && !doorNow && model.mapPreset != .pick && model.mapPreset != .start
+            // Open places show on her own map (Home, planning, walking), never on a viewer's map,
+            // and fade at the moment she arrives.
+            let wantPlaces = !folded && !doorNow && !model.isMomView
             setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)

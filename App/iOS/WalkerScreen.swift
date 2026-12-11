@@ -105,11 +105,25 @@ struct WalkerScreen: View {
                 .accessibilityHidden(model.screen == .homeSafe)
                 .accessibilityLabel("Map of your walk home")
 
-            if model.screen == .homeSafe {
-                HomeSafeContent(model: model).transition(.textBlock)
+            // Built as she nears home, so it can fade in as one block without a first-draw stall.
+            if model.arrival != .none {
+                let shown = model.screen == .homeSafe
+                HomeSafeContent(model: model)
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown ? 0 : Motion.textRise)
+                    .allowsHitTesting(shown)
+                    .accessibilityHidden(!shown)
             }
 
-            if model.screen == .walking { walkingChrome }
+            // Today's chrome stays built behind the pick sheet, so Start only has to move it.
+            if model.screen != .homeSafe { walkingChrome }
+
+            // Emoji, photos and the message drawn once at launch, out of sight: their first draw
+            // during a walk would otherwise stall the animation that shows them.
+            WarmUp(theme: theme)
+                .opacity(0.001)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
             if model.screen == .pick {
                 PickSheet(model: model)
@@ -158,6 +172,7 @@ struct WalkerScreen: View {
         .padding(.top, 56)
         .offset(y: atDoor ? -12 : (model.chromeShown ? 0 : -12))
         .opacity(atDoor || !model.chromeShown ? 0 : 1)
+        .accessibilityHidden(atDoor || !model.chromeShown)
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.3), value: atDoor)
         .animation(Motion.text, value: model.chromeShown)
@@ -176,7 +191,7 @@ struct WalkerScreen: View {
                 .position(x: 338 + 24, y: sheetTop - 16 - 24)
                 .ignoresSafeArea()
                 .transition(.opacity)
-                .animation(.spring(duration: 0.3), value: sheetHeight)
+                .animation(Motion.sheet, value: sheetHeight)
         }
 
         VStack {
@@ -186,12 +201,14 @@ struct WalkerScreen: View {
                 .padding(.bottom, 16)
                 .offset(y: model.chromeShown ? 0 : 300)
                 .opacity(folding ? 0 : 1)
+                .accessibilityHidden(!model.chromeShown)
                 .gesture(DragGesture(minimumDistance: 12).onEnded { g in
                     if g.translation.height > 40 { model.setSheet(.compact) }
                     if g.translation.height < -40 { model.setSheet(.full) }
                 })
         }
         .ignoresSafeArea()
+        .animation(Motion.sheet, value: sheetHeight)
         .animation(Motion.sheet, value: model.chromeShown)
         .animation(.easeOut(duration: 0.2), value: folding)
     }
@@ -393,5 +410,26 @@ struct ConfirmEndCard: View {
         .background(SheetShape().fill(Ink.sheetSolid))
         .floatShadow()
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Everything a walk first draws mid-animation, drawn once at launch.
+struct WarmUp: View {
+    var theme: Theme
+
+    var body: some View {
+        VStack(spacing: 4) {
+            WordsBubble()
+            MessageBlock(theme: theme, replySent: false) {}
+            ToastView(toast: .init(text: "Mom opened your walk", face: "mom"))
+            ToastView(toast: .init(text: "Lia opened your walk", face: "lia"))
+            CheckInRing(state: .checked)
+            CheckInRing(state: .help)
+            Text("Home safe!").textStyle(.display, Ink.navy)
+            Text("Home safe!").textStyle(.title, Ink.navy)
+        }
+        .frame(width: 370)
+        .position(x: 201, y: 437)
+        .ignoresSafeArea()
     }
 }

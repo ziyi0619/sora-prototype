@@ -18,6 +18,10 @@ on:
         description: "Also make WebM copies of every demo, not just the film"
         type: boolean
         default: false
+      audit:
+        description: "Run the accessibility audit"
+        type: boolean
+        default: true
 
 concurrency:
   group: record-${{ github.ref }}
@@ -60,6 +64,7 @@ jobs:
         run: scripts/build.sh watch
 
       - name: Accessibility audit (XCUITest)
+        if: inputs.audit != false
         continue-on-error: true
         run: scripts/audit.sh
 
