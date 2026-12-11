@@ -180,7 +180,7 @@ struct MapStage: UIViewRepresentable {
         }
 
         private var placesShown = false
-        private var chipPreset: MapPreset?
+        private var chipSideRight = false
 
         /// Hides any chip that would leave the map's edge.
         func hideClippedChips() {
@@ -270,8 +270,9 @@ struct MapStage: UIViewRepresentable {
             if !wantHome && hasHome { map.removeAnnotation(home) }
 
             // Chips are made for the map they're on; a new framing remakes them.
-            if model.mapPreset != chipPreset {
-                chipPreset = model.mapPreset
+            let chipsRight = model.mapPreset == .arrival
+            if chipsRight != chipSideRight {
+                chipSideRight = chipsRight
                 if placesShown { map.removeAnnotations(places); map.addAnnotations(places) }
             }
             let size = map.bounds.size
@@ -397,9 +398,10 @@ struct MapStage: UIViewRepresentable {
                     // No signal: the route ahead dashes 4/6 at 60 %.
                     let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
                     r.strokeColor = noSignal ? accent.withAlphaComponent(0.6) : accent
-                    r.lineDashPattern = noSignal ? [4, 6] : nil
-                    // Butt caps keep each dash 4 pt long, as on the kit; round caps would stretch them.
-                    r.lineCap = noSignal ? .butt : .round
+                    // No signal: small round dots, as board 10.3 draws the stale route.
+                    r.lineWidth = noSignal ? 4 : 6
+                    r.lineDashPattern = noSignal ? [0.1, 8] : nil
+                    r.lineCap = .round
                     r.setNeedsDisplay()
                 }
                 r.set(from: p, visible: visible)
@@ -433,12 +435,13 @@ struct MapStage: UIViewRepresentable {
                 let r = RouteAheadRenderer(route: l)
                 switch name {
                 case "line":
-                    r.strokeColor = model.noSignal ? accent.withAlphaComponent(0.6) : accent; r.lineWidth = 6
-                    if model.noSignal { r.lineDashPattern = [4, 6] }
+                    r.strokeColor = model.noSignal ? accent.withAlphaComponent(0.6) : accent
+                    r.lineWidth = model.noSignal ? 4 : 6
+                    if model.noSignal { r.lineDashPattern = [0.1, 8] }
                     lastNoSignal = model.noSignal
                 default: r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4; r.lineDashPattern = [0.1, 8]
                 }
-                r.lineCap = (name == "line" && model.noSignal) ? .butt : .round
+                r.lineCap = .round
                 r.lineJoin = .round
                 aheadRenderers[name] = r
                 let on = model.showsRoute && !model.mapFolded

@@ -183,8 +183,6 @@ struct WalkerScreen: View {
                      drawnIcon: model.startPreset, theme: theme)
             StatusPill(kind: model.signalLost ? .noSignal(lastShared: model.lastShared) : .sharing(model.circle), theme: theme)
                 .id(model.signalLost)
-                .transition(.opacity)
-                .animation(Motion.text, value: model.signalLost)
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)

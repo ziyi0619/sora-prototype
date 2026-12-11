@@ -193,13 +193,13 @@ enum PhoneDemos {
                 d.bars(0)
                 m.startPreset = false; m.progress = Route.at1034
                 m.eta = "6 min"; m.miles = "0.3 mi"; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St"
-                withAnimation(.easeOut(duration: 0.25)) { m.signalLost = true }
+                m.signalLost = true
             }
             shot(7.8, "10.3")
             time(9.4, "11:48")
             at(9.6) {
                 d.bars(4)
-                withAnimation(.easeOut(duration: 0.25)) { m.signalLost = false }
+                m.signalLost = false
                 m.eta = "5 min"; m.miles = "0.2 mi"
                 m.show(.init(text: "Back online", low: true))
             }

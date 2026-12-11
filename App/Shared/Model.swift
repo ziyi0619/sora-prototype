@@ -87,7 +87,7 @@ final class WalkModel {
     var homeTextShown = false
     var momOpened = true
     var liaOpened = true
-    var words: Words = .none
+    var words: Words = .none { didSet { if words != oldValue { BeatLog.shared.write("event words \(words)") } } }
     var replySent = false
     var toast: Toast?
     var confirmEnd = false

@@ -80,7 +80,8 @@ final class Director {
     var settle: (Double) -> Void = { _ in }
 
     func run(_ cues: [Cue]) {
-        self.cues = cues.sorted { $0.t < $1.t }
+        // Cues at the same moment keep their written order.
+        self.cues = cues.enumerated().sorted { ($0.element.t, $0.offset) < ($1.element.t, $1.offset) }.map(\.element)
         next = 0
         base = 0
         isRunning = true

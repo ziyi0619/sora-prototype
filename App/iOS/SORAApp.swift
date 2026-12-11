@@ -9,7 +9,10 @@ extension Notification.Name {
 
 @main
 struct SORAApp: App {
-    init() { SoraFont.register() }
+    init() {
+        SoraFont.register()
+        MainActor.assumeIsolated { StallLog.shared.start() }
+    }
 
     var body: some Scene {
         WindowGroup {
