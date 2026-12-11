@@ -131,6 +131,8 @@ final class WalkModel {
         var text: String
         var face: String?
         var dark = false
+        /// Shown just above the sheet, off the route (Back online).
+        var low = false
         var id = UUID()
     }
 

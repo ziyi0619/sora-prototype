@@ -15,6 +15,10 @@ final class MomModel: MapDriving {
     var arriving = false
     var card: Card = .none
     var pillTitle = "Mei · 13 min · home 10:42 PM"
+    /// The ETA sheet, set to each frame's clock.
+    var eta = "12 min"
+    var homeAt = "Home at 10:42"
+    var miles = "0.6 mi"
     var toast: WalkModel.Toast?
     var clock = "10:29"
     var loveSent = false
@@ -38,6 +42,7 @@ final class MomModel: MapDriving {
     var showsRoute: Bool { true }
     var stretchFrom: Double = 0.849
     func face(_ who: String) -> FaceStage { .landed }
+    var noSignal: Bool { false }
     @ObservationIgnored private let glider = Glide()
     /// Mei's pin glides home and the route ahead retracts into it.
     func glide(to target: Double, duration: Double) {
@@ -106,8 +111,8 @@ struct MomScreen: View {
             MapStage(model: model, signature: model.mapSignature).ignoresSafeArea()
                 .accessibilityLabel("Map of Mei's walk home")
 
-            VStack(spacing: 6) {
-                PersonPill(photo: model.watched, title: model.arriving ? "\(model.watchedName) is walking home" : model.pillTitle)
+            VStack(alignment: .leading, spacing: 20) {
+                StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName))
                 if model.card != .none {
                     alertCard.transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -118,9 +123,9 @@ struct MomScreen: View {
 
             if let toast = model.toast {
                 ToastView(toast: toast)
-                    .position(x: 201, y: 132 + 20.5)
+                    .position(x: 201, y: 138 + 20)
                     .ignoresSafeArea()
-                    .transition(.opacity.combined(with: .offset(y: -6)))
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity))
                     .id(toast.id)
             }
 
@@ -128,38 +133,35 @@ struct MomScreen: View {
             Icon(name: .heart, size: model.heartTravel ? 22 : 14, color: Ink.love, cut: .white, filled: true, lineWidth: 1.3)
                 .padding(5)
                 .background(Circle().fill(.white).markerShadow())
-                .position(x: model.heartTravel ? 95 : 129, y: model.heartTravel ? 478 : 810)
+                .position(x: model.heartTravel ? 98.9 : 273, y: model.heartTravel ? 447.6 : 810)
                 .opacity(model.heartTravel ? 1 : 0)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
 
+            // The ETA sheet: her minutes and arrival time, then Call (quiet) and Send love, last.
+            // An alert shows one coral Call in their place.
             VStack {
                 Spacer()
-                if model.card != .none {
-                    PrimaryButton(title: "Call Mei", fill: Ink.coral, hint: "Calls Mei now.") {}
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 52)
-                        .transition(.opacity)
-                } else if model.arriving {
-                    FloatingSheet(grabber: false, topPadding: 21) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            ETABlock(eta: "1 min", sub: "Home at 10:42 · 0.1 mi")
-                            HStack(spacing: 12) {
-                                QuietButton(title: "Call Mei", height: 54) {}.frame(width: 132)
-                                PrimaryButton(title: "Send love") { model.sendLove() }
+                FloatingSheet(grabber: false, topPadding: 21, height: 182) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
+                        Spacer(minLength: 0)
+                        ZStack {
+                            if model.card != .none {
+                                PrimaryButton(title: "Call \(model.watchedName)", fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {}
+                                    .transition(.opacity)
+                            } else {
+                                HStack(spacing: 12) {
+                                    QuietButton(title: "Call \(model.watchedName)", height: 54) {}.frame(width: 132)
+                                    PrimaryButton(title: "Send love") { model.sendLove() }
+                                }
+                                .transition(.opacity)
                             }
                         }
+                        .animation(Motion.content, value: model.card)
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 16)
-                } else {
-                    FloatingSheet(grabber: false, topPadding: 17) {
-                        HStack(spacing: 12) {
-                            PrimaryButton(title: "Send love") { model.sendLove() }.frame(width: 184)
-                            QuietButton(title: "Call \(model.watchedName)", height: 54) {}
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 16)
                 }
+                .padding(.horizontal, 16).padding(.bottom, 16)
             }
             .ignoresSafeArea()
         }

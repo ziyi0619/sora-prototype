@@ -90,6 +90,6 @@ final class AccessibilityAuditTests: XCTestCase {
     func testHome() throws { try audit("9.1-home", ["-demo", "ana", "-seek", "1.3"]) }
     func testAnaWalk() throws { try audit("9.2-ana-walk", ["-demo", "ana", "-seek", "4.1"]) }
     func testNoSignal() throws { try audit("10.3-no-signal", ["-demo", "commute", "-seek", "7.9"]) }
-    func testRemoveLia() throws { try audit("11.3-remove-lia", ["-demo", "circle", "-seek", "5.9"]) }
-    func testHowSharingWorks() throws { try audit("11.5-how-sharing-works", ["-demo", "circle", "-seek", "11.1"]) }
+    func testRemoveLia() throws { try audit("11.3-remove-lia", ["-demo", "circle", "-seek", "8.1"]) }
+    func testHowSharingWorks() throws { try audit("11.5-how-sharing-works", ["-demo", "circle", "-seek", "12.9"]) }
 }

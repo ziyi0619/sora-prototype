@@ -62,7 +62,7 @@ struct Root: View {
     private func openAna(fromUser: Bool) {
         if fromUser { mom.takeOver() }
         mom.watched = "ana-close"; mom.watchedName = "Ana"
-        mom.pillTitle = "Ana · 6 min · home 10:50 PM"; mom.homeTime = "10:50 PM"
+        mom.eta = "6 min"; mom.homeAt = "Home at 10:50"; mom.miles = "0.3 mi"; mom.homeTime = "10:50 PM"
         mom.mapPreset = .start; mom.progress = Route.atStart; mom.screen = .watching
         router.screen = .watcher
     }

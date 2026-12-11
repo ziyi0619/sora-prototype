@@ -36,6 +36,7 @@ final class HomeMapModel: MapDriving {
     var showsRoute: Bool { false }
     var stretchFrom: Double { 0 }
     func face(_ who: String) -> FaceStage { .landed }
+    var noSignal: Bool { false }
 }
 
 private let link = Color(0x4558BF)
@@ -67,33 +68,42 @@ struct HomeScreen: View {
             Face(name: "mei", size: 44, ring: 2.5, shadow: false).offset(x: 329, y: 62)
                 .accessibilityLabel("Your profile")
 
+            // A live card while Ana shares her walk with Mei.
+            Button(action: onAna) {
+                HStack(spacing: 12) {
+                    Face(name: "ana-close", size: 44, ring: 2.5, shadow: false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ana is walking home").textStyle(.personName, Ink.navy)
+                        StatusLine(kind: .walking, text: "6 min")
+                        Text("You can see her until she's home").textStyle(.statusLine, Ink.body)
+                    }
+                    Spacer(minLength: 0)
+                    Icon(name: .chevron, size: 16, color: Ink.meta, lineWidth: 1.5)
+                }
+                .padding(.leading, 15).padding(.trailing, 17)
+                .frame(width: 354, height: 92)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.78)))
+                .floatShadow()
+            }
+            .buttonStyle(Pressable())
+            .offset(x: 24, y: 124)
+            .accessibilityHint("Opens Ana's walk.")
+
+            // The 240 pt map card: her pin at home, the Idle pill and two open places.
             ZStack(alignment: .topLeading) {
                 MapStage(model: map, signature: map.mapSignature)
-                    .frame(width: 354, height: 320)
-                HStack(spacing: 10) {
-                    Circle().fill(Color(0xE9EDFF)).frame(width: 36, height: 36)
-                        .overlay(Icon(name: .shield, size: 20, color: link, lineWidth: 1.5))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Only you can see you").textStyle(.pillTitle, Ink.navy)
-                        Text("Sharing starts when you walk").textStyle(.meta, Ink.body)
-                    }
-                    .fixedSize()
-                }
-                .padding(.leading, 9).padding(.trailing, 17)
-                .frame(height: 48)
-                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), fill: Color.white.opacity(0.78))
-                .offset(x: 12, y: 12)
-                .accessibilityElement(children: .combine)
-                LocateButton().offset(x: 294, y: 260)
+                    .frame(width: 354, height: 240)
+                StatusPill(kind: .idle).offset(x: 12, y: 12)
+                LocateButton().offset(x: 294, y: 180)
             }
-            .frame(width: 354, height: 320, alignment: .topLeading)
+            .frame(width: 354, height: 240, alignment: .topLeading)
             .background(Color(0xE0E4F0))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .floatShadow()
-            .offset(x: 24, y: 124)
+            .offset(x: 24, y: 230)
 
             PrimaryButton(title: "Walk me home", hint: "Starts a walk home with Mom and Lia.") {}
-                .frame(width: 354).offset(x: 24, y: 460)
+                .frame(width: 354).offset(x: 24, y: 486)
 
             HStack(spacing: 10) {
                 ZStack(alignment: .leading) {
@@ -105,54 +115,38 @@ struct HomeScreen: View {
                 Spacer()
                 Text("Change").textStyle(TextStyle(manrope: false, weight: .semibold, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body), link)
             }
-            .frame(width: 354).offset(x: 24, y: 524)
+            .frame(width: 354).offset(x: 24, y: 550)
 
             HStack {
                 Text("Your circle").textStyle(.section, Ink.navy)
                 Spacer()
                 Text("See all").textStyle(TextStyle(manrope: false, weight: .semibold, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body), link)
             }
-            .frame(width: 354).offset(x: 24, y: 584)
+            .frame(width: 354).offset(x: 24, y: 610)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    Button(action: onAna) {
-                        personCard("ana-close", "Ana", icon: .locate, status: "Walking home", sub: "You can see her", color: link, live: true)
-                    }
+            // Her circle, three across, with glyph statuses.
+            HStack(spacing: 6) {
+                Button(action: onAna) { tile("ana-close", "Ana", .walking, "Walking") }
                     .buttonStyle(Pressable())
                     .accessibilityHint("Opens Ana's walk.")
-                    personCard("lia", "Lia", icon: .check, status: "Home safe", sub: "9:58 PM", color: Color(0x12663A), live: false)
-                    personCard("mom", "Mom", icon: .moon, status: "Standing by", sub: "Since 10:29", color: link, live: false)
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
+                tile("lia", "Lia", .homeSafe, "Home safe")
+                tile("mom", "Mom", .standingBy, "Standing by")
             }
-            .frame(width: 402)
-            .offset(y: 606)
+            .offset(x: 24, y: 652)
         }
         .frame(width: 402, height: 874, alignment: .topLeading)
         .ignoresSafeArea()
     }
 
-    private func personCard(_ photo: String, _ name: String, icon: IconName, status: String, sub: String, color: Color, live: Bool) -> some View {
+    private func tile(_ photo: String, _ name: String, _ kind: StatusLine.Kind, _ status: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                if live { Circle().strokeBorder(Color(0x5A73C3), lineWidth: 2).frame(width: 57, height: 57).offset(x: -4, y: -4) }
-                Face(name: photo, size: 44, ring: 2.5, shadow: false)
-                if live { HeartBadge().offset(x: 42, y: 42) }
-            }
-            .frame(width: 49, height: 49, alignment: .topLeading)
-            Text(name).textStyle(.pillTitle, Ink.navy).padding(.top, 12)
-            HStack(spacing: 4) {
-                Icon(name: icon, size: 14, color: color, lineWidth: 1)
-                Text(status).textStyle(TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote), color)
-            }
-            .padding(.top, 4)
-            Text(sub).textStyle(.meta, Ink.body).padding(.top, 4)
+            Face(name: photo, size: 44, ring: 2.5, shadow: false)
+            Text(name).textStyle(.personName, Ink.navy).padding(.top, 8)
+            StatusLine(kind: kind, text: status).padding(.top, 2)
         }
-        .padding(.leading, 18).padding(.top, 18).padding(.trailing, 10).padding(.bottom, 14)
-        .frame(width: 150, alignment: .topLeading)
-        .frame(minHeight: 156, alignment: .topLeading)
+        .padding(.leading, 10).padding(.top, 12).padding(.trailing, 6).padding(.bottom, 12)
+        .frame(width: 114, alignment: .topLeading)
+        .frame(minHeight: 125, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
         .floatShadow()
         .accessibilityElement(children: .combine)
@@ -172,40 +166,52 @@ struct HeartBadge: View {
 @MainActor
 @Observable
 final class CircleModel {
-    var liaOpen = false
+    var addMenu = false
+    var card = false
     var liaRemoved = false
     var confirm = false
     var explainer = false
+    var liaDefault = true
     let director = Director()
 
     func takeOver() { director.stop() }
 
-    func tapLia(fromUser: Bool = true) {
+    func showAdd(_ on: Bool, fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.25)) { liaOpen.toggle() }
+        withAnimation(Motion.text) { addMenu = on }
+    }
+    func openLia(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { card = true }
+    }
+    func closeCard(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { card = false }
     }
     func askRemove(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.35)) { confirm = true }
+        withAnimation(Motion.sheet) { card = false; confirm = true }
     }
     func keepLia(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeIn(duration: 0.3)) { confirm = false }
+        withAnimation(Motion.sheet) { confirm = false }
     }
     func remove(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeIn(duration: 0.3)) { confirm = false }
-        withAnimation(.easeInOut(duration: 0.3).delay(0.3)) { liaRemoved = true; liaOpen = false }
+        withAnimation(Motion.sheet) { confirm = false }
+        withAnimation(Motion.sheet.delay(0.3)) { liaRemoved = true }
     }
     func showExplainer(_ on: Bool, fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(on ? .easeOut(duration: 0.35) : .easeIn(duration: 0.3)) { explainer = on }
+        withAnimation(Motion.sheet) { explainer = on }
     }
 }
 
 struct CircleScreen: View {
     @Bindable var model: CircleModel
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var sheetUp: Bool { model.card || model.confirm || model.explainer }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -218,50 +224,36 @@ struct CircleScreen: View {
                             .accessibilityLabel("Back")
                             .accessibilityAddTraits(.isButton)
                         Spacer()
-                        HStack(spacing: 6) {
-                            Icon(name: .plus, size: 18, color: link, lineWidth: 1.5)
-                            Text("Add in person").textStyle(TextStyle(manrope: false, weight: .semibold, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body), link)
+                        Button { model.showAdd(!model.addMenu) } label: {
+                            Icon(name: .plus, size: 24, color: link, lineWidth: 1.75).frame(width: 44, height: 44)
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isButton)
+                        .buttonStyle(Pressable())
+                        .accessibilityLabel("Add someone")
                     }
-                    .padding(.leading, -12)
+                    .padding(.horizontal, -12)
                     Text("Your circle").textStyle(.display, Ink.navy).padding(.top, 4)
                     Text("Only you can start sharing.").textStyle(.body, Ink.body).padding(.top, 4)
                     Text("Walk with you by default").textStyle(.section, Ink.navy).padding(.top, 28)
                     VStack(spacing: 0) {
-                        row("ana-close", "Ana", icon: .locate, status: "Walking home · 6 min", color: link, live: true)
+                        row("ana-close", "Ana", .walking, "Walking home · 6 min", live: true)
                         if !model.liaRemoved {
                             hairline
-                            VStack(spacing: 0) {
-                                Button { model.tapLia() } label: {
-                                    row("lia", "Lia", icon: .check, status: "Home safe · 9:58 PM", color: Color(0x12663A), live: false, open: model.liaOpen)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityHint(model.liaOpen ? "Closes Lia's options." : "Shows Lia's options.")
-                                if model.liaOpen {
-                                    hairline
-                                    Button { model.askRemove() } label: {
-                                        Text("Remove from circle").textStyle(.bodyMedium, Ink.body)
-                                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                                            .padding(.leading, 80)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .transition(.opacity)
-                                }
+                            Button { model.openLia() } label: {
+                                row("lia", "Lia", .homeSafe, "Home safe · 9:58 PM", live: false)
                             }
-                            .background(model.liaOpen ? Ink.periwinkle.opacity(0.06) : .clear)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens Lia's card.")
+                            .transition(.opacity)
                         }
                         hairline
-                        row("mom", "Mom", icon: .moon, status: "Standing by · since 10:29", color: link, live: false)
+                        row("mom", "Mom", .standingBy, "Standing by · since 10:29", live: false)
                     }
                     .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .floatShadow()
                     .padding(.top, 10)
                     Text("Others").textStyle(.section, Ink.navy).padding(.top, 28)
-                    row("dad", "Dad", icon: .clock, status: "Taking a break · until 8 AM", color: Ink.body, live: false)
+                    row("dad", "Dad", .takingBreak, "Taking a break · until 8 AM", live: false)
                         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
                         .floatShadow()
                         .padding(.top, 10)
@@ -273,36 +265,60 @@ struct CircleScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(Pressable())
-                    .padding(.top, 18)
+                    .padding(.top, 16)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 56)
             }
             .scrollDisabled(!typeSize.isAccessibilitySize)
             .ignoresSafeArea()
-            // With a sheet up, only the sheet is there for VoiceOver.
-            .accessibilityHidden(model.confirm || model.explainer)
+            .accessibilityHidden(sheetUp)
+            .animation(Motion.sheet, value: model.liaRemoved)
 
-            if model.confirm || model.explainer {
+            // The + menu: From contacts, In person.
+            if model.addMenu {
+                Color(0x1B2A5E, 0.12).ignoresSafeArea().transition(.opacity)
+                    .onTapGesture { model.showAdd(false) }
+                VStack(spacing: 0) {
+                    menuRow("From contacts")
+                    Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1)
+                    menuRow("In person")
+                }
+                .frame(width: 220)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.97)))
+                .floatShadow()
+                .position(x: 158 + 110, y: 104 + 48.5)
+                .ignoresSafeArea()
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+            }
+
+            if sheetUp {
                 Color(0x1B2A5E, 0.3).ignoresSafeArea().transition(.opacity)
-                    .onTapGesture { model.confirm ? model.keepLia() : model.showExplainer(false) }
+                    .onTapGesture {
+                        if model.card { model.closeCard() } else if model.confirm { model.keepLia() } else { model.showExplainer(false) }
+                    }
             }
-            if model.confirm {
-                VStack { Spacer(); confirmSheet }.ignoresSafeArea().transition(.move(edge: .bottom))
-            }
-            if model.explainer {
-                VStack { Spacer(); explainerSheet }.ignoresSafeArea().transition(.move(edge: .bottom))
-            }
+            if model.card { VStack { Spacer(); personCard }.ignoresSafeArea().transition(.move(edge: .bottom)) }
+            if model.confirm { VStack { Spacer(); confirmSheet }.ignoresSafeArea().transition(.move(edge: .bottom)) }
+            if model.explainer { VStack { Spacer(); explainerSheet }.ignoresSafeArea().transition(.move(edge: .bottom)) }
         }
-        .animation(.easeOut(duration: 0.3), value: model.liaRemoved)
     }
 
     private var hairline: some View {
-        Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 80)
+        Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 77)
     }
 
-    private func row(_ photo: String, _ name: String, icon: IconName, status: String, color: Color, live: Bool, open: Bool = false) -> some View {
-        HStack(spacing: 15) {
+    private func menuRow(_ title: String) -> some View {
+        Button { model.showAdd(false) } label: {
+            Text(title).textStyle(.bodyMedium, Ink.navy)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .padding(.leading, 18)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ photo: String, _ name: String, _ kind: StatusLine.Kind, _ status: String, live: Bool) -> some View {
+        HStack(spacing: 13) {
             ZStack {
                 if live { Circle().strokeBorder(Color(0x5A73C3), lineWidth: 2).frame(width: 57, height: 57) }
                 Face(name: photo, size: 44, ring: 2.5, shadow: false)
@@ -310,31 +326,75 @@ struct CircleScreen: View {
             }
             .frame(width: 49, height: 49)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).textStyle(.pillTitle, Ink.navy)
-                HStack(spacing: 4) {
-                    Icon(name: icon, size: 14, color: color, lineWidth: 1)
-                    Text(status).textStyle(TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote), color)
-                }
+                Text(name).textStyle(.personName, Ink.navy)
+                StatusLine(kind: kind, text: status)
             }
             Spacer()
             Icon(name: .chevron, size: 16, color: Ink.meta, lineWidth: 1.5)
-                .rotationEffect(.degrees(open ? 90 : 0))
-                .animation(.easeOut(duration: 0.25), value: open)
         }
-        .padding(.leading, 16).padding(.trailing, 16).padding(.vertical, 10)
+        .padding(.leading, 15).padding(.trailing, 16).padding(.vertical, 10)
         .frame(minHeight: 72)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    private var confirmSheet: some View {
+    private func sheet<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) {
             Capsule().fill(Color(0x1B2A5E, 0.2)).frame(width: 36, height: 5).padding(.top, 10)
+            content()
+        }
+        .padding(.horizontal, 24)
+        .frame(width: 402)
+        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white))
+        .figmaShadow(Color(0x1B2A5E, 0.1), y: -8, blur: 32)
+    }
+
+    /// Lia's card: her default, and Remove from circle.
+    private var personCard: some View {
+        sheet {
+            ZStack(alignment: .topTrailing) {
+                VStack(spacing: 0) {
+                    Face(name: "lia", size: 72, ring: 2.5, shadow: false).padding(.top, 18)
+                    Text("Lia").textStyle(.title, Ink.navy).padding(.top, 12)
+                    StatusLine(kind: .homeSafe, text: "Home safe · 9:58 PM").padding(.top, 2)
+                    VStack(spacing: 0) {
+                        Toggle(isOn: $model.liaDefault) {
+                            Text("Walks with you by default").textStyle(.bodyMedium, Ink.navy)
+                        }
+                        .tint(Ink.periwinkle)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 56)
+                        Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 16)
+                        Button { model.askRemove() } label: {
+                            Text("Remove from circle").textStyle(.bodyMedium, Ink.coralInk)
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                .padding(.leading, 16)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
+                    .padding(.top, 24)
+                    .padding(.bottom, 34)
+                }
+                .frame(maxWidth: .infinity)
+                Button { model.closeCard() } label: {
+                    Circle().fill(Color(0x112E63, 0.06)).frame(width: 30, height: 30)
+                        .overlay(Icon(name: .xmark, size: 16, color: Ink.navy, lineWidth: 1.6))
+                }
+                .buttonStyle(Pressable())
+                .padding(.top, 3)
+                .accessibilityLabel("Close")
+            }
+        }
+    }
+
+    private var confirmSheet: some View {
+        sheet {
             Face(name: "lia", size: 52, ring: 2, shadow: false).padding(.top, 22)
-            Text("Remove Lia from your circle?").textStyle(.title, Ink.navy).padding(.top, 14)
+            Text("Remove Lia from your circle?").textStyle(.title, Ink.navy).multilineTextAlignment(.center).padding(.top, 14)
             Text("SORA won't notify Lia.").textStyle(.body, Ink.body).padding(.top, 6)
             Button { model.remove() } label: {
-                Text("Remove").textStyle(.button, Ink.navy).frame(maxWidth: .infinity, minHeight: 48)
+                Text("Remove").textStyle(.button, Ink.coralInk).frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(Pressable())
             .padding(.top, 22)
@@ -343,30 +403,23 @@ struct CircleScreen: View {
                 .padding(.top, 8)
                 .padding(.bottom, 34)
         }
-        .padding(.horizontal, 24)
-        .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white))
-        .figmaShadow(Color(0x1B2A5E, 0.1), y: -8, blur: 32)
     }
 
     private var explainerSheet: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Capsule().fill(Color(0x1B2A5E, 0.2)).frame(width: 36, height: 5).frame(maxWidth: .infinity).padding(.top, 10)
-            Text("How sharing works").textStyle(.title, Ink.navy).padding(.top, 22)
-            VStack(alignment: .leading, spacing: 16) {
-                line(.lock, "Only you can start sharing.")
-                line(.shield, "No one can request your location in SORA.")
-                line(.eyeoff, "Between walks, SORA doesn't track you or keep a history.")
+        sheet {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("How sharing works").textStyle(.title, Ink.navy).padding(.top, 22)
+                VStack(alignment: .leading, spacing: 16) {
+                    line(.lock, "Only you can start sharing.")
+                    line(.shield, "No one can request your location in SORA.")
+                    line(.eyeoff, "Between walks, SORA doesn't share your location.")
+                }
+                .padding(.top, 18)
+                PrimaryButton(title: "Done") { model.showExplainer(false) }
+                    .padding(.top, 28)
+                    .padding(.bottom, 34)
             }
-            .padding(.top, 18)
-            PrimaryButton(title: "Done") { model.showExplainer(false) }
-                .padding(.top, 28)
-                .padding(.bottom, 34)
         }
-        .padding(.horizontal, 24)
-        .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 0, bl: 0).fill(Color.white))
-        .figmaShadow(Color(0x1B2A5E, 0.1), y: -8, blur: 32)
     }
 
     private func line(_ icon: IconName, _ text: String) -> some View {

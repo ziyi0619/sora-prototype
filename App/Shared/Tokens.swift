@@ -64,7 +64,7 @@ enum SoraFont {
     case display, number, title, section, headline, button, body, bodyMedium, meta, ringLabel, watchLabel
 
     static func register() {
-        for name in ["Manrope-Bold", "Manrope-ExtraBold", "DMSans-Regular", "DMSans-Medium", "DMSans-SemiBold", "DMSans-Bold"] {
+        for name in ["Manrope-SemiBold", "Manrope-Bold", "Manrope-ExtraBold", "DMSans-Regular", "DMSans-Medium", "DMSans-SemiBold", "DMSans-Bold"] {
             guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
@@ -87,6 +87,7 @@ extension Font {
 struct TextStyle {
     var manrope: Bool
     var extraBold = false
+    var semibold = false
     var weight: Font.DMWeight = .regular
     var size: CGFloat
     var lineHeight: CGFloat
@@ -96,10 +97,11 @@ struct TextStyle {
     var fixed = false
 
     var font: Font {
+        let manropeName = extraBold ? "Manrope-ExtraBold" : (semibold ? "Manrope-SemiBold" : "Manrope-Bold")
         if fixed {
-            return .custom(manrope ? (extraBold ? "Manrope-ExtraBold" : "Manrope-Bold") : "DMSans-" + weight.rawValue, fixedSize: size)
+            return .custom(manrope ? manropeName : "DMSans-" + weight.rawValue, fixedSize: size)
         }
-        return manrope ? .manrope(size, extraBold: extraBold, relativeTo: relativeTo) : .dmSans(size, weight, relativeTo: relativeTo)
+        return manrope ? .custom(manropeName, size: size, relativeTo: relativeTo) : .dmSans(size, weight, relativeTo: relativeTo)
     }
     /// Line height of the font's own box, as a share of its size (hhea metrics).
     var natural: CGFloat { manrope ? 1.366 : 1.302 }

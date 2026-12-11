@@ -1,0 +1,192 @@
+import SwiftUI
+
+// The 5.0 map and status kit ("5.0 · Map kit" in Figma): one treatment per state, on every map.
+
+extension TextStyle {
+    static let pillTitle2 = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
+    static let pillSub = TextStyle(manrope: false, weight: .regular, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let chipLabel = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
+    static let statusLine = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let personName = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
+}
+
+/// The status pill, 56 pt: who can see her, or that only she can.
+struct StatusPill: View {
+    enum Kind: Equatable {
+        case sharing([String])          // her circle's faces, one or two
+        case viewer(photo: String, name: String)
+        case noSignal(lastShared: String)
+        case idle
+    }
+    var kind: Kind
+    var theme: Theme = .day
+
+    var body: some View {
+        let night = theme.midnight
+        HStack(spacing: 10) {
+            lead
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
+                Text(subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.body)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 20)
+        .padding(.vertical, 9)
+        .frame(minHeight: 56)
+        .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+        .floatShadow()
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var lead: some View {
+        switch kind {
+        case .sharing(let faces):
+            ZStack(alignment: .leading) {
+                ForEach(Array(faces.prefix(2).enumerated()), id: \.offset) { i, f in
+                    Face(name: f, size: 28, ring: 2, shadow: false).offset(x: CGFloat(i) * 18)
+                }
+            }
+            .frame(width: faces.count > 1 ? 50 : 32, height: 32, alignment: .leading)
+        case .viewer(let photo, _):
+            Face(name: photo, size: 28, ring: 2, shadow: false)
+        case .noSignal:
+            Circle().fill(theme.midnight ? Color(0x24304F) : Ink.tile).frame(width: 32, height: 32)
+                .overlay(Icon(name: .clock, size: 16, color: Ink.meta, lineWidth: 1.45))
+        case .idle:
+            Circle().fill(theme.midnight ? Color(0x24304F) : Ink.tile).frame(width: 32, height: 32)
+                .overlay(Icon(name: .lock, size: 16, color: Ink.meta, lineWidth: 1.45))
+        }
+    }
+
+    private var title: String {
+        switch kind {
+        case .sharing(let faces):
+            let names = faces.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }
+            return "\(names.joined(separator: " & ")) can see you"
+        case .viewer(_, let name): return "\(name) is walking home"
+        case .noSignal: return "No signal"
+        case .idle: return "Only you can see you"
+        }
+    }
+
+    private var subtitle: String {
+        switch kind {
+        case .sharing: return "Until you're home"
+        case .viewer: return "You can see her until she's home"
+        case .noSignal(let t): return "Last shared at \(t)"
+        case .idle: return "Sharing starts when you walk"
+        }
+    }
+}
+
+/// The status line: a coloured glyph and #4A5275 words.
+struct StatusLine: View {
+    enum Kind { case walking, homeSafe, standingBy, takingBreak }
+    var kind: Kind
+    var text: String
+    var size: CGFloat = 14
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch kind {
+            case .walking: Icon(name: .locate, size: size, color: Ink.periwinkle, filled: true, lineWidth: 1.3)
+            case .homeSafe: Icon(name: .check, size: size, color: Color(0x1F8A6A), lineWidth: 1.3)
+            case .standingBy: Icon(name: .moon, size: size, color: Ink.meta, filled: true, lineWidth: 1.3)
+            case .takingBreak: Icon(name: .clock, size: size, color: Ink.meta, lineWidth: 1.3)
+            }
+            Text(text).textStyle(.statusLine, Ink.body)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Her pin: her face, 48 pt walking or 40 pt idle, with a 3 pt white ring. With no signal the
+/// face loses its colour and carries a clock badge.
+struct WalkerPin: View {
+    var photo: String
+    var idle = false
+    var noSignal = false
+
+    var body: some View {
+        let d: CGFloat = idle ? 40 : 48
+        Image(photo).resizable().scaledToFill()
+            .frame(width: d - 6, height: d - 6)
+            .clipShape(Circle())
+            .saturation(noSignal ? 0 : 1)
+            .opacity(noSignal ? 0.85 : 1)
+            .padding(3)
+            .background(Circle().fill(.white))
+            .floatShadow()
+            .overlay(alignment: .bottomTrailing) {
+                if noSignal {
+                    Circle().fill(Ink.meta).frame(width: 16, height: 16)
+                        .overlay(Icon(name: .clock, size: 10, color: .white, lineWidth: 1.3))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5).padding(-1.5))
+                        .offset(x: 2, y: 2)
+                        .transition(.opacity)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The home marker: a 36 pt ink disc with the house, and a label chip when one is needed.
+struct HomeMarkerKit: View {
+    var label: String?
+    var theme: Theme = .day
+
+    var body: some View {
+        let night = theme.midnight
+        HStack(spacing: 6) {
+            Circle().fill(.white).frame(width: 36, height: 36)
+                .overlay(Circle().fill(night ? Ink.midAccent : Ink.navy).frame(width: 32, height: 32))
+                .overlay(Icon(name: .house, size: 18, color: night ? Ink.midGround : .white, cut: night ? Ink.midAccent : Ink.navy, filled: true, lineWidth: 1.45))
+                .markerShadow()
+            if let label {
+                Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+                    .floatShadow()
+            }
+        }
+    }
+}
+
+/// An open place on her own map: 28 pt, an icon disc and the name.
+struct PlaceChipKit: View {
+    var name: String
+    var theme: Theme = .day
+
+    var body: some View {
+        let night = theme.midnight
+        HStack(spacing: 6) {
+            Circle().fill(night ? Color(0x24304F) : Color(0xFCEBDD)).frame(width: 20, height: 20)
+                .overlay(Icon(name: .fork, size: 12, color: night ? Color(0xF2C9A0) : Color(0xB5651D), lineWidth: 1.3))
+            Text(name).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+        }
+        .padding(.leading, 4)
+        .padding(.trailing, 12)
+        .frame(height: 28)
+        .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+        .floatShadow()
+    }
+}
+
+/// Mom and Lia, a 28 pt stack at the top left of her pin. Never grey.
+struct CompanionStack: View {
+    var faces: [String]
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(Array(faces.enumerated()), id: \.offset) { i, f in
+                Face(name: f, size: 24, ring: 2, shadow: false).offset(x: CGFloat(i) * 20)
+            }
+        }
+        .frame(width: CGFloat(28 + 20 * max(0, faces.count - 1)), height: 28, alignment: .leading)
+        .figmaShadow(Color(0x10183F, 0.18), y: 2, blur: 6)
+    }
+}

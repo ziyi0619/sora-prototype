@@ -25,6 +25,7 @@ extension WalkModel: MapDriving {
     var walkerPhoto: String { "mei" }
     var showsRoute: Bool { true }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
+    var noSignal: Bool { signalLost }
 }
 
 /// Tonight's walk card's own map: the whole walk in a quiet past style, no pins, nothing live.
@@ -52,6 +53,7 @@ final class CardMapModel: MapDriving {
     var showsRoute: Bool { true }
     var stretchFrom: Double { 0 }
     func face(_ who: String) -> FaceStage { .left }
+    var noSignal: Bool { false }
 }
 
 /// Mei's phone: the map, the floating chrome and the sheet, in every flow.
@@ -166,7 +168,8 @@ struct WalkerScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             TurnPill(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                      drawnIcon: model.startPreset, theme: theme)
-            WhoPill(theme: theme, circle: model.circle, signalLost: model.signalLost, lastShared: model.lastShared)
+            StatusPill(kind: model.signalLost ? .noSignal(lastShared: model.lastShared) : .sharing(model.circle), theme: theme)
+                .animation(Motion.text, value: model.signalLost)
         }
         .padding(.horizontal, 16)
         .padding(.top, 56)
@@ -179,7 +182,7 @@ struct WalkerScreen: View {
 
         if let toast = model.toast {
             ToastView(toast: toast)
-                .position(x: 201, y: 196 + 20)
+                .position(x: 201, y: toast.low ? 614 + 20 : 196 + 20)
                 .ignoresSafeArea()
                 .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity))
                 .id(toast.id)

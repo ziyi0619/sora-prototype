@@ -139,10 +139,10 @@ enum PhoneDemos {
             }
 
         case "checkin":
-            at(0) { walking1034(); m.words = .inSheet; m.setCountdown(72) }
-            time(0, "10:34")
+            // Flow 5 is all at 10:35, 7 min from home.
+            at(0) { walking1034(); m.eta = "7 min"; m.words = .inSheet; m.setCountdown(72) }
+            time(0, "10:35")
             shot(1.2, "5.1")
-            time(2.6, "10:35")
             at(2.8) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
             shot(3.8, "5.2")
             at(5.4) { m.checkIn() }
@@ -198,7 +198,7 @@ enum PhoneDemos {
                 d.bars(4)
                 withAnimation(.easeOut(duration: 0.25)) { m.signalLost = false }
                 m.eta = "5 min"; m.miles = "0.2 mi"
-                m.show(.init(text: "Back online"))
+                m.show(.init(text: "Back online", low: true))
             }
             shot(10.4, "10.3b")
             at(12.0) { m.hideToast() }
@@ -258,15 +258,18 @@ enum PhoneDemos {
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
         at(0) { d.time("10:44") }
         shot(1.2, "11.1")
-        at(2.6) { m.tapLia(fromUser: false) }
-        shot(3.4, "11.2")
-        at(4.8) { m.askRemove(fromUser: false) }
-        shot(5.8, "11.3")
-        at(7.2) { m.remove(fromUser: false) }
-        shot(8.6, "11.4")
-        at(10.0) { m.showExplainer(true, fromUser: false) }
-        shot(11.0, "11.5")
-        at(13.0) { d.end() }
+        at(2.4) { m.showAdd(true, fromUser: false) }
+        shot(3.0, "11.1b")
+        at(4.2) { m.showAdd(false, fromUser: false) }
+        at(5.0) { m.openLia(fromUser: false) }
+        shot(5.8, "11.2")
+        at(7.2) { m.askRemove(fromUser: false) }
+        shot(8.0, "11.3")
+        at(9.4) { m.remove(fromUser: false) }
+        shot(10.6, "11.4")
+        at(12.0) { m.showExplainer(true, fromUser: false) }
+        shot(12.8, "11.5")
+        at(14.6) { d.end() }
         return cues
     }
 
@@ -353,37 +356,37 @@ enum PhoneDemos {
 
         switch demo {
         case "mom-start":
-            at(0) { m.screen = .lockInvite; m.mapPreset = .start; m.progress = Route.atStart; m.pillTitle = "Mei · 13 min · home 10:42 PM" }
+            at(0) { m.screen = .lockInvite; m.mapPreset = .start; m.progress = Route.atStart; m.eta = "12 min"; m.miles = "0.6 mi" }
             time(0, "10:29")
             shot(1.2, "M2.1")
             time(2.6, "10:30")
-            at(2.8) { m.pillTitle = "Mei · 12 min · home 10:42 PM"; m.openWalk(fromUser: false) }
+            at(2.8) { m.eta = "12 min"; m.miles = "0.6 mi"; m.openWalk(fromUser: false) }
             shot(4.2, "M2.2")
             at(6.0) { d.end() }
         case "mom-help":
-            at(0) { m.screen = .watching; m.pillTitle = "Mei · 8 min · home 10:42 PM"; m.card = .help; Haptic.warning() }
+            at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .help; Haptic.warning() }
             time(0, "10:34")
             shot(1.2, "M4.1")
             time(3.0, "10:35")
-            at(3.2) { withAnimation { m.card = .none }; m.pillTitle = "Mei · 7 min · home 10:42 PM"; m.show(.init(text: "Mei says she's OK", face: "mei")) }
+            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "7 min"; m.show(.init(text: "Mei says she's OK", face: "mei")) }
             shot(4.0, "M4.2")
             at(6.4) { d.end() }
         case "mom-checkin":
-            at(0) { m.screen = .watching; m.pillTitle = "Mei · 7 min · home 10:42 PM" }
+            at(0) { m.screen = .watching; m.eta = "7 min"; m.miles = "0.4 mi" }
             time(0, "10:35")
             at(0.8) { m.show(.init(text: "Mei checked in", face: "mei")) }
             shot(1.6, "M5.1")
             at(4.4) { d.end() }
         case "mom-missed":
-            at(0) { m.screen = .watching; m.pillTitle = "Mei · 6 min · home 10:42 PM"; m.card = .missed; Haptic.warning() }
+            at(0) { m.screen = .watching; m.eta = "6 min"; m.miles = "0.3 mi"; m.card = .missed; Haptic.warning() }
             time(0, "10:36")
             shot(1.2, "M6.1")
             time(3.0, "10:38")
-            at(3.2) { withAnimation { m.card = .none }; m.pillTitle = "Mei · 4 min · home 10:42 PM"; m.show(.init(text: "Mei checked in", face: "mei")) }
+            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "4 min"; m.miles = "0.2 mi"; m.show(.init(text: "Mei checked in", face: "mei")) }
             shot(4.0, "M6.2")
             at(6.4) { d.end() }
         case "mom-arrival":
-            at(0) { m.screen = .watching; m.mapPreset = .arrival; m.progress = Route.at1041; m.arriving = true }
+            at(0) { m.screen = .watching; m.mapPreset = .arrival; m.progress = Route.at1041; m.arriving = true; m.eta = "1 min"; m.miles = "0.1 mi" }
             time(0, "10:41")
             shot(1.2, "M1.1")
             time(2.8, "10:42")

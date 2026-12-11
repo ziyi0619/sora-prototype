@@ -20,7 +20,7 @@ enum MapPreset: Equatable {
         case .arrival: return (Route.coordinate(at: Route.at1041), CGPoint(x: 185, y: 350.9), Route.home, CGPoint(x: 288.7, y: 408.3))
         case .card: return (Route.start, CGPoint(x: 108.3, y: 146.5), Route.home, CGPoint(x: 217.7, y: 30.3))
         // Same scale and turn as the walking map, with her door where the board puts her face.
-        case .homeCard: return (Route.home, CGPoint(x: 236, y: 176), Route.coordinate(at: Route.at1034), CGPoint(x: -0.7, y: 359.7))
+        case .homeCard: return (Route.home, CGPoint(x: 236, y: 132), Route.coordinate(at: Route.at1034), CGPoint(x: -0.7, y: 315.7))
         }
     }
 }
@@ -54,13 +54,15 @@ protocol MapDriving: AnyObject {
     var stretchFrom: Double { get }
     /// Mom's and Lia's faces beside hers: on their way in, landed, or lifted away at her door.
     func face(_ who: String) -> FaceStage
+    /// No signal: her pin loses its colour and the route ahead turns dashed.
+    var noSignal: Bool { get }
 }
 
 
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
     var mapSignature: String {
-        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop)"
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal)"
     }
 }
 
@@ -316,7 +318,7 @@ struct MapStage: UIViewRepresentable {
         private func rebuildLines(force: Bool) {
             guard let map else { return }
             if aheadOverlays.isEmpty && !model.mapFolded {
-                aheadOverlays = ["glow", "casing", "line", "dots"].map { line($0, Route.points) }
+                aheadOverlays = ["line", "dots"].map { line($0, Route.points) }
                 map.addOverlays(aheadOverlays, level: .aboveRoads)
             }
             let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute)"
@@ -324,9 +326,7 @@ struct MapStage: UIViewRepresentable {
                 lastStatic = key
                 map.removeOverlays(staticOverlays)
                 var add: [MKPolyline] = []
-                if model.pickRoutes {
-                    add += [line("altCasing", Route.alternative), line("alt", Route.alternative), line("quiet", Route.quietStretch)]
-                }
+                if model.pickRoutes { add.append(line("alt", Route.alternative)) }
                 if model.mapFolded && model.showsRoute { add.append(line("past", Route.points)) }
                 staticOverlays = add
                 map.addOverlays(add, level: .aboveRoads)
@@ -334,14 +334,24 @@ struct MapStage: UIViewRepresentable {
             updateAhead()
         }
 
+        private var lastNoSignal = false
         private func updateAhead() {
             let on = model.showsRoute && !model.mapFolded
             let p = model.progress
+            let noSignal = model.noSignal
             for (name, r) in aheadRenderers {
                 let dots = name == "dots"
                 let visible = on && (dots ? model.lastStretch : !model.lastStretch)
+                if name == "line" && noSignal != lastNoSignal {
+                    // No signal: the route ahead dashes 4/6 at 60 %.
+                    let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
+                    r.strokeColor = noSignal ? accent.withAlphaComponent(0.6) : accent
+                    r.lineDashPattern = noSignal ? [4, 6] : nil
+                    r.setNeedsDisplay()
+                }
                 r.set(from: p, visible: visible)
             }
+            lastNoSignal = noSignal
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
@@ -359,12 +369,14 @@ struct MapStage: UIViewRepresentable {
             let accent = UIColor(night ? Ink.midAccent : Ink.periwinkle)
             let casing = night ? UIColor(Ink.midGround).withAlphaComponent(0.7) : UIColor.white
             let name = l.title ?? ""
-            if ["glow", "casing", "line", "dots"].contains(name) {
+            _ = casing
+            if ["line", "dots"].contains(name) {
                 let r = RouteAheadRenderer(route: l)
                 switch name {
-                case "glow": r.strokeColor = UIColor(red: 0x59 / 255, green: 0x73 / 255, blue: 0xC2 / 255, alpha: 0.16); r.lineWidth = 24
-                case "casing": r.strokeColor = casing; r.lineWidth = 10.5
-                case "line": r.strokeColor = accent; r.lineWidth = 6.3
+                case "line":
+                    r.strokeColor = model.noSignal ? accent.withAlphaComponent(0.6) : accent; r.lineWidth = 6
+                    if model.noSignal { r.lineDashPattern = [4, 6] }
+                    lastNoSignal = model.noSignal
                 default: r.strokeColor = accent.withAlphaComponent(0.55); r.lineWidth = 4; r.lineDashPattern = [0.1, 8]
                 }
                 r.lineCap = .round
@@ -380,13 +392,10 @@ struct MapStage: UIViewRepresentable {
             case "past":
                 // Tonight's walk, in a quiet past style: no pins, nothing live.
                 r.strokeColor = UIColor(Color(0x6B7290)).withAlphaComponent(0.6); r.lineWidth = 2
-            case "altCasing": r.strokeColor = .white; r.lineWidth = 9.2
             case "alt":
-                r.strokeColor = UIColor(Color(0xA3ABCC)); r.lineWidth = 4
+                // Planning: the other way, dashed 2/6 at 40 %.
+                r.strokeColor = UIColor(Ink.periwinkle).withAlphaComponent(0.4); r.lineWidth = 4
                 r.lineDashPattern = [2, 6]
-            case "quiet":
-                r.strokeColor = UIColor(Color(0x8087A3)); r.lineWidth = 5
-                r.lineDashPattern = [0.4, 9.2]
             default: break
             }
             r.lineCap = .round
@@ -405,8 +414,8 @@ struct MapStage: UIViewRepresentable {
                 return v
             }
             if a === home {
-                return Hosted(annotation: a, size: CGSize(width: 140, height: 40), anchor: CGPoint(x: 20 / 140, y: 0.5),
-                              label: model.homeLabel ?? "Home", content: AnyView(HomeMarker(model: model).padding(.leading, 3).frame(width: 140, height: 40, alignment: .leading)))
+                return Hosted(annotation: a, size: CGSize(width: 160, height: 40), anchor: CGPoint(x: 20 / 160, y: 0.5),
+                              label: model.homeLabel ?? "Home", content: AnyView(HomeMarkerHost(model: model).padding(.leading, 2).frame(width: 160, height: 40, alignment: .leading)))
             }
             if a === callout13 || a === callout12 {
                 let busy = a === callout13
@@ -426,13 +435,8 @@ struct MapStage: UIViewRepresentable {
                 return v
             }
             let name = a.title ?? ""
-            if model.mapPreset == .homeCard {
-                // On Home the card is small: the places show as their icons only, so no name is clipped.
-                return Hosted(annotation: a, size: CGSize(width: 28, height: 28), label: "\(name), open now",
-                              content: AnyView(PlaceDot(model: model)))
-            }
             return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 1, y: 0.5),
-                          label: "\(name), open now", content: AnyView(PlaceChip(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
+                          label: "\(name), open now", content: AnyView(PlaceChipHost(name: name, model: model).frame(width: 150, alignment: .trailing).padding(.trailing, 16)))
         }
     }
 }
@@ -509,40 +513,42 @@ struct WalkerMarker: View {
 
     var body: some View {
         let mom = model.isMomView
+        let idle = model.mapPreset == .pick || model.mapPreset == .homeCard
+        // Stages are read here, in the body, so a change redraws the marker.
+        let stages = ["mom": model.face("mom"), "lia": model.liaLeaving ? FaceStage.left : model.face("lia")]
+        let circle = model.circle
+        let liaLeaving = model.liaLeaving
+        let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
         ZStack {
-            let picking = model.mapPreset == .pick
-            if !mom && (!picking || model.haloMint) {
-                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.theme.midnight ? Ink.midAccent.opacity(0.22) : Ink.periwinkle.opacity(0.18))
-                let size: CGFloat = picking ? 64 : 112
+            if model.haloMint || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
+                let glow = model.haloMint ? Color(0x2FB489, 0.42) : Ink.periwinkle.opacity(0.18)
                 Circle()
-                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: size / 2))
-                    .frame(width: size, height: size)
+                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: 56))
+                    .frame(width: 112, height: 112)
             }
             if model.showsCompanions && !mom {
-                // Mom and Lia land beside her with a spring, and at her door lift 12 pt and fade.
-                // (Their stages are read here, in the body, so a change redraws the marker.)
-                let stages = ["mom": model.face("mom"), "lia": model.liaLeaving ? FaceStage.left : model.face("lia")]
-                let circle = model.circle
-                let liaLeaving = model.liaLeaving
+                // Mom and Lia, a 28 pt stack at the top left of her pin. They land with a spring
+                // and at her door lift 12 pt and fade. Never grey.
                 ForEach(["mom", "lia"], id: \.self) { who in
                     if circle.contains(who) || (who == "lia" && liaLeaving) {
                         let stage = stages[who] ?? .landed
-                        let spot = who == "mom" ? CGPoint(x: -44.4, y: -20.7) : CGPoint(x: -42.4, y: 24.5)
-                        let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
-                        Face(name: who, size: 28, ring: 2)
+                        let x: CGFloat = who == "mom" ? -51.3 : -31.3
+                        Face(name: who, size: 24, ring: 2, shadow: false)
+                            .figmaShadow(Color(0x10183F, 0.18), y: 2, blur: 6)
                             .scaleEffect(stage == .away && !still ? 0.6 : 1)
-                            .offset(x: spot.x, y: spot.y + (still ? 0 : (stage == .away ? 18 : (stage == .left ? -12 : 0))))
+                            .offset(x: x, y: -31.3 + (still ? 0 : (stage == .away ? 18 : (stage == .left ? -12 : 0))))
                             .opacity(stage == .landed ? 1 : 0)
                             .animation(stage == .left ? .easeOut(duration: 0.3) : Motion.land, value: stage)
+                            .zIndex(who == "lia" ? 1 : 0)
                     }
                 }
             }
-            // On the pick sheet her face is the small one, at the corner where the route starts.
-            Face(name: model.walkerPhoto, size: picking ? 32 : 56, ring: 2.5)
-                .animation(.spring(duration: 0.45), value: picking)
+            WalkerPin(photo: model.walkerPhoto, idle: idle, noSignal: model.noSignal)
+                .animation(.spring(duration: 0.45), value: idle)
+                .animation(Motion.text, value: model.noSignal)
             if model.wordsOnMap {
                 WordsBubble()
-                    .offset(x: -96 + 68, y: -80 + 20.5)
+                    .offset(x: -96 + 68, y: -94 + 20.5)
                     .transition(.textBlock)
             }
         }
@@ -562,6 +568,17 @@ struct WordsBubble: View {
             .frame(height: 41)
             .glass(Corners(tl: 14, tr: 14, br: 4, bl: 14), fill: Color.white.opacity(0.9))
     }
+}
+
+struct HomeMarkerHost: View {
+    var model: any MapDriving
+    var body: some View { HomeMarkerKit(label: model.homeLabel, theme: model.theme) }
+}
+
+struct PlaceChipHost: View {
+    var name: String
+    var model: any MapDriving
+    var body: some View { PlaceChipKit(name: name, theme: model.theme) }
 }
 
 struct HomeMarker: View {

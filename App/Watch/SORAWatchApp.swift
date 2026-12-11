@@ -71,14 +71,19 @@ struct WatchPalette {
 
 struct WatchFace: View {
     @Bindable var model: WalkModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var state: WatchState { model.watchState }
-    private var alert: Bool { [.missed, .holding, .helpSent].contains(state) }
+    /// The coral ground: the missed check-in ladder and an alert she raised.
+    private var alert: Bool { state == .missed || state == .helpSent }
     private var p: WatchPalette {
         if alert { return .alert }
         if model.theme.midnight { return .night }
         return model.watchMode == .commute ? .commute : .nightwalk
     }
+    /// 911 sits top-trailing from 10:38 in the ladder, and once an alert is sent.
+    private var shows911: Bool { state == .helpSent || (state == .missed && model.missed == .call) }
+    private var titleY: CGFloat { shows911 ? 25 : 16 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -87,163 +92,215 @@ struct WatchFace: View {
                 .fill(RadialGradient(colors: [p.glow, p.ground.opacity(0)], center: .center, startRadius: 0, endRadius: 130))
                 .frame(width: 260, height: 260)
                 .offset(x: -26, y: -30)
-            titleRow
-            content
+            if typeSize.isAccessibilitySize && (state == .walking || state == .due || state == .checked) {
+                // Larger text: one scroll view, with the bottom slot pinned.
+                VStack(spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            title.padding(.top, 16)
+                            ring.frame(maxWidth: .infinity)
+                            statusLine.frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 15)
+                    }
+                    bottomSlot.padding(.horizontal, 15).padding(.vertical, 8)
+                }
+            } else {
+                title.offset(x: 15, y: titleY)
+                middle
+                statusLine.frame(width: 208).offset(y: 143)
+                bottomSlot.offset(x: 15, y: 174)
+                if shows911 {
+                    Button {} label: {
+                        Text("911").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Ink.coral))
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 44, height: 44)
+                    .offset(x: 152, y: 6)
+                    .transition(.opacity)
+                    .accessibilityLabel("Call 911")
+                }
+            }
         }
         .frame(width: 208, height: 248, alignment: .topLeading)
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.3), value: state)
+        .animation(.easeOut(duration: 0.3), value: shows911)
     }
 
-    // MARK: Title row
+    // MARK: Title row: a 16 pt system-style title with the mode glyph
 
-    @ViewBuilder private var titleRow: some View {
+    private func titleText(_ s: String, _ color: Color) -> some View {
+        Text(s).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1)
+    }
+
+    @ViewBuilder private var title: some View {
         switch state {
-        case .missed:
-            title("Are you okay?", x: 15)
-            Text("Alert sent").textStyle(.metaTight, Ink.coralDeep).offset(x: 15, y: 40)
-        case .holding:
-            title("Hold for help", x: 15)
-        case .helpSent:
-            title("Alert sent", x: 15)
-        case .home:
-            title("Home safe!", x: 15, ink: p.ink)
+        case .missed: titleText("Are you okay?", Ink.coralInk)
+        case .helpSent: titleText("Alert sent", Ink.coralInk)
+        case .home: titleText("Home safe!", p.ink)
         case .replies:
-            Face(name: "mom", size: 21, ring: 1, shadow: false).offset(x: 15, y: 20)
-            title("Mom", x: 41)
+            HStack(spacing: 5) {
+                Face(name: "mom", size: 18, ring: 1, shadow: false)
+                titleText("Mom", p.ink)
+            }
         default:
-            Icon(name: model.watchMode == .commute ? .train : .moon, size: 16, color: p.ink, cut: p.ground, filled: true, lineWidth: 1.5)
-                .offset(x: 15, y: 21)
-            title(model.watchMode == .commute ? "Commute" : "Nightwalk", x: 37)
+            HStack(spacing: 5) {
+                Icon(name: model.watchMode == .commute ? .train : .moon, size: 14, color: p.ink, cut: p.ground, filled: true, lineWidth: 1.4)
+                titleText(model.watchMode == .commute ? "Commute" : "Nightwalk", p.ink)
+            }
         }
     }
 
-    private func title(_ text: String, x: CGFloat, ink: Color? = nil) -> some View {
-        Text(text).textStyle(.watchTitle, ink ?? (alert ? Ink.coralInk : p.ink)).lineLimit(1).fixedSize()
-            .offset(x: x, y: 19)
-    }
+    // MARK: The middle: the ring is I'm OK; the turn; Mom's words
 
-    // MARK: Middle and the two slots
-
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var middle: some View {
         switch state {
-        case .walking, .checked:
-            ringBlock(y: 62, faceY: 80.5, faceSize: state == .walking ? 24 : 22)
-            line(model.watchMode == .commute ? "12 min · Home at 6:40" : "\(model.eta) · \(model.homeAt)", y: 134)
-            holdSlot
         case .turn:
-            Circle().fill(Ink.navy).frame(width: 48, height: 48)
-                .overlay(Icon(name: .turn, size: 26, color: .white, lineWidth: 1.9))
-                .offset(x: 15, y: 83)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("0.1 mi").textStyle(.watchDistance, p.ink)
-                Text("Right on\nW 84th St").textStyle(.watchLine, p.ink).fixedSize()
-            }
-            .offset(x: 73, y: 76)
-            holdSlot
+            Circle().fill(Ink.navy).frame(width: 84, height: 84)
+                .overlay {
+                    VStack(spacing: 2) {
+                        Icon(name: .turn, size: 26, color: .white, lineWidth: 1.9)
+                        Text("0.1 mi").font(.dmSans(15, .medium)).foregroundStyle(.white)
+                    }
+                }
+                .offset(x: 62, y: 52)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("In 0.1 miles, right on West 84th Street")
         case .words:
-            Face(name: "mom", size: 22, ring: 1, shadow: false).offset(x: 15, y: 60)
+            Face(name: "mom", size: 21, ring: 1, shadow: false).offset(x: 15, y: 52)
             Text("I'm with you 💜 Text me when you're in.").textStyle(.watchLine, p.ink)
-                .frame(width: 146, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                .offset(x: 47, y: 58)
-            slot(y: 118, fill: .white.opacity(0.85)) { system("Almost home", Ink.navy) } action: { model.sendReply() }
-            holdSlot
+                .frame(width: 148, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                .offset(x: 45, y: 50)
+            slot(fill: .white.opacity(0.85)) { system("Almost home", Ink.navy) } action: { model.sendReply() }
+                .offset(x: 15, y: 118)
         case .replies:
             ForEach(Array(["💜", "👋", "Almost home"].enumerated()), id: \.offset) { i, label in
                 Button { model.sendReply() } label: {
                     Group {
-                        if i < 2 { Text(label).textStyle(.watchEmoji, Ink.navy) } else { system(label, Ink.navy) }
+                        if i < 2 { Text(label).font(.system(size: 18)) } else { system(label, Ink.navy) }
                     }
-                    .frame(width: 178, height: 36)
+                    .frame(width: 178, height: 40)
                     .background(Capsule().fill(.white.opacity(0.85)))
                 }
                 .buttonStyle(.plain)
-                .offset(x: 15, y: 44 + CGFloat(i) * 42)
+                .offset(x: 15, y: 44 + CGFloat(i) * 41)
             }
-            holdSlot
         case .due:
-            ringBlock(y: 44, faceY: 63.5, faceSize: 22, label: "")
-            slot(y: 118, fill: Ink.periwinkle) { system("I'm OK", .white) } action: { model.tapRing() }
-            holdSlot
+            ringButton.offset(x: 54, y: 44)
+        default:
+            ring.offset(x: 62, y: 52)
+        }
+    }
+
+    /// The ring, tappable as I'm OK while walking and when due; status only during the ladder.
+    @ViewBuilder private var ring: some View {
+        switch state {
+        case .walking, .checked, .due: ringButton
+        default: WatchRing(state: ringState, palette: p.ring, holdFraction: model.holdFraction)
+        }
+    }
+
+    private var ringButton: some View {
+        Button { model.tapRing() } label: {
+            WatchRing(state: ringState, palette: p.ring, holdFraction: model.holdFraction)
+        }
+        .buttonStyle(.plain)
+        .modifier(DoubleTap(on: state == .due))
+        .accessibilityHint("Tap to check in.")
+    }
+
+    private var ringState: WatchRing.Kind {
+        switch state {
+        case .due:
+            if case .due(_, let t) = model.ring { return .due(t) }
+            return .due("0:58")
+        case .checked: return .checked
         case .missed:
-            ringBlock(y: 44, faceY: 63.5, faceSize: 22, label: "Sound", faceX: 42)
-            if model.missed == .call {
-                slot(y: 118, fill: .white.opacity(0.9), stroke: true) { callLabel } action: {}
-                slot(y: 174, fill: Ink.periwinkle) { system("I'm OK", .white) } action: { model.imOK() }
-            } else {
-                slot(y: 118, fill: Ink.periwinkle) { system("I'm OK", .white) } action: { model.imOK() }
-                holdSlot
+            if model.missed == .alertSent || model.missed == .sending {
+                if case .missed(let f, let t) = model.ring { return .missed(f, t) }
+                return .missed(1, "1:00")
             }
-        case .holding:
-            ZStack {
-                Circle().stroke(Ink.coral.opacity(0.16), lineWidth: 6)
-                Circle().trim(from: 0, to: model.holdFraction).stroke(Ink.coral, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Icon(name: .hand, size: 32, color: Ink.coralInk, lineWidth: 2)
+            return .sound
+        case .holding: return .holding
+        case .helpSent: return .alertSent
+        case .home: return .complete
+        default:
+            if case .running(let f, let t) = model.ring { return .walking(f, t) }
+            return .walking(299 / 300, "4:59")
+        }
+    }
+
+    // MARK: One 15 pt status line
+
+    @ViewBuilder private var statusLine: some View {
+        switch state {
+        case .walking, .checked:
+            HStack(spacing: 6) {
+                ZStack(alignment: .leading) {
+                    Face(name: "mom", size: 17, ring: 1.5, shadow: false)
+                    Face(name: "lia", size: 17, ring: 1.5, shadow: false).offset(x: 14)
+                }
+                .frame(width: 34, height: 20, alignment: .leading)
+                Text(model.watchMode == .commute ? "12 min · home 6:40" : "\(model.eta) · \(model.homeAt.replacingOccurrences(of: "Home at", with: "home"))")
+                    .textStyle(.watchLine, p.ink).lineLimit(1).monospacedDigit()
             }
-            .frame(width: 78, height: 78)
-            .frame(width: 84, height: 84)
-            .offset(x: 62, y: 52)
-            line(model.hold == .full || model.help == .sending ? "Sending alert" : "Keep holding", y: 144, ink: Ink.coralInk)
-            holdSlot
+            .fixedSize()
+        case .turn: line("Right on W 84th St", p.ink)
+        case .missed: line(model.missed == .alertSent || model.missed == .sending ? "Alert sent" : "Sound on your phone", Ink.coralInk)
+        case .holding: line(model.hold == .full || model.help == .sending ? "Sending alert" : "Keep holding", p.ink)
+        case .helpSent: line("Mom & Lia · \(model.helpAt)", Ink.coralInk)
+        case .home: line("Mom & Lia can't see you", p.ink)
+        default: EmptyView()
+        }
+    }
+
+    private func line(_ s: String, _ c: Color) -> some View {
+        Text(s).textStyle(.watchLine, c).lineLimit(1).fixedSize()
+    }
+
+    // MARK: The bottom slot: 178 x 48 at y 174 in every state
+
+    @ViewBuilder private var bottomSlot: some View {
+        switch state {
+        case .missed:
+            slot(fill: Ink.periwinkle) { system("I'm OK", .white) } action: { model.imOK() }
+                .modifier(DoubleTap(on: true))
         case .helpSent:
-            Text("To Mom & Lia at \(model.helpAt)").textStyle(.watchLine, Ink.coralDeep).offset(x: 15, y: 46)
-            slot(y: 118, fill: .white.opacity(0.9), stroke: true) { callLabel } action: {}
-            slot(y: 174, fill: Ink.periwinkle) { system("Hold for I'm OK", .white) } action: {}
-                .simultaneousGesture(LongPressGesture(minimumDuration: 2).onEnded { _ in model.faceIDResult(true) })
+            // Off for Double Tap: she raised this alert herself, so stopping it takes a hold.
+            system("Hold for I'm OK", .white)
+                .frame(width: 178, height: 48)
+                .background(Capsule().fill(Ink.periwinkle))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 2))
+                .contentShape(Capsule())
+                .onLongPressGesture(minimumDuration: 2) { model.faceIDResult(true) }
+                .accessibilityElement()
+                .accessibilityLabel("Hold for I'm OK")
+                .accessibilityAddTraits(.isButton)
         case .home:
-            Face(name: "lia", size: 24, ring: 1.5).opacity(0.8).offset(x: 136, y: 70)
-            Face(name: "mom", size: 24, ring: 1.5).opacity(0.8).offset(x: 48, y: 70)
-            Face(name: "mei", size: 44, ring: 2).offset(x: 80, y: 60)
-            Text("Mom & Lia can't see you now").textStyle(.watchLine, p.ink).multilineTextAlignment(.center)
-                .frame(width: 178).offset(x: 15, y: 114)
-            slot(y: 174, fill: .white.opacity(0.75)) { system("Done", Ink.navy) } action: {}
+            slot(fill: .white.opacity(0.85)) { system("Done", Ink.navy) } action: {}
+        default:
+            holdSlot
         }
-    }
-
-    private var callLabel: some View {
-        HStack(spacing: 6) {
-            Icon(name: .phone, size: 16, color: Ink.coralInk, lineWidth: 1.5)
-            system("Call 911", Ink.coralInk)
-        }
-    }
-
-    private func ringBlock(y: CGFloat, faceY: CGFloat, faceSize: CGFloat, label: String = "I'm OK", faceX: CGFloat = 40) -> some View {
-        ZStack(alignment: .topLeading) {
-            Face(name: "mom", size: faceSize, ring: 1.5).offset(x: faceX, y: faceY)
-            Face(name: "lia", size: faceSize, ring: 1.5).offset(x: 144, y: faceY)
-            Button { model.tapRing() } label: {
-                CheckInRing(state: model.ring, label: label, palette: p.ring)
-            }
-            .buttonStyle(.plain)
-            .offset(x: 72, y: y)
-        }
-    }
-
-    private func line(_ text: String, y: CGFloat, ink: Color? = nil) -> some View {
-        Text(text).textStyle(.watchLine, ink ?? p.ink).lineLimit(1).fixedSize()
-            .frame(width: 208).offset(y: y)
     }
 
     private func system(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.system(size: 15, weight: .semibold)).foregroundStyle(color).lineLimit(1)
+        Text(text).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(color).lineLimit(1)
     }
 
-    private func slot<L: View>(y: CGFloat, fill: Color, stroke: Bool = false, @ViewBuilder label: () -> L, action: @escaping () -> Void) -> some View {
+    private func slot<L: View>(fill: Color, @ViewBuilder label: () -> L, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            label()
-                .frame(width: 178, height: 48)
-                .background(Capsule().fill(fill))
-                .overlay(Capsule().strokeBorder(stroke ? Ink.coral.opacity(0.25) : .clear, lineWidth: 1))
+            label().frame(width: 178, height: 48).background(Capsule().fill(fill))
         }
         .buttonStyle(.plain)
-        .offset(x: 15, y: y)
     }
 
     private var holdSlot: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(p.hold)
-            Rectangle().fill(Ink.coral.opacity(0.22)).frame(width: 178 * (model.hold == .holding ? model.holdFraction : 0))
+            Rectangle().fill(Ink.coral.opacity(0.24)).frame(width: 178 * (model.hold == .holding ? model.holdFraction : 0))
             HStack(spacing: 6) {
                 Icon(name: .hand, size: 16, color: p.holdInk, lineWidth: 1.5)
                 system("Hold for help", p.holdInk)
@@ -260,7 +317,104 @@ struct WatchFace: View {
         .accessibilityElement()
         .accessibilityLabel("Hold for help")
         .accessibilityAddTraits(.isButton)
-        .offset(x: 15, y: 174)
+    }
+}
+
+/// Double Tap answers I'm OK when a check-in is due and through the missed ladder.
+struct DoubleTap: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.handGestureShortcut(.primaryAction) } else { content }
+    }
+}
+
+/// The watch ring from the 5.0 watch kit: 84 pt, or 100 pt when due.
+struct WatchRing: View {
+    enum Kind: Equatable {
+        case walking(Double, String), due(String), checked, missed(Double, String), sound, holding, alertSent, complete
+    }
+    var state: Kind
+    var palette: RingPalette
+    var holdFraction: Double = 0
+
+    var body: some View {
+        let due: Bool = { if case .due = state { return true } else { return false } }()
+        let d: CGFloat = due ? 100 : 84
+        ZStack {
+            switch state {
+            case .walking(let f, let t):
+                arc(palette.accent.opacity(0.15), palette.accent, f)
+                VStack(spacing: 0) {
+                    Text("I'm OK").font(.dmSans(15, .semibold)).foregroundStyle(palette.label)
+                    Text(t).font(.manrope(26)).foregroundStyle(palette.time).monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                }
+            case .due(let t):
+                Circle().fill(Ink.periwinkle)
+                arc(.white.opacity(0.3), .white, 58 / 60)
+                VStack(spacing: 0) {
+                    Text("I'm OK").font(.dmSans(20, .semibold)).foregroundStyle(.white)
+                    Text(t).font(.manrope(15)).foregroundStyle(.white).monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                }
+            case .checked:
+                arc(palette.accent.opacity(0.15), palette.accent, 1)
+                Icon(name: .check, size: 28, color: palette.accent, lineWidth: 2)
+                    .transition(.scale(scale: 1.06).combined(with: .opacity))
+            case .missed(let f, let t):
+                Circle().fill(Ink.coral.opacity(0.08))
+                arc(Ink.coral.opacity(0.18), Ink.coral, f)
+                VStack(spacing: 0) {
+                    Text("Sound").font(.dmSans(15, .semibold)).foregroundStyle(Ink.coralInk)
+                    Text(t).font(.manrope(26)).foregroundStyle(Ink.coralInk).monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                }
+            case .sound:
+                Circle().fill(Ink.coral.opacity(0.08))
+                arc(Ink.coral.opacity(0.18), Ink.coral, 1)
+                Icon(name: .sound, size: 28, color: Ink.coralInk, lineWidth: 2)
+            case .holding:
+                Circle().fill(Ink.coral.opacity(0.06))
+                arc(Ink.coral.opacity(0.16), Ink.coral, holdFraction)
+                Icon(name: .hand, size: 28, color: Ink.coralInk, lineWidth: 2)
+            case .alertSent:
+                Circle().fill(Ink.coral.opacity(0.08))
+                arc(Ink.coral.opacity(0.18), Ink.coral, 1)
+                Icon(name: .check, size: 28, color: Ink.coralInk, lineWidth: 2)
+            case .complete:
+                Circle().fill(Ink.periwinkle.opacity(0.08))
+                arc(palette.accent.opacity(0.15), palette.accent, 1)
+                Icon(name: .house, size: 28, color: palette.accent, cut: Color(0xEEF0FB), filled: true, lineWidth: 2)
+            }
+        }
+        .frame(width: d, height: d)
+        .figmaShadow(due ? Ink.periwinkle.opacity(0.45) : .clear, y: 0, blur: 16)
+        .animation(.easeOut(duration: 0.3), value: state)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private func arc(_ track: Color, _ progress: Color, _ f: Double) -> some View {
+        ZStack {
+            Circle().stroke(track, lineWidth: 6).padding(3)
+            Circle().trim(from: 0, to: min(1, max(0, f)))
+                .stroke(progress, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(3)
+        }
+    }
+
+    private var label: String {
+        switch state {
+        case .walking(_, let t): return "I'm OK. Check-in in \(t)"
+        case .due(let t): return "I'm OK. Check-in due, \(t) left"
+        case .checked: return "Checked in"
+        case .missed(_, let t): return "Sound in \(t)"
+        case .sound: return "Playing a sound on your phone"
+        case .holding: return "Keep holding"
+        case .alertSent: return "Alert sent"
+        case .complete: return "Home safe"
+        }
     }
 }
 
