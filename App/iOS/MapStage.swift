@@ -520,9 +520,13 @@ struct WalkerMarker: View {
             }
             if model.showsCompanions && !mom {
                 // Mom and Lia land beside her with a spring, and at her door lift 12 pt and fade.
+                // (Their stages are read here, in the body, so a change redraws the marker.)
+                let stages = ["mom": model.face("mom"), "lia": model.liaLeaving ? FaceStage.left : model.face("lia")]
+                let circle = model.circle
+                let liaLeaving = model.liaLeaving
                 ForEach(["mom", "lia"], id: \.self) { who in
-                    if model.circle.contains(who) || (who == "lia" && model.liaLeaving) {
-                        let stage = (who == "lia" && model.liaLeaving) ? FaceStage.left : model.face(who)
+                    if circle.contains(who) || (who == "lia" && liaLeaving) {
+                        let stage = stages[who] ?? .landed
                         let spot = who == "mom" ? CGPoint(x: -44.4, y: -20.7) : CGPoint(x: -42.4, y: 24.5)
                         let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
                         Face(name: who, size: 28, ring: 2)
