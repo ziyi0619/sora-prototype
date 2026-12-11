@@ -254,10 +254,11 @@ final class WalkModel {
         flashETANote("Check-in sent to \(circleNames)")
     }
 
-    // Hold for help: a 2 s press and hold, letting go cancels.
+    // Hold for help: a 2 s press and hold, letting go cancels. On the alert she raised, holding again
+    // re-sends it with her current spot and the time now; it never cancels.
     func beginHold(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        guard hold == .rest, help == .none || missed != .none else { return }
+        guard hold == .rest, help == .none || help == .sent || help == .faceIDFailed || missed != .none else { return }
         hold = .holding
         holdFraction = 0
         holdStart = uptime()
@@ -292,6 +293,14 @@ final class WalkModel {
         holdTimer?.invalidate()
         hold = .full
         Haptic.strong()
+        if help == .sent || help == .faceIDFailed {
+            // The alert sheet stays; the button says Sending alert until the circle's phones confirm.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                guard let self, self.hold == .full, !self.director.isRunning else { return }
+                self.confirmResend()
+            }
+            return
+        }
         help = .sending
         // The alert is confirmed by the circle's phones a moment later.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -306,6 +315,25 @@ final class WalkModel {
             hold = .rest
             holdFraction = 0
         }
+    }
+
+    /// The alert went again, with her current spot: the line shows the new time ("To Mom & Lia at
+    /// 10:35"), and a failed Face ID line gives way to it.
+    func confirmResend(at time: String? = nil) {
+        withAnimation(Motion.text) {
+            helpAt = time ?? timeNow
+            help = .sent
+            hold = .rest
+            holdFraction = 0
+        }
+    }
+
+    /// The time on her status bar: the demo's clock, or the real one by hand.
+    private var timeNow: String {
+        if director.isRunning { return clock }
+        let f = DateFormatter()
+        f.dateFormat = "h:mm"
+        return f.string(from: Date())
     }
 
     /// I'm OK on the alert: stopping needs Face ID.

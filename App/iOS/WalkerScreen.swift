@@ -231,8 +231,8 @@ struct WalkerScreen: View {
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
         if doorSheet { return 98 }
-        if model.helpSheetShown { return 284 }
-        if model.isMissed { return model.missed == .call ? 352 : 284 }
+        if model.helpSheetShown { return 288 }
+        if model.isMissed { return model.missed == .call ? 288 : 216 }
         return showsMessage ? 357 : 188
     }
 
@@ -279,22 +279,13 @@ struct WalkerScreen: View {
             } else {
                 sheetMiddle
             }
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: 12) { endWalkButton; HoldForHelpButton(model: model, theme: theme) }
-                    .padding(.top, 16)
-            } else {
-                Spacer(minLength: 0)
-                HStack(spacing: 12) {
-                    endWalkButton.frame(width: 126)
-                    HoldForHelpButton(model: model, theme: theme)
-                }
-                .padding(.top, 16)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            SheetActions(model: model, theme: theme) { stacked in
+                QuietButton(title: "End walk", height: stacked ? 64 : 56, theme: theme,
+                            hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
             }
+            .padding(.top, 16)
         }
-    }
-
-    private var endWalkButton: some View {
-        QuietButton(title: "End walk", theme: theme, hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
     }
 
     @ViewBuilder private var sheetMiddle: some View {
@@ -332,6 +323,7 @@ struct WalkerScreen: View {
 /// Hold for help, quiet: the sheet she's on turns coral and says what was sent and to whom.
 struct HelpContent: View {
     var model: WalkModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -360,9 +352,15 @@ struct HelpContent: View {
                 }
                 .animation(.easeOut(duration: 0.2), value: line)
                 .padding(.top, 16)
-                VStack(spacing: 12) {
+                // The same bottom row as the walk: Hold for help stays bottom-right (holding it again
+                // re-sends the alert), and I'm OK is quiet on the left; stopping needs Face ID.
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                VStack(spacing: 16) {
                     CallButton()
-                    PrimaryButton(title: "I'm OK", height: 56, hint: "Stopping the alert needs Face ID.") { model.askToCancel() }
+                    SheetActions(model: model) { stacked in
+                        QuietButton(title: "I'm OK", height: stacked ? 64 : 52,
+                                    hint: "Stopping the alert needs Face ID.") { model.askToCancel() }
+                    }
                 }
                 .padding(.top, 16)
             }
@@ -371,9 +369,11 @@ struct HelpContent: View {
     }
 }
 
-/// Missed check-in, in place: Are you okay? and the ladder, with I'm OK at the bottom.
+/// Missed check-in, in place: Are you okay? and the ladder. I'm OK and Hold for help share the
+/// walking sheet's bottom row.
 struct MissedContent: View {
     var model: WalkModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -392,12 +392,17 @@ struct MissedContent: View {
                 }
                 .padding(.top, 16)
                 .animation(Motion.text, value: line)
-                VStack(spacing: 12) {
-                    HoldForHelpButton(model: model)
+                // Hold for help keeps its walking place, bottom-right; I'm OK takes End walk's slot as
+                // the primary. At two minutes Call emergency services joins above the row.
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                VStack(spacing: 16) {
                     if model.missed == .call {
                         CallButton().transition(.textBlock)
                     }
-                    PrimaryButton(title: "I'm OK", height: 56, hint: "Lets Mom and Lia know you're OK and stops the alert.") { model.imOK() }
+                    SheetActions(model: model) { stacked in
+                        PrimaryButton(title: "I'm OK", height: stacked ? 64 : 52,
+                                      hint: "Lets Mom and Lia know you're OK and stops the alert.") { model.imOK() }
+                    }
                 }
                 .padding(.top, 16)
             }

@@ -104,6 +104,8 @@ struct Pressable: ButtonStyle {
 struct HoldForHelpButton: View {
     var model: WalkModel
     var theme: Theme = .day
+    /// The capsule's height: 52, or 64 when the row stacks at accessibility sizes.
+    var height: CGFloat = 52
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -120,7 +122,7 @@ struct HoldForHelpButton: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 52)
+        .frame(maxWidth: .infinity, minHeight: height)
         .background {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -155,6 +157,37 @@ struct HoldForHelpButton: View {
         case .rest: return "Hold for help"
         case .holding: return "Keep holding"
         case .full: return "Sending alert"
+        }
+    }
+}
+
+/// The bottom row of every sheet. Hold for help never moves: it keeps the walking sheet's
+/// bottom-right place (186 x 52), and the other button (End walk, or I'm OK) takes the left slot,
+/// 126 wide. At accessibility sizes the row stacks: the other button goes full width above, and Hold
+/// for help runs full width along the bottom, both 64 tall.
+struct SheetActions<Other: View>: View {
+    var model: WalkModel
+    var theme: Theme
+    private let other: (_ stacked: Bool) -> Other
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(model: WalkModel, theme: Theme = .day, @ViewBuilder other: @escaping (_ stacked: Bool) -> Other) {
+        self.model = model
+        self.theme = theme
+        self.other = other
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 12) {
+                other(true)
+                HoldForHelpButton(model: model, theme: theme, height: 64)
+            }
+        } else {
+            HStack(spacing: 12) {
+                other(false).frame(width: 126)
+                HoldForHelpButton(model: model, theme: theme)
+            }
         }
     }
 }
