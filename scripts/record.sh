@@ -34,7 +34,10 @@ STATUS_OK=1
 CLOCK=status # "status": simctl status bar override; "mac": move the Mac's own clock (watch)
 STATUS_SHOWN=/tmp/sora-status-shown
 status_time() {
-  if [ "$CLOCK" = mac ]; then mac_time "$2"; return; fi
+  if [ "$CLOCK" = mac ]; then
+    if [ -n "${PHONE_MAC_UDID:-}" ] && [ "$1" = "$PHONE_MAC_UDID" ]; then mac_time_lead "$2"; else mac_time "$2"; fi
+    return
+  fi
   [ $STATUS_OK -eq 1 ] || return 0
   [ "$(cat "$STATUS_SHOWN" 2> /dev/null)" = "$1 $2" ] && return 0
   xcrun simctl status_bar "$1" override --time "$2" > /dev/null 2>&1 \
@@ -97,6 +100,57 @@ if (now.hour, now.minute) != (h % 12 + 12, m):
     xcrun simctl spawn "$WATCH_UDID" notifyutil -p SignificantTimeChangeNotification > /dev/null 2>&1 || true
   fi
 }
+# The arrival and the film turn to 10:42 as her pin reaches the door. The status bar override lags
+# 1.5 to 2.2 s, unevenly, so those two video passes run the phone on the Mac's own clock: the app
+# announces each story time MAC_LEAD s early, and the clock is set MAC_LEAD s before that minute,
+# so the minute turns on the beat.
+MAC_LEAD=2
+PHONE_MAC_UDID=""
+phone_clock_nudge() {
+  [ -n "$PHONE_MAC_UDID" ] || return 0
+  xcrun simctl spawn "$PHONE_MAC_UDID" notifyutil -p com.apple.system.clock_set > /dev/null 2>&1 || true
+  xcrun simctl spawn "$PHONE_MAC_UDID" notifyutil -p SignificantTimeChangeNotification > /dev/null 2>&1 || true
+}
+phone_mac_on() { # udid first-time
+  xcrun simctl status_bar "$1" clear > /dev/null 2>&1 || true
+  xcrun simctl status_bar "$1" override --dataNetwork 5g --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --operatorName "" --batteryState discharging --batteryLevel 72 \
+    > /dev/null 2>&1 || true
+  rm -f "$STATUS_SHOWN"
+  mac_clock_on
+  mac_time "$2"
+  PHONE_MAC_UDID=$1
+  phone_clock_nudge
+}
+phone_mac_off() { # udid time
+  PHONE_MAC_UDID=""
+  mac_clock_off
+  rm -f "$STATUS_SHOWN"
+  status_full "$1" "$2"
+}
+mac_time_lead() { # 10:42, one minute on: the Mac clock at 10:41:58 PM, so the minute turns on the beat
+  local plan
+  plan=$(TZ="$MAC_TZ" python3 -c "
+import datetime
+h, m = map(int, '$1'.split(':'))
+now = datetime.datetime.now().astimezone()
+target = now.replace(hour=h % 12 + 12, minute=m, second=0, microsecond=0)
+if (now.hour, now.minute) == (target.hour, target.minute):
+    print('same')
+elif target - now.replace(second=0, microsecond=0) == datetime.timedelta(minutes=1):
+    t = target - datetime.timedelta(seconds=$MAC_LEAD)
+    print('lead ' + t.astimezone(datetime.timezone.utc).strftime('%m%d%H%M%Y.%S') if t > now else 'jump')
+else:
+    print('jump')")
+  case "$plan" in
+    same) return 0 ;;
+    lead*) sudo date -u "${plan#lead }" > /dev/null || echo "  (could not set the Mac clock to $1)"
+           echo "  clock: $1 turns in ${MAC_LEAD}s" ;;
+    *) # Several minutes on: no way to hold the old minute, so set it on the beat itself.
+       sleep "$MAC_LEAD"; mac_time "$1"; echo "  clock: jumped to $1" ;;
+  esac
+  phone_clock_nudge
+}
 mac_clock_off() {
   CLOCK=status
   sudo ln -sf "${ORIGINAL_TZ:-/usr/share/zoneinfo/UTC}" /etc/localtime
@@ -111,7 +165,9 @@ pass() { # udid bundle demo name video|stills first-time
   mkdir -p "$dir/screens"
   echo "== $name: $kind pass (-demo $demo)"
   xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
-  status_time "$udid" "$first"
+  local macpass=0
+  if [ "$kind" = video ] && [ "$udid" = "$PHONE_UDID" ] && { [ "$demo" = arrival ] || [ "$demo" = film ]; }; then macpass=1; fi
+  if [ $macpass = 1 ]; then phone_mac_on "$udid" "$first"; else status_time "$udid" "$first"; fi
   sleep 1
   local data docs log
   data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
@@ -169,6 +225,7 @@ pass() { # udid bundle demo name video|stills first-time
     kill -INT "$rec" 2> /dev/null
     wait "$rec" 2> /dev/null
     cp "$log" "$dir/beats.log" 2> /dev/null || true
+    [ $macpass = 1 ] && phone_mac_off "$udid" "$first"
     if [ -n "$go" ]; then echo "$go - $t0" | bc -l > "$dir/trim.txt"; else echo 0 > "$dir/trim.txt"; fi
     echo "  video starts at the go signal, $(cat "$dir/trim.txt")s into the raw recording"
   else

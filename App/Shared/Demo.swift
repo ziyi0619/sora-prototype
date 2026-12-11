@@ -13,7 +13,11 @@ enum Launch {
     /// How early the video pass announces a status bar time: on CI the bar changes about 1.45 s
     /// after the app asks (measured in the arrival capture), so the clock turns at its beat. Stills
     /// wait for the bar and need no lead.
-    static var statusLead: Double { takesStills || seek > 0 ? 0 : 1.45 }
+    static var statusLead: Double {
+        if takesStills || seek > 0 { return 0 }
+        // The arrival and the film run on the Mac's clock, set 2 s before each minute (record.sh).
+        return demo == "arrival" || demo == "film" ? 2.0 : 1.45
+    }
     /// Crossfades instead of movement, for recording the Reduce Motion version.
     static var reduceMotion: Bool { UserDefaults.standard.bool(forKey: "reduceMotion") || demo.hasSuffix("-rm") }
 }
