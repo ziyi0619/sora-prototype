@@ -18,9 +18,6 @@ struct WatchRoot: View {
         let alertBar = model.watchState == .helpSent || (model.watchState == .missed && model.missed == .call)
         NavigationStack {
             WatchFace(model: model)
-                // With 911 showing, watchOS draws the title and moves its own time, so nothing of
-                // ours overlaps the clock.
-                .navigationTitle(alertBar ? (model.watchState == .helpSent ? "Alert sent" : "Are you okay?") : "")
                 .toolbar {
                     // 911 sits top-trailing, as a toolbar button, so watchOS moves its time to the
                     // centre as on the board.
@@ -106,7 +103,8 @@ struct WatchFace: View {
     }
     /// 911 sits top-trailing from 10:38 in the ladder, and once an alert is sent.
     private var shows911: Bool { state == .helpSent || (state == .missed && model.missed == .call) }
-    private var titleY: CGFloat { shows911 ? 25 : 16 }
+    /// With 911 showing, watchOS moves its time to the top centre; the title starts below it.
+    private var titleY: CGFloat { shows911 ? 30 : 16 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -117,20 +115,23 @@ struct WatchFace: View {
                 .offset(x: -26, y: -30)
             if typeSize.isAccessibilitySize && (state == .walking || state == .due || state == .checked) {
                 // Larger text: one scroll view, with the bottom slot pinned.
-                VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // The title stays put beside the system time; the ring and line scroll.
+                    title.frame(maxWidth: 140, alignment: .leading).padding(.leading, 15).padding(.top, 16)
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
-                            title.padding(.top, 16)
-                            ring.frame(maxWidth: .infinity)
-                            statusLine.frame(maxWidth: .infinity)
+                        VStack(spacing: 10) {
+                            ring
+                            statusLine.frame(maxWidth: 178)
                         }
-                        .padding(.horizontal, 15)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
                     }
                     // The slot stays where it is at every text size: 178 x 48 at y 174.
-                    bottomSlot.padding(.horizontal, 15).padding(.bottom, 26)
+                    bottomSlot.padding(.leading, 15).padding(.bottom, 26)
                 }
+                .frame(width: 208, height: 248, alignment: .topLeading)
             } else {
-                if !shows911 { title.offset(x: 15, y: titleY) }
+                title.frame(maxWidth: shows911 ? 132 : 178, alignment: .leading).offset(x: 15, y: titleY)
                 middle
                 statusLine.frame(width: 208).offset(y: 143)
                 bottomSlot.offset(x: 15, y: 174)

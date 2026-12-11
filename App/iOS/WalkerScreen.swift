@@ -31,8 +31,11 @@ extension WalkModel: MapDriving {
         guard chromeShown, arrival == .none || arrival == .oneMinute else { return [] }
         return [CGRect(x: 16, y: 52, width: 370, height: 64), CGRect(x: 16, y: 118, width: 270, height: 64)]
     }
-    /// Faces land once the camera has settled: Mom, then Lia 80 ms later, a light tap each.
-    func cameraSettled() { landFaces() }
+    /// Mom, then Lia 80 ms later, a light tap each, timed from the camera's start.
+    func faceLands(_ index: Int) {
+        guard walkStarted else { return }
+        landFace(index)
+    }
 }
 
 /// Tonight's walk card's own map: the whole walk in a quiet past style, no pins, nothing live.

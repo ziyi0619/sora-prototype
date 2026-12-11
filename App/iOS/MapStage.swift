@@ -56,14 +56,17 @@ protocol MapDriving: AnyObject {
     func face(_ who: String) -> FaceStage
     /// No signal: her pin loses its colour and the route ahead turns dashed.
     var noSignal: Bool { get }
-    /// The camera finished its move (faces land only then).
+    /// The camera finished its move.
     func cameraSettled()
+    /// Face `index` (0 Mom, 1 Lia) lands, timed from the camera's start.
+    func faceLands(_ index: Int)
     /// Screen areas a place chip may not overlap (the turn card and status pill).
     var chipKeepOut: [CGRect] { get }
 }
 
 extension MapDriving {
     func cameraSettled() {}
+    func faceLands(_ index: Int) {}
     var chipKeepOut: [CGRect] { [] }
 }
 
@@ -342,8 +345,11 @@ struct MapStage: UIViewRepresentable {
                     BeatLog.shared.write("event camera end \(preset)")
                     self?.hideClippedChips(); self?.model.cameraSettled()
                 })
-                // Faces begin to land as the camera eases out.
-                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.camera * 0.75) { [weak self] in self?.model.cameraSettled() }
+                // Mom lands 0.65 s after the camera starts, Lia 80 ms after her. Both timers start
+                // now, so a busy moment after Mom's landing can't push Lia back.
+                let t0 = DispatchTime.now()
+                DispatchQueue.main.asyncAfter(deadline: t0 + 0.65) { [weak self] in self?.model.faceLands(0) }
+                DispatchQueue.main.asyncAfter(deadline: t0 + 0.73) { [weak self] in self?.model.faceLands(1) }
             } else {
                 map.camera = final
                 hideClippedChips()
