@@ -627,7 +627,11 @@ struct WalkerMarker: View {
                             .scaleEffect(stage == .away && !still ? 0.6 : 1)
                             .offset(x: x, y: -31.3 + (still ? 0 : (stage == .away ? 18 : (stage == .left ? -12 : 0))))
                             .opacity(stage == .landed ? 1 : 0)
-                            .animation(stage == .left ? .easeOut(duration: 0.3) : Motion.land, value: stage)
+                            // Lia follows Mom by 80 ms as they land and 60 ms as they lift. The stagger is
+                            // in the animation itself, so a busy main thread can't squeeze it.
+                            .animation(stage == .left
+                                       ? .easeOut(duration: 0.3).delay(who == "lia" ? 0.06 : 0)
+                                       : Motion.land.delay(who == "lia" && stage == .landed ? 0.08 : 0), value: stage)
                             .zIndex(who == "lia" ? 1 : 0)
                     }
                 }

@@ -460,7 +460,7 @@ final class WalkModel {
     /// Mom lands, then Lia 80 ms later, with a light tap each. Runs once per start.
     func landFaces() {
         landFace(0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in self?.landFace(1) }
+        landFace(1)
     }
 
     /// One face lands (0 Mom, 1 Lia), once per start.
@@ -472,7 +472,9 @@ final class WalkModel {
         } else {
             guard liaFace == .away else { return }
             liaFace = .landed
-            BeatLog.shared.write("event lia lands")
+            BeatLog.shared.write("event lia lands (her spring starts 80 ms after Mom's)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { Haptic.tick() }
+            return
         }
         Haptic.tick()
     }

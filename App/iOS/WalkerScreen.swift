@@ -33,8 +33,9 @@ extension WalkModel: MapDriving {
     }
     /// Mom, then Lia 80 ms later, a light tap each, timed from the camera's start.
     func faceLands(_ index: Int) {
-        guard walkStarted else { return }
-        landFace(index)
+        // Both land on Mom's beat; Lia's spring starts 80 ms later (WalkerMarker).
+        guard walkStarted, index == 0 else { return }
+        landFaces()
     }
 }
 
