@@ -41,12 +41,21 @@ status_time() {
 
 # Status bar changes run in the background, one after another, so following the log never stalls.
 STATUS_JOB=""
+# Only the latest story time matters: a change that arrives while another is still being applied
+# replaces it, so the clock never lags minutes behind the story.
+STATUS_WANT=/tmp/sora-status-want
 status_async() { # udid time
-  local prev=$STATUS_JOB
+  echo "$2" > "$STATUS_WANT"
+  if [ -n "$STATUS_JOB" ] && kill -0 "$STATUS_JOB" 2> /dev/null; then return; fi
   (
-    if [ -n "$prev" ]; then while kill -0 "$prev" 2> /dev/null; do sleep 0.02; done; fi
-    s=$(now); status_time "$1" "$2"; e=$(now)
-    awk -v a="$s" -v b="$e" -v t="$2" 'BEGIN { d = b - a; if (d > 0.8) printf "  status bar %s took %.1fs\n", t, d }'
+    applied=""
+    while true; do
+      want=$(cat "$STATUS_WANT")
+      [ "$want" = "$applied" ] && break
+      s=$(now); status_time "$1" "$want"; e=$(now)
+      awk -v a="$s" -v b="$e" -v t="$want" 'BEGIN { d = b - a; if (d > 0.8) printf "  status bar %s took %.1fs\n", t, d }'
+      applied=$want
+    done
   ) &
   STATUS_JOB=$!
 }

@@ -483,8 +483,8 @@ final class WalkModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             withAnimation(Motion.sheet) { self?.chromeShown = true }
         }
-        // Faces land when the map's camera has settled (see `landFaces`), or after 1.6 s at the latest.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.landFaces() }
+        // Faces land as the map's camera eases out (see `landFaces`), or at 0.65 s at the latest.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in self?.landFaces() }
         #if os(iOS)
         LiveActivityManager.shared.start(model: self)
         #endif

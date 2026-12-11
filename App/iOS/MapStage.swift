@@ -328,6 +328,8 @@ struct MapStage: UIViewRepresentable {
                 UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
                     map.camera = final
                 }, completion: { [weak self] _ in self?.hideClippedChips(); self?.model.cameraSettled() })
+                // Faces begin to land as the camera eases out.
+                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.camera * 0.75) { [weak self] in self?.model.cameraSettled() }
             } else {
                 map.camera = final
                 hideClippedChips()
