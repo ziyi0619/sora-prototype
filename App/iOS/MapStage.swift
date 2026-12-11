@@ -253,7 +253,8 @@ struct MapStage: UIViewRepresentable {
             let doorNow = model.lastStretch && model.progress >= 0.999
             // Open places show on her own map (Home, planning, walking), never on a viewer's map,
             // and fade at the moment she arrives.
-            let wantPlaces = !folded && !doorNow && !model.isMomView
+            // On Home's small card the chips are drawn over the map where the board puts them.
+            let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard
             setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
@@ -334,9 +335,13 @@ struct MapStage: UIViewRepresentable {
             let final = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
             if animated {
                 map.camera = old
+                BeatLog.shared.write("event camera start \(preset)")
                 UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
                     map.camera = final
-                }, completion: { [weak self] _ in self?.hideClippedChips(); self?.model.cameraSettled() })
+                }, completion: { [weak self] _ in
+                    BeatLog.shared.write("event camera end \(preset)")
+                    self?.hideClippedChips(); self?.model.cameraSettled()
+                })
                 // Faces begin to land as the camera eases out.
                 DispatchQueue.main.asyncAfter(deadline: .now() + Motion.camera * 0.75) { [weak self] in self?.model.cameraSettled() }
             } else {

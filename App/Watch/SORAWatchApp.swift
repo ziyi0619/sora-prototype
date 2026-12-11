@@ -15,8 +15,12 @@ struct WatchRoot: View {
     @State private var started = false
 
     var body: some View {
+        let alertBar = model.watchState == .helpSent || (model.watchState == .missed && model.missed == .call)
         NavigationStack {
             WatchFace(model: model)
+                // With 911 showing, watchOS draws the title and moves its own time, so nothing of
+                // ours overlaps the clock.
+                .navigationTitle(alertBar ? (model.watchState == .helpSent ? "Alert sent" : "Are you okay?") : "")
                 .toolbar {
                     // 911 sits top-trailing, as a toolbar button, so watchOS moves its time to the
                     // centre as on the board.
@@ -31,6 +35,7 @@ struct WatchRoot: View {
                     }
                 }
         }
+        .tint(alertBar ? Ink.coralInk : Ink.periwinkle)
             .onAppear {
                 guard !started else { return }
                 started = true
@@ -125,7 +130,7 @@ struct WatchFace: View {
                     bottomSlot.padding(.horizontal, 15).padding(.bottom, 26)
                 }
             } else {
-                title.offset(x: 15, y: titleY)
+                if !shows911 { title.offset(x: 15, y: titleY) }
                 middle
                 statusLine.frame(width: 208).offset(y: 143)
                 bottomSlot.offset(x: 15, y: 174)

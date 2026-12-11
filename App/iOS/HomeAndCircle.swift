@@ -94,6 +94,11 @@ struct HomeScreen: View {
                 MapStage(model: map, signature: map.mapSignature)
                     .frame(width: 354, height: 240)
                 StatusPill(kind: .idle).offset(x: 12, y: 12)
+                // Two open places, clear of her pin, the pill and the locate button (board 9.1).
+                PlaceChipKit(name: "Hi Life").offset(x: 20, y: 98)
+                    .accessibilityLabel("Hi Life, open now")
+                PlaceChipKit(name: "The Gin Mill").offset(x: 44, y: 142)
+                    .accessibilityLabel("The Gin Mill, open now")
                 LocateButton().offset(x: 294, y: 180)
             }
             .frame(width: 354, height: 240, alignment: .topLeading)

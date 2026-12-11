@@ -182,6 +182,8 @@ struct WalkerScreen: View {
             TurnPill(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                      drawnIcon: model.startPreset, theme: theme)
             StatusPill(kind: model.signalLost ? .noSignal(lastShared: model.lastShared) : .sharing(model.circle), theme: theme)
+                .id(model.signalLost)
+                .transition(.opacity)
                 .animation(Motion.text, value: model.signalLost)
         }
         .padding(.horizontal, 16)
@@ -251,9 +253,11 @@ struct WalkerScreen: View {
             ZStack(alignment: .top) {
                 switch contentKey {
                 case 0:
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Home safe!").textStyle(.title, theme.text)
-                        Text("\(model.circleNames) can't see you now").textStyle(.body, theme.text)
+                    // "Home safe!" enters once, above the folded card; the sheet only says who
+                    // can't see her now, and since when.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(model.circleNames) can't see you now").textStyle(.personName, theme.text)
+                        Text(model.homeSafeTime).textStyle(.body, theme.text)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)

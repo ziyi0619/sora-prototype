@@ -461,15 +461,18 @@ final class WalkModel {
     func landFaces() {
         guard momFace == .away else { return }
         momFace = .landed
+        BeatLog.shared.write("event mom lands")
         Haptic.tick()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             guard let self, self.liaFace == .away else { return }
             self.liaFace = .landed
+            BeatLog.shared.write("event lia lands")
             Haptic.tick()
         }
     }
 
     func startWalk(fromUser: Bool = true) {
+        BeatLog.shared.write("event start tap")
         if fromUser { takeOver() }
         momFace = .away
         liaFace = .away
