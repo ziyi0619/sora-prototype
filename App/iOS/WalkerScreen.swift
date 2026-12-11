@@ -26,6 +26,11 @@ extension WalkModel: MapDriving {
     var showsRoute: Bool { true }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
+    /// While walking, chips stay clear of the turn card (56 to 112) and the status pill (122 to 178).
+    var chipKeepOut: [CGRect] {
+        guard chromeShown, arrival == .none || arrival == .oneMinute else { return [] }
+        return [CGRect(x: 16, y: 52, width: 370, height: 64), CGRect(x: 16, y: 118, width: 270, height: 64)]
+    }
     /// Faces land once the camera has settled: Mom, then Lia 80 ms later, a light tap each.
     func cameraSettled() { landFaces() }
 }

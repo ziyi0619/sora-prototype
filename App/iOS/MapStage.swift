@@ -58,10 +58,13 @@ protocol MapDriving: AnyObject {
     var noSignal: Bool { get }
     /// The camera finished its move (faces land only then).
     func cameraSettled()
+    /// Screen areas a place chip may not overlap (the turn card and status pill).
+    var chipKeepOut: [CGRect] { get }
 }
 
 extension MapDriving {
     func cameraSettled() {}
+    var chipKeepOut: [CGRect] { [] }
 }
 
 
@@ -182,11 +185,14 @@ struct MapStage: UIViewRepresentable {
             for p in places {
                 guard let v = map.view(for: p) else { continue }
                 let pt = map.convert(p.coordinate, toPointTo: map)
-                let w: CGFloat = 166
+                // The chip itself: a 20 pt icon disc and the name, beside its place.
+                let name = (p.title ?? nil) ?? ""
+                let w = 36 + 7.2 * CGFloat(name.count)
                 let leading = v.centerOffset.x > 0
-                let minX = leading ? pt.x : pt.x - w, maxX = leading ? pt.x + w : pt.x
-                let inside = minX >= 4 && maxX <= map.bounds.width - 4 && pt.y > 20 && pt.y < map.bounds.height - 20
-                v.isHidden = !inside
+                let chip = CGRect(x: leading ? pt.x + 16 : pt.x - 16 - w, y: pt.y - 14, width: w, height: 28)
+                let inside = chip.minX >= 4 && chip.maxX <= map.bounds.width - 4 && chip.minY >= 20 && chip.maxY <= map.bounds.height - 20
+                let clear = !model.chipKeepOut.contains { $0.intersects(chip) }
+                v.isHidden = !(inside && clear)
             }
         }
         /// Place chips fade in and out over 200 ms rather than popping.
