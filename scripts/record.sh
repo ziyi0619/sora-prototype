@@ -210,6 +210,8 @@ pass() { # udid bundle demo name video|stills first-time
           bars) status_wait; xcrun simctl status_bar "$udid" override --cellularBars "$value" > /dev/null 2>&1 || true ;;
           shot)
             status_wait
+            # The bar can draw a beat after simctl returns: give it time before the picture.
+            sleep 0.5
             xcrun simctl io "$udid" screenshot --mask=ignored "$dir/screens/$value.png" > /dev/null 2>&1 \
               && echo "  shot $value" || echo "  shot $value FAILED"
             touch "$docs/ack-$value" ;;
