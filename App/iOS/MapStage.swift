@@ -342,6 +342,7 @@ struct MapStage: UIViewRepresentable {
                 BeatLog.shared.write("event camera start \(preset)")
                 UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
                     map.camera = final
+                    self.updateStrokeScale()
                 }, completion: { [weak self] _ in
                     BeatLog.shared.write("event camera end \(preset)")
                     self?.hideClippedChips(); self?.model.cameraSettled()
@@ -353,6 +354,7 @@ struct MapStage: UIViewRepresentable {
                 DispatchQueue.main.asyncAfter(deadline: t0 + 0.73) { [weak self] in self?.model.faceLands(1) }
             } else {
                 map.camera = final
+                updateStrokeScale()
                 hideClippedChips()
             }
         }
@@ -409,6 +411,30 @@ struct MapStage: UIViewRepresentable {
             lastNoSignal = noSignal
         }
 
+        /// The map's points per map point at its current (or just-set) camera.
+        private func pointsPerMapPoint() -> Double {
+            guard let map, map.visibleMapRect.size.width > 0 else { return 0 }
+            return Double(map.bounds.width) / map.visibleMapRect.size.width
+        }
+
+        /// Tells every route renderer the map's scale and redraws it, so strokes stay exact in points.
+        func updateStrokeScale() {
+            guard let map else { return }
+            let ppm = pointsPerMapPoint()
+            guard ppm > 0 else { return }
+            for o in map.overlays {
+                guard let r = map.renderer(for: o) as? (MKOverlayPathRenderer & ScreenStroked) else { continue }
+                if abs(r.pointsPerMapPoint - ppm) > ppm * 1e-6 {
+                    r.pointsPerMapPoint = ppm
+                    r.setNeedsDisplay()
+                }
+            }
+        }
+
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            updateStrokeScale()
+        }
+
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             if views.contains(where: { v in places.contains { $0 === v.annotation } }) {
                 DispatchQueue.main.async { [weak self] in self?.hideClippedChips() }
@@ -433,6 +459,7 @@ struct MapStage: UIViewRepresentable {
             _ = casing
             if ["line", "dots"].contains(name) {
                 let r = RouteAheadRenderer(route: l)
+                r.pointsPerMapPoint = pointsPerMapPoint()
                 switch name {
                 case "line":
                     r.strokeColor = model.noSignal ? accent.withAlphaComponent(0.6) : accent
@@ -449,6 +476,7 @@ struct MapStage: UIViewRepresentable {
                 return r
             }
             let r = ScreenPolylineRenderer(polyline: l)
+            r.pointsPerMapPoint = pointsPerMapPoint()
             switch name {
             case "past":
                 // Tonight's walk, in a quiet past style: no pins, nothing live.
@@ -509,25 +537,32 @@ struct MapStage: UIViewRepresentable {
 
 /// Draws the route from her pin (`from`, a share of the route) to home. Moving her pin only
 /// rebuilds this path, so the line never flickers.
-/// MapKit widens overlay strokes like roads as the map zooms in (about 2.85x at street level, which
-/// made the 6 pt route draw near 17 pt). The kit's widths and dashes are screen points, so these
-/// renderers stroke at exactly that many points.
-private func strokeInScreenPoints(_ r: MKOverlayPathRenderer, _ context: CGContext, _ zoomScale: MKZoomScale) {
-    context.setLineWidth(r.lineWidth / zoomScale)
+/// MapKit widens overlay strokes like roads as the map zooms in, and draws them into tiles at fixed
+/// zoom levels that are then scaled to the map's real zoom, so a stroke's on-screen width drifts
+/// with zoom (about 2.85x at street level, about 0.55x on Mom's whole-route map). These renderers
+/// stroke in map points worked out from the map's own points-per-map-point, which the map sets
+/// whenever its camera lands, so routes draw at the kit's widths in screen points at any zoom.
+protocol ScreenStroked: AnyObject { var pointsPerMapPoint: Double { get set } }
+
+private func strokeInScreenPoints(_ r: MKOverlayPathRenderer & ScreenStroked, _ context: CGContext, _ zoomScale: MKZoomScale) {
+    let s = r.pointsPerMapPoint > 0 ? CGFloat(r.pointsPerMapPoint) : zoomScale
+    context.setLineWidth(r.lineWidth / s)
     if let d = r.lineDashPattern, !d.isEmpty {
-        context.setLineDash(phase: r.lineDashPhase / zoomScale, lengths: d.map { CGFloat($0.doubleValue) / zoomScale })
+        context.setLineDash(phase: r.lineDashPhase / s, lengths: d.map { CGFloat($0.doubleValue) / s })
     }
 }
 
 /// A polyline stroked at its kit width in screen points.
-final class ScreenPolylineRenderer: MKPolylineRenderer {
+final class ScreenPolylineRenderer: MKPolylineRenderer, ScreenStroked {
+    var pointsPerMapPoint: Double = 0
     override func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) {
         super.applyStrokeProperties(to: context, atZoomScale: zoomScale)
         strokeInScreenPoints(self, context, zoomScale)
     }
 }
 
-final class RouteAheadRenderer: MKOverlayPathRenderer {
+final class RouteAheadRenderer: MKOverlayPathRenderer, ScreenStroked {
+    var pointsPerMapPoint: Double = 0
     override func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) {
         super.applyStrokeProperties(to: context, atZoomScale: zoomScale)
         strokeInScreenPoints(self, context, zoomScale)

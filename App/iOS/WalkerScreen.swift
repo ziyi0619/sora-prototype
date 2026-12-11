@@ -310,10 +310,15 @@ struct WalkerScreen: View {
                 .accessibilityHint("Tap to check in now.")
             }
             if showsMessage {
-                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16).transition(.opacity)
+                // The sheet starts growing first; her message fades in 120 ms later.
+                Rectangle().fill(theme.hairline).frame(height: 1).padding(.top, 16)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.12)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.12))))
                 MessageBlock(theme: theme, replySent: model.replySent) { model.sendReply() }
                     .padding(.top, 16)
-                    .transition(.textBlock)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: Motion.textRise)).animation(.easeOut(duration: 0.2).delay(0.12)),
+                        removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
         }
     }
