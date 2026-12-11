@@ -30,9 +30,12 @@ enum Ink {
         #endif
     }
 
-    static let navy = Color(0x1B2A5E)        // headlines, numbers, icons
-    static let body = Ink.contrast(0x4A5275, high: 0x353B5C)   // body text; darker with Increase Contrast
-    static let meta = Ink.contrast(0x6B7290, high: 0x4A5070)   // meta lines; darker with Increase Contrast
+    static let navy = Ink.contrast(0x1B2A5E, high: 0x0A1F47)        // headlines, numbers, icons
+    // Increase Contrast values are board 12.2's: #0A1F47 strong, #2E2D35 secondary, #55545E meta.
+    static let body = Ink.contrast(0x4A5275, high: 0x2E2D35)   // body text and the ETA line
+    static let meta = Ink.contrast(0x6B7290, high: 0x55545E)   // quiet meta
+    /// Meta lines: pill subtitles, status lines, "Mom · just now", captions, toasts.
+    static let metaLine = Ink.contrast(0x4A5275, high: 0x55545E)
     /// The visible edge on solid surfaces with Increase Contrast or Reduce Transparency (board 12.2).
     static let contrastEdge = Color(0x8E8AA8)
     static let ground = Color(0xE4EAFC)      // phone ground
@@ -44,7 +47,7 @@ enum Ink {
     static let primaryBottom = Color(0x4256A8)
     /// Periwinkle fills that carry white text (the due ring, Open SORA, I'm OK in the Island): 5.5:1.
     static let action = Color(0x4A64BD)
-    static let bubble = Color(0xEEF0FB)
+    static let bubble = Ink.contrast(0xEEF0FB, high: 0xE2E1EC)
     static let tile = Color(0xEEF0F8)
     static let love = Color(0xE2508A)
     static let placeDisc = Color(0xE3F6EE)
@@ -52,10 +55,12 @@ enum Ink {
     static let washDay = Color(0xEEF0F8, 0.28)
 
     // Hold for help and the missed check-in ladder: one coral material.
-    static let coralWash = Color(0xFBE9EC)
+    static let coralWash = Ink.contrast(0xFBE9EC, high: 0xF6C2CB)
+    /// Hold for help's edge and ring with Increase Contrast (board 12.2).
+    static let holdEdgeHigh = Color(0x861C28)
     static let coralSheet = Color(0xFFF1F4, 0.94)
     static let coral = Color(0xC8384E)
-    static let coralInk = Color(0xB22E44)
+    static let coralInk = Ink.contrast(0xB22E44, high: 0x861C28)
     static let coralDeep = Color(0x8E2236)
 
     // Midnight
@@ -217,7 +222,7 @@ struct Theme: Equatable {
     var text: Color { midnight ? Ink.midText : Ink.navy }
     var body: Color { midnight ? Ink.midMeta : Ink.body }
     /// Meta text sits on glass or tinted grounds, so it takes the body ink (#4A5275) to reach 4.5:1.
-    var meta: Color { midnight ? Ink.midMeta : Ink.body }
+    var meta: Color { midnight ? Ink.midMeta : Ink.metaLine }
     var glassFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.78) }
     var sheetFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.82) }
     var bubble: Color { midnight ? Ink.midBubble : Ink.bubble }
@@ -260,7 +265,7 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
                         ZStack {
                             shape.fill(scheme == .dark ? Color(0x1A2238) : Color.white)
                             shape.fill(fill)
-                            shape.strokeBorder(Ink.contrastEdge, lineWidth: 1.5)
+                            shape.strokeBorder(Ink.contrastEdge, lineWidth: 1)
                         }
                     }
             } else {
@@ -364,7 +369,7 @@ struct Icon: View {
 
 
 /// Increase Contrast or Reduce Transparency on a chip or pill drawn with its own fill: a solid
-/// surface behind it and the visible #8E8AA8 edge (board 12.2).
+/// surface behind it and the visible 1 pt #8E8AA8 edge (board 12.2).
 struct ContrastEdge<S: InsettableShape>: ViewModifier {
     var shape: S
     @Environment(\.colorSchemeContrast) private var contrast
@@ -375,7 +380,7 @@ struct ContrastEdge<S: InsettableShape>: ViewModifier {
         if contrast == .increased || reduceTransparency {
             content
                 .background(shape.fill(scheme == .dark ? Color(0x1A2238) : Color.white))
-                .overlay(shape.strokeBorder(Ink.contrastEdge, lineWidth: 1.5))
+                .overlay(shape.strokeBorder(Ink.contrastEdge, lineWidth: 1))
         } else {
             content
         }

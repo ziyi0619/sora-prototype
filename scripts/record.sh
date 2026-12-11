@@ -307,7 +307,26 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" a11y "* ]]; then
   xcrun simctl ui "$PHONE_UDID" increase_contrast enabled || echo "  (increase_contrast not available)"
   a11y_shot 3.1-increase-contrast walking 1.3 "10:34"
   a11y_shot 3.3-increase-contrast walking 7.7 "10:34"
+  # Every audited screen with Increase Contrast, so each extra contrast flag can be measured.
+  mkdir -p out/accessibility/ic
+  while read -r shot demo seek; do
+    [ -n "$shot" ] || continue
+    xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
+    xcrun simctl launch "$PHONE_UDID" "$PHONE_BUNDLE" -demo "$demo" -seek "$seek" > /dev/null
+    sleep 6
+    xcrun simctl io "$PHONE_UDID" screenshot "out/accessibility/ic/$shot.png" > /dev/null 2>&1 || echo "  ic/$shot FAILED"
+  done < <(sed -nE 's/.*audit\("([^"]+)", \["-demo", "([^"]+)", "-seek", "([0-9.]+)".*/\1 \2 \3/p' UITests/AccessibilityAuditTests.swift)
+  echo "  shot accessibility/ic: $(ls out/accessibility/ic | wc -l) screens"
   xcrun simctl ui "$PHONE_UDID" increase_contrast disabled || true
+  # The same screens with default settings, for the comparison.
+  mkdir -p out/accessibility/plain
+  while read -r shot demo seek; do
+    [ -n "$shot" ] || continue
+    xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
+    xcrun simctl launch "$PHONE_UDID" "$PHONE_BUNDLE" -demo "$demo" -seek "$seek" > /dev/null
+    sleep 6
+    xcrun simctl io "$PHONE_UDID" screenshot "out/accessibility/plain/$shot.png" > /dev/null 2>&1 || echo "  plain/$shot FAILED"
+  done < <(sed -nE 's/.*audit\("([^"]+)", \["-demo", "([^"]+)", "-seek", "([0-9.]+)".*/\1 \2 \3/p' UITests/AccessibilityAuditTests.swift)
   # simctl has no Reduce Transparency switch; try the accessibility preference behind it, and
   # say whether the app saw it (the still matches the plain one if it didn't).
   if xcrun simctl spawn "$PHONE_UDID" defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool YES; then

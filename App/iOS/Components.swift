@@ -99,9 +99,12 @@ struct Pressable: ButtonStyle {
 struct HoldForHelpButton: View {
     var model: WalkModel
     var theme: Theme = .day
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let night = theme.midnight
+        // Board 12.2: with Increase Contrast the capsule is #F6C2CB with a 1 pt #861C28 edge and label.
+        let high = contrast == .increased && !night
         let state = model.hold
         let ink = night ? Ink.midHoldInk : Ink.coralInk
         // The label wraps at large text sizes and the capsule grows with it.
@@ -123,11 +126,11 @@ struct HoldForHelpButton: View {
                 .clipShape(Capsule())
             }
         }
-        .overlay(Capsule().strokeBorder(state == .full ? Ink.coral.opacity(0.3) : .clear, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(high ? Ink.holdEdgeHigh : (state == .full ? Ink.coral.opacity(0.3) : .clear), lineWidth: 1))
         .padding(2)
         .overlay {
             if state == .rest {
-                Capsule().strokeBorder(night ? Ink.midHoldRing : Ink.coral.opacity(0.18), lineWidth: 2).padding(-2)
+                Capsule().strokeBorder(night ? Ink.midHoldRing : (high ? Ink.holdEdgeHigh.opacity(0.18) : Ink.coral.opacity(0.18)), lineWidth: 2).padding(-2)
             }
         }
         .contentShape(Capsule())

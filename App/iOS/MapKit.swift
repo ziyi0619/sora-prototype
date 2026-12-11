@@ -27,7 +27,7 @@ struct StatusPill: View {
             lead
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
-                Text(subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.body)
+                Text(subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
             }
             .fixedSize(horizontal: false, vertical: true)
             .contentTransition(.opacity)
@@ -98,7 +98,7 @@ struct StatusLine: View {
             case .standingBy: Icon(name: .moon, size: size, color: Ink.meta, filled: true, lineWidth: 1.3)
             case .takingBreak: Icon(name: .clock, size: size, color: Ink.meta, lineWidth: 1.3)
             }
-            Text(text).textStyle(.statusLine, Ink.body)
+            Text(text).textStyle(.statusLine, Ink.metaLine)
         }
         .accessibilityElement(children: .combine)
     }
