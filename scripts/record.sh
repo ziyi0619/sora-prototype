@@ -299,6 +299,12 @@ a11y_shot() { # name demo seek time
 if [ -z "$ONLY" ] || [[ " $ONLY " == *" a11y "* ]]; then
   echo "== accessibility passes"
   mkdir -p out/accessibility
+  # AX1: every sheet stacks, and her pin sits in the clear band between the card and the sheet.
+  xcrun simctl ui "$PHONE_UDID" content_size accessibility-medium || echo "  (content_size not available)"
+  a11y_shot 3.1A-ax1 walking 1.3 "10:34"
+  a11y_shot 4.4A-ax1 help 6.7 "10:34"
+  a11y_shot 6.1A-ax1 missed 2.9 "10:36"
+  a11y_shot 6.2bA-ax1 missed 8.3 "10:38"
   xcrun simctl ui "$PHONE_UDID" content_size accessibility-extra-large || echo "  (content_size not available)"
   a11y_shot 3.3-ax-xl walking 7.7 "10:34"
   a11y_shot 6.2b-ax-xl missed 8.3 "10:38"

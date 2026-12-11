@@ -85,6 +85,10 @@ struct MapStage: UIViewRepresentable {
     var signature: String = ""
     /// Keeps a map that's built but not shown out of VoiceOver and the audit.
     var axHidden = false
+    /// The clear band of screen between the top card's bottom edge and the sheet's top edge. On the
+    /// walking map the board's framing stays while her pin is clear of both edges; when an edge would
+    /// cover her, she moves to the middle of the band. nil keeps the board's framing.
+    var clearSpace: ClosedRange<CGFloat>? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -102,6 +106,7 @@ struct MapStage: UIViewRepresentable {
         map.isPitchEnabled = false
         map.delegate = context.coordinator
         map.overrideUserInterfaceStyle = model.theme.midnight ? .dark : .light
+        context.coordinator.clearSpace = clearSpace
         context.coordinator.install(on: map)
         map.onLayout = { [weak coordinator = context.coordinator] in coordinator?.layoutChanged() }
         return map
@@ -109,6 +114,7 @@ struct MapStage: UIViewRepresentable {
 
     func updateUIView(_ map: StageMapView, context: Context) {
         map.accessibilityElementsHidden = axHidden
+        context.coordinator.clearSpace = clearSpace
         context.coordinator.sync()
     }
 
@@ -135,6 +141,25 @@ struct MapStage: UIViewRepresentable {
         private var lastFolded = false
         private var lastShape = ""
         private var lastTheme: Theme?
+
+        /// The screen's clear band between the top card and the sheet, set on every update.
+        var clearSpace: ClosedRange<CGFloat>?
+        private var fittedClear: ClosedRange<CGFloat>?
+        /// How far the last fit moved the board's framing up or down to keep her pin clear.
+        private var appliedShift: CGFloat = 0
+        private var recentreWork: DispatchWorkItem?
+
+        /// Her pin is clear when the 48 pt pin (ring included) and the faces stacked above-left of it
+        /// sit at least 16 pt from the card's bottom edge and the sheet's top edge. Then the board's
+        /// framing stays (no shift); otherwise her pin moves to the middle of the band.
+        private func shift(_ preset: MapPreset, _ clear: ClosedRange<CGFloat>?) -> CGFloat {
+            guard let clear else { return 0 }
+            let pinY = preset.anchors.sa.y
+            let top = pinY - 45.3      // the faces' 28 pt stack, centred 31.3 pt above her pin
+            let bottom = pinY + 24     // her 48 pt pin
+            if top - clear.lowerBound >= 16 && clear.upperBound - bottom >= 16 { return 0 }
+            return (clear.lowerBound + clear.upperBound) / 2 - pinY
+        }
 
         init(model: any MapDriving) { self.model = model }
 
@@ -277,18 +302,45 @@ struct MapStage: UIViewRepresentable {
             }
             let size = map.bounds.size
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
+            // On the walking map her pin sits in the middle of the clear band between the top card
+            // and the sheet; other framings keep the board's anchors.
+            let clear = preset == .walking ? clearSpace : nil
             if size.width > 10, preset != fittedPreset || size != fittedSize {
                 let animate = fittedPreset != nil && fittedSize == size
                 fittedPreset = preset
                 fittedSize = size
+                fittedClear = clear
+                recentreWork?.cancel()
                 fit(preset, animated: animate)
+            } else if size.width > 10, !Self.same(clear, fittedClear) {
+                // The card or the sheet changed height. If her pin is still clear, nothing moves;
+                // otherwise the map moves with the sheet's spring. A height that's still settling
+                // arrives several times; only the last one moves the map.
+                fittedClear = clear
+                recentreWork?.cancel()
+                if abs(shift(preset, clear) - appliedShift) >= 0.5 {
+                    let work = DispatchWorkItem { [weak self] in
+                        guard let self, self.fittedPreset == preset else { return }
+                        self.fit(preset, animated: false, recentre: true)
+                    }
+                    recentreWork = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+                }
             }
         }
 
-        /// Frames the map so her point lands on the board's face and home on the board's door.
-        private func fit(_ preset: MapPreset, animated: Bool) {
+        /// Frames the map so her point lands on the board's face and home on the board's door. When an
+        /// edge would cover her pin, both anchors move together so it sits in the middle of the clear
+        /// band (same scale and turn).
+        private func fit(_ preset: MapPreset, animated: Bool, recentre: Bool = false) {
             guard let map else { return }
-            let (a, sA, b, sB) = preset.anchors
+            let anchors = preset.anchors
+            let a = anchors.a, b = anchors.b
+            var sA = anchors.sa, sB = anchors.sb
+            let dy = shift(preset, fittedClear)
+            appliedShift = dy
+            sA.y += dy
+            sB.y += dy
             let mA = MKMapPoint(a), mB = MKMapPoint(b)
             let vm = CGVector(dx: mB.x - mA.x, dy: mB.y - mA.y)
             let vs = CGVector(dx: sB.x - sA.x, dy: sB.y - sA.y)
@@ -337,7 +389,17 @@ struct MapStage: UIViewRepresentable {
                 if hypot(Double(rA.x - sA.x), Double(rA.y - sA.y)) < 0.5 { break }
             }
             let final = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
-            if animated {
+            if recentre {
+                // The sheet's spring: 0.35 s, a little bounce (Motion.sheet).
+                map.camera = old
+                UIView.animate(springDuration: 0.35, bounce: 0.1, initialSpringVelocity: 0, delay: 0,
+                               options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+                    map.camera = final
+                    self.updateStrokeScale()
+                }, completion: { [weak self] _ in
+                    self?.hideClippedChips()
+                })
+            } else if animated {
                 map.camera = old
                 BeatLog.shared.write("event camera start \(preset)")
                 UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
@@ -390,6 +452,15 @@ struct MapStage: UIViewRepresentable {
         }
 
         private var lastNoSignal = false
+
+        private static func same(_ a: ClosedRange<CGFloat>?, _ b: ClosedRange<CGFloat>?) -> Bool {
+            switch (a, b) {
+            case (nil, nil): return true
+            case let (x?, y?): return abs(x.lowerBound - y.lowerBound) < 0.5 && abs(x.upperBound - y.upperBound) < 0.5
+            default: return false
+            }
+        }
+
         private func updateAhead() {
             let on = model.showsRoute && !model.mapFolded
             let p = model.progress

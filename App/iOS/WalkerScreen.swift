@@ -77,6 +77,9 @@ struct WalkerScreen: View {
     /// The sheet's drawn height. It follows `sheetHeight` with its own spring (0.35, 0.9), so a
     /// change springs whatever transaction it arrives in.
     @State private var shownHeight: CGFloat = 188
+    /// The docked card's bottom edge and, at accessibility sizes, the sheet's top edge, as laid out.
+    @State private var cardBottom: CGFloat = 173
+    @State private var measuredSheetTop: CGFloat = 670
 
     /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
     private var folding: Bool {
@@ -109,7 +112,7 @@ struct WalkerScreen: View {
             }
 
             // The live map. At her door it loses some colour and folds into the card's window.
-            MapStage(model: model, signature: model.mapSignature)
+            MapStage(model: model, signature: model.mapSignature, clearSpace: clearSpace)
                 .frame(width: 402, height: 874)
                 .saturation(folding ? 0.7 : 1)
                 .mask {
@@ -194,6 +197,7 @@ struct WalkerScreen: View {
         // and at her door it slides away.
         TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                        circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { cardBottom = $0 }
         .padding(.horizontal, 16)
         .padding(.top, 56)
         .offset(y: atDoor ? -12 : (model.chromeShown ? 0 : -12))
@@ -213,6 +217,7 @@ struct WalkerScreen: View {
         VStack {
             Spacer()
             walkingSheet
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { measuredSheetTop = $0 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
                 .offset(y: model.chromeShown ? 0 : 300)
@@ -226,6 +231,17 @@ struct WalkerScreen: View {
         .animation(Motion.sheet, value: sheetHeight)
         .animation(Motion.sheet, value: model.chromeShown)
         .animation(.easeOut(duration: 0.2), value: folding)
+    }
+
+    /// The walking map's clear band: from the docked card's bottom edge to the sheet's top edge. The
+    /// map keeps the board's framing while her pin is clear of both, and moves her to the middle only
+    /// when an edge would cover her. The sheet's edge is its target height, so a move starts once,
+    /// with the sheet's spring; at accessibility sizes the sheet sizes itself, so its laid-out edge is used.
+    private var clearSpace: ClosedRange<CGFloat>? {
+        guard model.chromeShown, model.screen == .walking else { return nil }
+        let top = cardBottom
+        let bottom = typeSize.isAccessibilitySize ? measuredSheetTop : 874 - 16 - sheetHeight
+        return bottom > top + 40 ? top...bottom : nil
     }
 
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
