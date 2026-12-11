@@ -451,6 +451,18 @@ final class WalkModel {
     }
 
     /// Navigation and sharing start the moment she taps Start.
+    /// Mom lands, then Lia 80 ms later, with a light tap each. Runs once per start.
+    func landFaces() {
+        guard momFace == .away else { return }
+        momFace = .landed
+        Haptic.tick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            guard let self, self.liaFace == .away else { return }
+            self.liaFace = .landed
+            Haptic.tick()
+        }
+    }
+
     func startWalk(fromUser: Bool = true) {
         if fromUser { takeOver() }
         momFace = .away
@@ -465,15 +477,8 @@ final class WalkModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             withAnimation(Motion.sheet) { self?.chromeShown = true }
         }
-        // Faces land once the 600 ms camera move is done: Mom, then Lia 80 ms later, a light tap each.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in
-            self?.momFace = .landed
-            Haptic.tick()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.73) { [weak self] in
-            self?.liaFace = .landed
-            Haptic.tick()
-        }
+        // Faces land when the map's camera has settled (see `landFaces`), or after 1.6 s at the latest.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.landFaces() }
         #if os(iOS)
         LiveActivityManager.shared.start(model: self)
         #endif

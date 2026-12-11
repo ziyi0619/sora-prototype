@@ -26,6 +26,8 @@ extension WalkModel: MapDriving {
     var showsRoute: Bool { true }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
+    /// Faces land once the camera has settled: Mom, then Lia 80 ms later, a light tap each.
+    func cameraSettled() { landFaces() }
 }
 
 /// Tonight's walk card's own map: the whole walk in a quiet past style, no pins, nothing live.

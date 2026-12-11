@@ -56,6 +56,12 @@ protocol MapDriving: AnyObject {
     func face(_ who: String) -> FaceStage
     /// No signal: her pin loses its colour and the route ahead turns dashed.
     var noSignal: Bool { get }
+    /// The camera finished its move (faces land only then).
+    func cameraSettled()
+}
+
+extension MapDriving {
+    func cameraSettled() {}
 }
 
 
@@ -299,7 +305,9 @@ struct MapStage: UIViewRepresentable {
             let final = MKMapCamera(lookingAtCenter: centre, fromDistance: distance, pitch: 0, heading: head)
             if animated {
                 map.camera = old
-                UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) { map.camera = final }
+                UIView.animate(withDuration: Motion.camera, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: {
+                    map.camera = final
+                }, completion: { [weak self] _ in self?.model.cameraSettled() })
             } else {
                 map.camera = final
             }
