@@ -383,8 +383,9 @@ final class WalkModel {
         guard !reduceMotion else { return }
         Haptic.success()
         withAnimation(Motion.sheet) { doorSheet = true }
+        // Both lift on this beat; Lia's lift starts 60 ms after Mom's (WalkerMarker).
         momFace = .left
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in self?.liaFace = .left }
+        liaFace = .left
     }
 
     /// 500 to 1100 ms: the map loses about 30 % of its colour and folds into Tonight's walk.
