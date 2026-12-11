@@ -448,7 +448,7 @@ struct MapStage: UIViewRepresentable {
                 r.set(from: model.progress, visible: on && name == "line")
                 return r
             }
-            let r = MKPolylineRenderer(polyline: l)
+            let r = ScreenPolylineRenderer(polyline: l)
             switch name {
             case "past":
                 // Tonight's walk, in a quiet past style: no pins, nothing live.
@@ -509,7 +509,30 @@ struct MapStage: UIViewRepresentable {
 
 /// Draws the route from her pin (`from`, a share of the route) to home. Moving her pin only
 /// rebuilds this path, so the line never flickers.
+/// MapKit widens overlay strokes like roads as the map zooms in (about 2.85x at street level, which
+/// made the 6 pt route draw near 17 pt). The kit's widths and dashes are screen points, so these
+/// renderers stroke at exactly that many points.
+private func strokeInScreenPoints(_ r: MKOverlayPathRenderer, _ context: CGContext, _ zoomScale: MKZoomScale) {
+    context.setLineWidth(r.lineWidth / zoomScale)
+    if let d = r.lineDashPattern, !d.isEmpty {
+        context.setLineDash(phase: r.lineDashPhase / zoomScale, lengths: d.map { CGFloat($0.doubleValue) / zoomScale })
+    }
+}
+
+/// A polyline stroked at its kit width in screen points.
+final class ScreenPolylineRenderer: MKPolylineRenderer {
+    override func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) {
+        super.applyStrokeProperties(to: context, atZoomScale: zoomScale)
+        strokeInScreenPoints(self, context, zoomScale)
+    }
+}
+
 final class RouteAheadRenderer: MKOverlayPathRenderer {
+    override func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) {
+        super.applyStrokeProperties(to: context, atZoomScale: zoomScale)
+        strokeInScreenPoints(self, context, zoomScale)
+    }
+
     private(set) var from: Double = -1
     private var visible = true
 
