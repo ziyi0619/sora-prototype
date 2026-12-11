@@ -15,7 +15,22 @@ struct WatchRoot: View {
     @State private var started = false
 
     var body: some View {
-        WatchFace(model: model)
+        NavigationStack {
+            WatchFace(model: model)
+                .toolbar {
+                    // 911 sits top-trailing, as a toolbar button, so watchOS moves its time to the
+                    // centre as on the board.
+                    if model.watchState == .helpSent || (model.watchState == .missed && model.missed == .call) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {} label: {
+                                Text("911").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                            }
+                            .tint(Ink.coral)
+                            .accessibilityLabel("Call 911")
+                        }
+                    }
+                }
+        }
             .onAppear {
                 guard !started else { return }
                 started = true
@@ -110,18 +125,7 @@ struct WatchFace: View {
                 middle
                 statusLine.frame(width: 208).offset(y: 143)
                 bottomSlot.offset(x: 15, y: 174)
-                if shows911 {
-                    Button {} label: {
-                        Text("911").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Ink.coral))
-                    }
-                    .buttonStyle(.plain)
-                    .frame(width: 44, height: 44)
-                    .offset(x: 152, y: 6)
-                    .transition(.opacity)
-                    .accessibilityLabel("Call 911")
-                }
+
             }
         }
         .frame(width: 208, height: 248, alignment: .topLeading)
@@ -177,16 +181,23 @@ struct WatchFace: View {
             slot(fill: .white.opacity(0.85)) { system("Almost home", Ink.navy) } action: { model.sendReply() }
                 .offset(x: 15, y: 118)
         case .replies:
+            // Today's three replies, as a plain list.
             ForEach(Array(["💜", "👋", "Almost home"].enumerated()), id: \.offset) { i, label in
                 Button { model.sendReply() } label: {
                     Group {
-                        if i < 2 { Text(label).font(.system(size: 18)) } else { system(label, Ink.navy) }
+                        if i < 2 { Text(label).font(.system(size: 18)) }
+                        else { Text(label).font(.dmSans(17, .medium)).foregroundStyle(p.ink) }
                     }
-                    .frame(width: 178, height: 40)
-                    .background(Capsule().fill(.white.opacity(0.85)))
+                    .frame(width: 178, height: 40, alignment: .leading)
+                    .padding(.leading, 6)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .offset(x: 15, y: 44 + CGFloat(i) * 41)
+                if i < 2 {
+                    Rectangle().fill(p.ink.opacity(0.12)).frame(width: 178, height: 1)
+                        .offset(x: 15, y: 44 + CGFloat(i) * 41 + 40)
+                }
             }
         case .due:
             ringButton.offset(x: 54, y: 44)

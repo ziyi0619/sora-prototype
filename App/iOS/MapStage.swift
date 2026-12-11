@@ -77,6 +77,8 @@ extension MapDriving {
 struct MapStage: UIViewRepresentable {
     var model: any MapDriving
     var signature: String = ""
+    /// Keeps a map that's built but not shown out of VoiceOver and the audit.
+    var axHidden = false
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -100,6 +102,7 @@ struct MapStage: UIViewRepresentable {
     }
 
     func updateUIView(_ map: StageMapView, context: Context) {
+        map.accessibilityElementsHidden = axHidden
         context.coordinator.sync()
     }
 

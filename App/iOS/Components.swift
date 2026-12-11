@@ -257,7 +257,6 @@ struct ToastView: View {
         .padding(.trailing, 17)
         .padding(.vertical, 9)
         .frame(minHeight: toast.face == nil ? 40 : 41)
-        .frame(maxWidth: 370)
         .glass(RoundedRectangle(cornerRadius: 18, style: .continuous), fill: Color.white.opacity(toast.face == nil ? 0.9 : 0.86))
         .accessibilityElement(children: .combine)
     }

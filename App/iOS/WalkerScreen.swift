@@ -63,6 +63,8 @@ struct WalkerScreen: View {
     @Bindable var model: WalkModel
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cardMap = CardMapModel()
+    /// The warm-up views are drawn for the first moments only, then leave the hierarchy.
+    @State private var warm = true
 
     /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
     private var folding: Bool {
@@ -83,7 +85,7 @@ struct WalkerScreen: View {
             // The card's own map is built at launch (building a map mid-walk stalls the app), and
             // shows once the fold lands.
             Group {
-                MapStage(model: cardMap, signature: cardMap.mapSignature)
+                MapStage(model: cardMap, signature: cardMap.mapSignature, axHidden: model.screen != .homeSafe)
                     .frame(width: 326, height: 164)
                     .saturation(0.7)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -112,7 +114,7 @@ struct WalkerScreen: View {
 
             // Built at launch, so it can fade in as one block without a first-draw stall. Its words
             // come in as the card settles, from about 900 ms after her door.
-            Group {
+            if model.companionsLeft || model.screen == .homeSafe {
                 let shown = model.homeTextShown
                 HomeSafeContent(model: model)
                     .opacity(shown ? 1 : 0)
@@ -126,10 +128,16 @@ struct WalkerScreen: View {
 
             // Emoji, photos and the message drawn once at launch, out of sight: their first draw
             // during a walk would otherwise stall the animation that shows them.
-            WarmUp(theme: theme)
-                .opacity(0.001)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            if warm {
+                WarmUp(theme: theme)
+                    .opacity(0.001)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        warm = false
+                    }
+            }
 
             if model.screen == .pick {
                 PickSheet(model: model)
