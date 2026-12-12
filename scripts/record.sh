@@ -281,6 +281,7 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-missed mom-missed "10:36"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-arrival mom-arrival "10:41"
 # Flow 7: Lock Screen and Dynamic Island stages
 demo "$PHONE_UDID" "$PHONE_BUNDLE" lockscreen lockscreen "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" lockscreen-checkin lockscreen-checkin "10:35"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" island island "10:34"
 # The film: one continuous walk, video only
 if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" film "* ]]; }; then

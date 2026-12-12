@@ -8,26 +8,35 @@ struct SORAWidgets: WidgetBundle {
     var body: some Widget { WalkLiveActivity() }
 }
 
-/// The walk on the Lock Screen and in the Dynamic Island: one status line and the ring.
-/// The button opens SORA; check-ins are confirmed in the app.
+/// The walk on the Lock Screen and in the Dynamic Island, on Apple's Live Activity layout (board 7
+/// and the Live Activity kit). The button opens SORA; check-ins are confirmed in the app.
 struct WalkLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WalkActivity.self) { context in
             LiveActivityCard(status: context.state)
-                .activityBackgroundTint(context.state.coral ? Ink.coralWash.opacity(0.92) : Color.white.opacity(0.7))
+                .overlay(ContainerRelativeShape().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                .activityBackgroundTint(Color.white.opacity(0.78))
                 .activitySystemActionForegroundColor(Ink.navy)
         } dynamicIsland: { context in
             DynamicIsland {
+                // The ring and the trailing item sit beside the camera; the bottom region does one job.
+                DynamicIslandExpandedRegion(.leading) {
+                    IslandRing(status: context.state, size: 28)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    IslandExpandedTrailing(status: context.state)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    IslandExpanded(status: context.state).padding(.horizontal, 6)
+                    IslandExpandedBottom(status: context.state)
                 }
             } compactLeading: {
                 IslandRing(status: context.state)
             } compactTrailing: {
                 IslandCompactTrailing(status: context.state)
             } minimal: {
-                IslandRing(status: context.state, size: 25)
+                IslandRing(status: context.state)
             }
+            .contentMargins(.all, 20, for: .expanded)
             .widgetURL(URL(string: "sora://open"))
         }
     }

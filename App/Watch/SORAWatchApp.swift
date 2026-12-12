@@ -423,7 +423,8 @@ struct WatchRing: View {
     private func arc(_ track: Color, _ progress: Color, _ f: Double) -> some View {
         ZStack {
             Circle().stroke(track, lineWidth: 6).padding(3)
-            Circle().trim(from: 0, to: min(1, max(0, f)))
+            // The gap opens at 12 and grows clockwise, as on the phone.
+            Circle().trim(from: 1 - min(1, max(0, f)), to: 1)
                 .stroke(progress, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(3)

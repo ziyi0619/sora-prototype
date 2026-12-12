@@ -69,8 +69,16 @@ struct CallButton: View {
     var title = "Call emergency services"
     var height: CGFloat = 56
     @State private var calling = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The label's laid-out height, so the capsule can keep it clear of its rounded ends.
+    @State private var labelHeight: CGFloat = 0
 
     var body: some View {
+        // At accessibility sizes the label can take two lines: the capsule grows to fit them (64 pt
+        // or more), and the label stays clear of the rounded ends by at least half the height.
+        let ax = typeSize.isAccessibilitySize
+        let vertical: CGFloat = ax ? 14 : 6
+        let tall = max(ax ? 64 : height, labelHeight + vertical * 2)
         Button {
             calling = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { calling = false }
@@ -81,8 +89,9 @@ struct CallButton: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 16).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { labelHeight = $0 }
+            .padding(.horizontal, ax ? tall / 2 : 16).padding(.vertical, vertical)
+            .frame(maxWidth: .infinity, minHeight: ax ? 64 : height)
             .background(Capsule().fill(Ink.coralWash))
             .overlay(Capsule().strokeBorder(Ink.coral.opacity(0.25), lineWidth: 1))
         }

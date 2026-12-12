@@ -77,7 +77,7 @@ struct Root: View {
         case _ where demo.hasPrefix("mom"):
             router.screen = .watcher
             mom.director.run(PhoneDemos.mom(demo, mom))
-        case "lockscreen", "island":
+        case "lockscreen", "lockscreen-checkin", "island":
             router.screen = .stage
             stage.director.run(PhoneDemos.stage(demo, stage))
         case "ana":

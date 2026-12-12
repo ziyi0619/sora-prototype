@@ -14,7 +14,7 @@ struct PickSheet: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Walk home").textStyle(.section, Ink.navy)
-                        Text("To 122 W 84th St · from \(model.fromLabel)").textStyle(.meta, Ink.body)
+                        Text("From \(model.fromLabel)").textStyle(.meta, Ink.body)
                     }
                     Spacer()
                     Button {} label: { Text("Change").textStyle(.bodyMedium, Ink.body) }

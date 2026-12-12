@@ -74,11 +74,11 @@ struct StageScreen: View {
         switch model.surface {
         case .lock:
             LockScreenFrame(time: model.clock) {
+                // Apple's Lock Screen card: 380 wide, radius 22, 84 or 140 tall.
                 LiveActivityCard(status: model.status)
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(model.status.coral ? Ink.coralWash.opacity(0.92) : Color.white.opacity(0.7)))
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
-                    .padding(.horizontal, 16)
+                    .frame(width: 380)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.78)))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
                     .padding(.bottom, -8)
                     .animation(.easeOut(duration: 0.3), value: model.status)
             }
@@ -93,23 +93,20 @@ struct StageScreen: View {
         let s = model.status
         switch model.island {
         case .compact:
-            // As on a device, the compact Island grows around the camera: the ring on its left,
-            // the status on its right.
+            // 214 x 36.67 around the 126 pt camera: each side 44, the ring with an even 7.33 margin,
+            // the trailing item ending 10 pt from the curve, nothing under the camera.
             HStack(spacing: 0) {
-                IslandRing(status: s).frame(width: sideWidth(s), alignment: .leading).padding(.leading, 8)
+                IslandRing(status: s).padding(.leading, 7.33).frame(width: 44, alignment: .leading)
                 Color.clear.frame(width: 126)
-                IslandCompactTrailing(status: s).frame(width: sideWidth(s), alignment: .trailing).padding(.trailing, 12)
+                IslandCompactTrailing(status: s).padding(.trailing, 9).frame(width: 44, alignment: .trailing)
             }
-            .frame(height: 37)
+            .frame(width: 214, height: 36.67)
             .background(Capsule().fill(.black))
             .padding(.top, 11)
         case .expanded:
-            // The expanded Island keeps its content below the camera.
+            // 380 x 120 in every state, radius 42: nothing jumps.
             IslandExpanded(status: s)
-                .padding(.horizontal, 22)
-                .padding(.top, 38)
-                .frame(width: 371, height: (s.kind == .due ? 72 : 68) + 30, alignment: .top)
-                .background(RoundedRectangle(cornerRadius: 44, style: .continuous).fill(.black))
+                .background(RoundedRectangle(cornerRadius: 42, style: .continuous).fill(.black))
                 .padding(.top, 11)
         case .minimal:
             // Two activities: the timer takes the Island around the camera, SORA's ring sits beside it.
@@ -121,25 +118,14 @@ struct StageScreen: View {
                     Text("4:12").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A)).monospacedDigit()
                         .frame(width: 40, alignment: .trailing).padding(.trailing, 12)
                 }
-                .frame(height: 37)
+                .frame(height: 36.67)
                 .background(Capsule().fill(.black))
-                IslandRing(status: s, size: 25)
-                    .frame(width: 37, height: 37)
+                IslandRing(status: s)
+                    .frame(width: 36.67, height: 36.67)
                     .background(Circle().fill(.black))
             }
             .padding(.top, 11)
         }
-    }
-}
-
-/// Width of each side of the compact Island: wide enough for the longer of the two.
-private func sideWidth(_ s: ActivityStatus) -> CGFloat {
-    switch s.kind {
-    case .due: return 104
-    case .missed: return 86
-    case .sound, .call: return 116
-    case .home: return 90
-    default: return 44
     }
 }
 

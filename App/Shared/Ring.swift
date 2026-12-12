@@ -82,14 +82,16 @@ struct CheckInRing: View {
 
     private var isDue: Bool { if case .due = state { return true } else { return false } }
 
+    /// One rule everywhere: what's left runs clockwise up to 12 o'clock, so the gap opens at 12 and
+    /// grows clockwise, like a clock hand sweeping. The glow sits on the hand.
     private func ring(track: Color, progress: Color, fraction: Double, glow: Bool) -> some View {
         let r = drawn / 2 - thickness / 2
         let f = min(1, max(0, fraction))
-        let end = Angle.degrees(-90 + 360 * f)
+        let end = Angle.degrees(-90 + 360 * (1 - f))
         return ZStack {
             Circle().stroke(track, lineWidth: thickness).frame(width: r * 2, height: r * 2)
             Circle()
-                .trim(from: 0, to: f)
+                .trim(from: 1 - f, to: 1)
                 .stroke(progress, style: StrokeStyle(lineWidth: thickness, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .frame(width: r * 2, height: r * 2)

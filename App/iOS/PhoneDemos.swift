@@ -435,11 +435,13 @@ enum PhoneDemos {
             time(2.6, "10:35")
             at(2.8) { status(ActivityStatus(kind: .walking, eta: "7 min", lineOverride: "Mom: I'm with you 💜")) }
             shot(3.6, "7.2")
-            at(5.0) { status(ActivityStatus(kind: .due, eta: "7 min", ringTime: "0:58", ringFraction: 58 / 300)); Haptic.tick() }
+            // Due: the title says Check-in 0:58 and the ring drains through the last minute.
+            at(5.0) { status(ActivityStatus(kind: .due, eta: "7 min", ringTime: "0:58", ringFraction: 58 / 60)); Haptic.tick() }
             shot(5.8, "7.3")
             time(7.4, "10:36")
             at(7.6) { status(ActivityStatus(kind: .missed, ringTime: "0:59", ringFraction: 59 / 60)); Haptic.warning() }
             shot(8.4, "7.4")
+            shot(8.5, "L6.1")
             time(10.0, "10:37")
             at(10.2) { status(ActivityStatus(kind: .sound)); Haptic.strong() }
             shot(11.0, "7.4b")
@@ -450,6 +452,15 @@ enum PhoneDemos {
             at(15.4) { status(ActivityStatus(kind: .home)); Haptic.success() }
             shot(16.2, "7.5")
             at(18.4) { d.end() }
+        } else if demo == "lockscreen-checkin" {
+            // Flow 5 on the Lock Screen: due at 10:35 (L5.1), then checked in from the app, and the
+            // card is back to 84 with a check (L5.2).
+            at(0) { m.surface = .lock; m.status = ActivityStatus(kind: .due, eta: "7 min", ringTime: "0:58", ringFraction: 58 / 60) }
+            time(0, "10:35")
+            shot(1.2, "L5.1")
+            at(2.6) { status(ActivityStatus(kind: .checked, eta: "7 min")); Haptic.success() }
+            shot(3.6, "L5.2")
+            at(5.0) { d.end() }
         } else {
             func island(_ i: StageModel.Island) { withAnimation(.spring(duration: 0.4, bounce: 0.15)) { m.island = i } }
             at(0) { m.surface = .island; m.island = .compact; m.status = ActivityStatus(kind: .walking) }
@@ -458,7 +469,7 @@ enum PhoneDemos {
             at(2.6) { island(.expanded) }
             shot(3.6, "7.7")
             time(5.0, "10:35")
-            at(5.2) { island(.compact); status(ActivityStatus(kind: .due, ringTime: "0:58", ringFraction: 58 / 300)); Haptic.tick() }
+            at(5.2) { island(.compact); status(ActivityStatus(kind: .due, ringTime: "0:58", ringFraction: 58 / 60)); Haptic.tick() }
             shot(6.0, "7.8")
             at(7.4) { island(.expanded) }
             shot(8.4, "7.9")
