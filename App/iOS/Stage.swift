@@ -16,6 +16,8 @@ final class StageModel {
 
 struct LockScreenFrame<Content: View>: View {
     var time: String
+    /// Flow 7's boards leave out the flashlight and camera buttons; Mom's Lock Screen (M2.1) keeps them.
+    var showsButtons = true
     @ViewBuilder var content: Content
     @ScaledMetric(relativeTo: .title3) private var dateSize: CGFloat = 20
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 96
@@ -34,12 +36,14 @@ struct LockScreenFrame<Content: View>: View {
                     .monospacedDigit().frame(minHeight: 115).padding(.top, -4)
                 Spacer()
                 content
+                // Without the buttons their row keeps its height, so the card sits where it does on a device.
                 HStack {
                     circleButton("flashlight.off.fill")
                     Spacer()
                     circleButton("camera.fill")
                 }
                 .padding(.horizontal, 46)
+                .opacity(showsButtons ? 1 : 0)
                 Capsule().fill(.white.opacity(0.9)).frame(width: 134, height: 5).padding(.top, 35).padding(.bottom, 8)
             }
         }
@@ -73,7 +77,7 @@ struct StageScreen: View {
     var body: some View {
         switch model.surface {
         case .lock:
-            LockScreenFrame(time: model.clock) {
+            LockScreenFrame(time: model.clock, showsButtons: false) {
                 // Apple's Lock Screen card: 380 wide, radius 22, 84 or 140 tall.
                 LiveActivityCard(status: model.status)
                     .frame(width: 380)
