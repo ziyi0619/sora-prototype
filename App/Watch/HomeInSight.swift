@@ -22,15 +22,27 @@ struct EdgeClock: View {
     /// The display's corner radius, for the sweep's geometry only (the line itself follows the
     /// container shape).
     var cornerRadius: CGFloat = 50
+    /// Draw the outline ourselves, as the display's own continuous corner, instead of on
+    /// ContainerRelativeShape (which a watch app's window doesn't give a shape).
+    var drawn = false
 
     var body: some View {
         GeometryReader { geo in
             let outline = ContainerRelativeShape().inset(by: 2.5)
             ZStack {
-                outline.stroke(trackColor, lineWidth: 3.5)
-                outline
-                    .stroke(color, style: StrokeStyle(lineWidth: due ? 4 : 3.5, lineCap: .round))
-                    .mask { Sweep(fraction: fraction, radius: cornerRadius - 2.5, inset: 2.5) }
+                if drawn {
+                    let edge = TwelveOClockOutline(cornerRadius: cornerRadius, inset: 2.5)
+                    edge.stroke(trackColor, lineWidth: 3.5)
+                    if fraction > 0.0005 {
+                        edge.trim(from: 0, to: min(fraction, 1))
+                            .stroke(color, style: StrokeStyle(lineWidth: due ? 4 : 3.5, lineCap: .round))
+                    }
+                } else {
+                    outline.stroke(trackColor, lineWidth: 3.5)
+                    outline
+                        .stroke(color, style: StrokeStyle(lineWidth: due ? 4 : 3.5, lineCap: .round))
+                        .mask { Sweep(fraction: fraction, radius: cornerRadius - 2.5, inset: 2.5) }
+                }
                 RoundedRectangle(cornerRadius: 1, style: .continuous)
                     .fill(tickColor)
                     .frame(width: 2, height: 9)
@@ -61,6 +73,40 @@ struct EdgeClock: View {
         case .commute: return Color(0x0F3D33, 0.85)
         case .coral: return Color(0x7E1A2D, 0.85)
         }
+    }
+}
+
+/// The display's outline, drawn with Apple's continuous corner, starting at the top centre and
+/// running clockwise, so `trim(from: 0, to: f)` draws f of it from the 12 o'clock tick with a round
+/// end. `cornerRadius` is the display's own (measured from the Simulator's display mask: 51.5 pt on
+/// 46 mm, 45.25 pt on 42 mm); the line runs `inset` in from it, concentric.
+struct TwelveOClockOutline: Shape {
+    var cornerRadius: CGFloat
+    var inset: CGFloat = 2.5
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: inset, dy: inset)
+        let r = min(max(cornerRadius - inset, 0), min(box.width, box.height) / 2 / 1.52866483)
+        let corners = [CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY),
+                       CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.minX, y: box.minY)]
+        var p = Path()
+        p.move(to: CGPoint(x: box.midX, y: box.minY))
+        for (i, v) in corners.enumerated() {
+            // A point of the top-right corner, relative to its vertex, turned a quarter clockwise per corner.
+            func pt(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
+                var x = a * r, y = b * r
+                for _ in 0..<i { (x, y) = (-y, x) }
+                return CGPoint(x: v.x + x, y: v.y + y)
+            }
+            p.addLine(to: pt(-1.52866483, 0))
+            p.addCurve(to: pt(-0.66993427, 0.06549600), control1: pt(-1.08849323, 0), control2: pt(-0.86840689, 0))
+            p.addLine(to: pt(-0.63149399, 0.07491100))
+            p.addCurve(to: pt(-0.07491100, 0.63149399), control1: pt(-0.37282392, 0.16905899), control2: pt(-0.16906013, 0.37282401))
+            p.addLine(to: pt(-0.06549600, 0.66993427))
+            p.addCurve(to: pt(0, 1.52866483), control1: pt(0, 0.86840701), control2: pt(0, 1.08849299))
+        }
+        p.addLine(to: CGPoint(x: box.midX, y: box.minY))
+        return p
     }
 }
 
@@ -135,21 +181,30 @@ struct EdgeSpike: View {
     enum Kind: String { case full, half, empty, due, missed, sound, held, alert }
 
     let state: Kind
-    /// "explicit": the root sets the display's shape itself (`containerShape`), in case the
-    /// system gives `ContainerRelativeShape` nothing to follow.
-    let explicitShape: Bool
+    /// How the edge gets its shape: "system", ContainerRelativeShape as the app's window gives it;
+    /// "inner", the screen's content names the display's shape with `containerShape` first;
+    /// "drawn", the outline is drawn as the display's own continuous corner.
+    let shapeMode: String
 
     init() {
         state = Kind(rawValue: UserDefaults.standard.string(forKey: "edge") ?? "full") ?? .full
-        explicitShape = UserDefaults.standard.string(forKey: "edgeShape") == "explicit"
+        shapeMode = UserDefaults.standard.string(forKey: "edgeShape") ?? "system"
     }
+
+    /// The display's corner, measured from the Simulator's display mask (a continuous corner).
+    private func displayRadius(_ width: CGFloat) -> CGFloat { width < 200 ? 45.25 : 51.5 }
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
                 let s = geo.size.width / 208
-                screen(s: s)
+                let screenView = screen(s: s, radius: displayRadius(geo.size.width))
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                if shapeMode == "inner" {
+                    screenView.containerShape(RoundedRectangle(cornerRadius: displayRadius(geo.size.width), style: .continuous))
+                } else {
+                    screenView
+                }
             }
             .ignoresSafeArea()
             .toolbar {
@@ -166,12 +221,11 @@ struct EdgeSpike: View {
                 }
             }
         }
-        .modifier(DisplayShape(explicit: explicitShape))
     }
 
     private var coral: Bool { state == .missed || state == .sound || state == .alert }
 
-    @ViewBuilder private func screen(s: CGFloat) -> some View {
+    @ViewBuilder private func screen(s: CGFloat, radius: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             LinearGradient(colors: coral ? [Color(0xFBE4EC), Color(0xF7D7E2), Color(0xF2CBD9)]
                                          : [Color(0xD9D2FB), Color(0xCFD5FA), Color(0xC6CFF6)],
@@ -189,7 +243,7 @@ struct EdgeSpike: View {
             }
             if state != .alert {
                 EdgeClock(fraction: fraction, tint: coral ? .coral : .walking, due: state == .due, held: state == .held,
-                          cornerRadius: s < 0.95 ? 45 : 50)
+                          cornerRadius: radius, drawn: shapeMode == "drawn")
             }
         }
     }
@@ -338,23 +392,6 @@ struct EdgeSpike: View {
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(Color(0xF0BCC6), lineWidth: 1))
         .position(x: x + w / 2, y: y + h / 2)
-    }
-}
-
-/// With `-edgeShape explicit`, the root names the display's shape itself, so
-/// `ContainerRelativeShape` has a radius to follow even if the system gives it none.
-private struct DisplayShape: ViewModifier {
-    var explicit: Bool
-
-    func body(content: Content) -> some View {
-        if explicit {
-            GeometryReader { geo in
-                content.containerShape(RoundedRectangle(cornerRadius: geo.size.width < 200 ? 45 : 50, style: .continuous))
-            }
-            .ignoresSafeArea()
-        } else {
-            content
-        }
     }
 }
 

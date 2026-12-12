@@ -16,7 +16,7 @@ for W in 46 42; do
   # The first launch shows nothing worth keeping; let it settle.
   xcrun simctl launch "$UDID" "$BUNDLE" -demo edge -edge full > /dev/null
   sleep 8
-  for shape in system explicit; do
+  for shape in system inner drawn; do
     for st in full half empty due missed sound held alert; do
       xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1 || true
       xcrun simctl launch "$UDID" "$BUNDLE" -demo edge -edge "$st" -edgeShape "$shape" > /dev/null
@@ -28,7 +28,7 @@ for W in 46 42; do
       fi
     done
   done
-  xcrun simctl io "$UDID" screenshot --mask=ignored "out/edge/${W}mm-explicit-alert-nomask.png" > /dev/null 2>&1 || true
+  xcrun simctl io "$UDID" screenshot --mask=ignored "out/edge/${W}mm-drawn-alert-nomask.png" > /dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1 || true
   [ "$W" = 46 ] || xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
 done
