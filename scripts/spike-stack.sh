@@ -16,6 +16,9 @@ xcrun simctl list pairs | tee out/stack/pairs.txt
 xcrun simctl install "$PHONE_UDID" "$IOSAPP"
 xcrun simctl launch "$PHONE_UDID" com.ziyi0619.sora -demo smartstack -liveActivity 1 > /dev/null
 sleep 10
+# With SORA in the background the Dynamic Island shows the Live Activity, which proves it started.
+xcrun simctl launch "$PHONE_UDID" com.apple.Preferences > /dev/null 2>&1 || true
+sleep 4
 xcrun simctl io "$PHONE_UDID" screenshot out/stack/phone.png > /dev/null 2>&1 || true
 xcrun simctl io "$WATCH46" screenshot --mask=alpha out/stack/watch-before.png > /dev/null 2>&1 || true
 ( xcodebuild test -project SORA.xcodeproj -scheme "SORA Watch" -destination "id=$WATCH46" -derivedDataPath build/dd \

@@ -4,21 +4,21 @@ import XCTest
 /// Activity there (direction B, board B10). The recorder takes the pictures while this waits.
 final class SmartStackTests: XCTestCase {
     func testOpenSmartStack() throws {
-        XCUIDevice.shared.press(.home)
+        // The watch is on its face already; pressing the crown would open the app grid instead.
         sleep(3)
-        // Turning the Digital Crown up from the watch face opens the Smart Stack.
-        XCUIDevice.shared.rotateDigitalCrown(delta: 1.0)
+        // Turning the Digital Crown from the watch face opens the Smart Stack. Try one way, then,
+        // after the recorder's pictures, the other way.
+        XCUIDevice.shared.rotateDigitalCrown(delta: -1.0)
         sleep(12)
-        let up = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        up.name = "after crown +1"
-        up.lifetime = .keepAlways
-        add(up)
-        // If that went the wrong way, try the other way.
-        XCUIDevice.shared.rotateDigitalCrown(delta: -2.0)
+        let first = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        first.name = "after crown -1"
+        first.lifetime = .keepAlways
+        add(first)
+        XCUIDevice.shared.rotateDigitalCrown(delta: 2.0)
         sleep(12)
-        let down = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        down.name = "after crown -2"
-        down.lifetime = .keepAlways
-        add(down)
+        let second = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        second.name = "after crown +2"
+        second.lifetime = .keepAlways
+        add(second)
     }
 }
