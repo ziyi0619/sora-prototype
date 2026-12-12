@@ -218,24 +218,30 @@ enum PhoneDemos {
             shot(1.2, "14.1")
             at(2.2) { m.openReport(fromUser: false) }
             shot(3.2, "14.2")
-            // Someone followed me: the 911 line, her precinct and 311 (14.3a).
-            at(4.4) { m.chooseReason("Someone followed me", fromUser: false) }
-            shot(5.4, "14.3a")
-            // Something felt unsafe: the same screen, titled for it (14.3d).
+            // Something felt unsafe (14.3d) and Harassment (14.3c) on the way; the worked example is
+            // Someone followed me, then NYC 311 (flow 14).
+            at(4.4) { m.chooseReason("Something felt unsafe", fromUser: false) }
+            shot(5.4, "14.3d")
             at(6.4) { m.reportBack(fromUser: false) }
-            at(7.2) { m.chooseReason("Something felt unsafe", fromUser: false) }
-            shot(8.2, "14.3d")
-            // Harassment adds Stop AAPI Hate last (14.3c); its row opens the consent step (14.3a2).
+            at(7.2) { m.chooseReason("Harassment", fromUser: false) }
+            shot(8.2, "14.3c")
             at(9.2) { m.reportBack(fromUser: false) }
-            at(10.0) { m.chooseReason("Harassment", fromUser: false) }
-            shot(11.0, "14.3c")
-            at(12.2) { m.chooseService("Stop AAPI Hate", site: "stopaapihate.org", fromUser: false) }
+            at(10.0) { m.chooseReason("Someone followed me", fromUser: false) }
+            shot(11.0, "14.3a")
+            at(12.2) { m.chooseService("NYC 311", site: "portal.311.nyc.gov", fromUser: false) }
             shot(13.2, "14.3a2")
             time(14.2, "10:45")
-            at(14.4) { m.copyReportDetails(service: "Stop AAPI Hate", fromUser: false) }
+            at(14.4) { m.copyReportDetails(service: "NYC 311", fromUser: false) }
             shot(15.2, "14.4")
             at(17.2) { withAnimation(Motion.text) { m.homeToast = nil } }
-            at(17.8) { d.end() }
+            // And again without copying anything: "Opening NYC 311" (14.4b).
+            at(17.8) { m.openReport(fromUser: false) }
+            at(18.6) { m.chooseReason("Someone followed me", fromUser: false) }
+            at(19.4) { m.chooseService("NYC 311", site: "portal.311.nyc.gov", fromUser: false) }
+            at(20.4) { m.continueReport(service: "NYC 311", fromUser: false) }
+            shot(21.2, "14.4b")
+            at(23.2) { withAnimation(Motion.text) { m.homeToast = nil } }
+            at(23.8) { d.end() }
 
         case "dating":
             // Flow 16: Dating & Nights Out. She leaves a bar near Broadway at 11:08 with Lia, 12 min from

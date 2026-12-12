@@ -328,6 +328,12 @@ struct MapStage: UIViewRepresentable {
             let hasWalker = map.annotations.contains { $0 === walker }
             if wantWalker && !hasWalker { map.addAnnotation(walker) }
             if !wantWalker && hasWalker { map.removeAnnotation(walker) }
+            // At her door the glass's own overlay carries her face and the faces beside it (1.2), so
+            // the map's marker fades out under it rather than doubling it.
+            if let v = map.view(for: walker) {
+                let shown: CGFloat = model.mapPreset == .door ? 0 : 1
+                if v.alpha != shown { UIView.animate(withDuration: 0.15) { v.alpha = shown } }
+            }
             let doorNow = model.lastStretch && model.progress >= 0.999
             // Open places show on her own map (Home, planning, walking), never on a viewer's map,
             // and fade at the moment she arrives.

@@ -85,8 +85,9 @@ struct WalkerScreen: View {
                     DeepGlassGround(mode: model.glassMode).transition(.opacity)
                     HomeLight(mode: model.glassMode).transition(.opacity)
                 } else {
-                    DoorFace()
-                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.45)),
+                    // Her face and the faces beside it take over from the map's marker at once.
+                    DoorFace(model: model)
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25)),
                                                 removal: .opacity.animation(.easeOut(duration: 0.2))))
                 }
                 HomeSafeGlass(model: model, settled: settled)

@@ -328,17 +328,45 @@ struct RisingGlass: View {
 
 /// Her face at the door, with a soft white halo, where her pin comes to rest (201, 470).
 struct DoorFace: View {
+    var model: WalkModel
+
     var body: some View {
+        let lifted = model.momFace == .left
+        let faces = model.circle
         ZStack {
             Circle()
                 .fill(RadialGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: 85))
                 .frame(width: 170, height: 170)
+            // Mom and Lia, 45 pt, either side of her and above the rising glass (board 1.2). At 200 ms
+            // they lift 70 pt and fade, Lia 60 ms after Mom, leaving faint rings where they walked,
+            // and they're gone before Home safe! settles.
+            ForEach(Array(faces.enumerated()), id: \.element) { i, who in
+                companion(who, lifted: lifted, delay: i == 0 ? 0 : 0.06)
+                    .offset(x: i == 0 ? -59 : 58, y: 26.5)
+            }
             Face(name: "mei", size: 54, ring: 2.5)
         }
         .position(x: 201, y: 470)
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func companion(_ who: String, lifted: Bool, delay: Double) -> some View {
+        // The 1.2 still holds the board's pose (lifted 70 pt, at 60 %); a still freezes the timeline
+        // but not the motion.
+        let pose = Launch.slowLift
+        ZStack {
+            Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1.5)
+                .frame(width: 45, height: 45)
+                .opacity(lifted ? 1 : 0)
+                .animation(pose ? nil : .easeOut(duration: 0.3).delay(delay), value: lifted)
+            Face(name: who, size: 40, ring: 2.5)
+                .offset(y: lifted ? -70 : 0)
+                .animation(pose ? nil : .easeOut(duration: 0.35).delay(delay), value: lifted)
+                .opacity(lifted ? (pose ? 0.6 : 0) : 1)
+                .animation(pose ? nil : .easeIn(duration: 0.55).delay(delay), value: lifted)
+        }
     }
 }
 
