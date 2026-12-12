@@ -198,15 +198,15 @@ enum PhoneDemos {
                 m.helpRaised = true; m.progress = 1; m.arrival = .folded; m.screen = .homeSafe
                 m.homeTextShown = true; m.doorSheet = true; m.momFace = .left; m.liaFace = .left
             }
-            time(0, "10:42")
+            time(0, "10:44")
             shot(1.2, "14.1")
-            time(2.0, "10:44")
             at(2.2) { m.openReport(fromUser: false) }
             shot(3.2, "14.2")
             at(4.4) { m.chooseReason("Someone followed me", fromUser: false) }
             shot(5.4, "14.3a")
             at(6.6) { m.chooseService("Stop AAPI Hate", site: "stopaapihate.org", fromUser: false) }
             shot(7.6, "14.3a2")
+            time(8.6, "10:45")
             at(8.8) { m.copyReportDetails(site: "stopaapihate.org", fromUser: false) }
             shot(9.6, "14.4")
             at(11.6) { withAnimation(Motion.text) { m.homeToast = nil } }
@@ -247,6 +247,21 @@ enum PhoneDemos {
             at(14.1) { m.showHomeSafe() }
             shot(15.2, "16.4")
             at(16.6) { d.end() }
+
+        case "signal":
+            // 4.3c: she held for help while the signal dropped. Alert sent appears only once delivery
+            // is confirmed, about 3 s later (4.4).
+            at(0) {
+                walking1034(); m.words = .none
+                m.lastShared = "10:34"; m.helpAt = "10:34"
+                m.helpUnconfirmed = true; m.helpRaised = true
+                m.help = .sent
+            }
+            time(0, "10:34")
+            shot(1.2, "4.3c")
+            at(3.0) { m.confirmDelivery() }
+            shot(4.0, "4.4")
+            at(5.4) { d.end() }
 
         case "circle-walk":
             // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
@@ -415,7 +430,7 @@ enum PhoneDemos {
             time(3.0, "10:35")
             // M4.2: she's OK; the card fades as the pill says so.
             at(3.2) { m.resolveCard(); m.eta = "7 min"; m.flashPillNote("Mei says she's OK") }
-            shot(3.6, "M4.2")
+            shot(4.0, "M4.2")
             at(6.2) { m.clearPillNote() }
             at(7.0) { d.end() }
         case "mom-checkin":
@@ -425,6 +440,16 @@ enum PhoneDemos {
             shot(1.6, "M5.1")
             at(3.8) { m.clearPillNote() }
             at(4.6) { d.end() }
+        case "mom-signal":
+            // M4.1c: her location stopped updating. No alert card, no Call 911: none has reached Mom.
+            at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .none; m.locationStale = true; m.lastShared = "10:34" }
+            time(0, "10:34")
+            shot(1.2, "M4.1c")
+            // The alert gets through: M4.1.
+            at(3.0) { m.locationBack(withAlert: .help) }
+            shot(4.0, "M4.1")
+            at(5.4) { d.end() }
+
         case "mom-missed":
             // M6.1 at 10:36: Call Mei only.
             at(0) { m.screen = .watching; m.eta = "6 min"; m.miles = "0.3 mi"; m.card = .missed; Haptic.warning() }
@@ -436,7 +461,7 @@ enum PhoneDemos {
             shot(3.8, "M6.1b")
             // M6.2: she checked in; the card fades.
             at(5.2) { m.resolveCard(); m.flashPillNote("Mei checked in") }
-            shot(5.6, "M6.2")
+            shot(6.0, "M6.2")
             at(8.2) { m.clearPillNote() }
             at(9.0) { d.end() }
         case "mom-arrival":

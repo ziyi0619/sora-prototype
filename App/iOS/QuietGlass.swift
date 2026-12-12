@@ -544,7 +544,7 @@ struct ReportSheet: View {
                 Text("\(model.helpAt) PM · Amsterdam Ave at W 80th St").textStyle(.bodyMedium, Ink.navy)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 16)
+            .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
             .accessibilityElement(children: .combine)

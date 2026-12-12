@@ -16,8 +16,12 @@ final class MomModel: MapDriving {
     var routeDrawn: Double = 0
     var arriving = false
     var card: Card = .none
-    /// She's OK: the card fades as the pill says so (M4.2, M6.2).
-    var cardFading = false
+    /// Once an alert has reached Mom, her sheet holds only the calls for the rest of the walk.
+    var alertSeen = false
+    /// Mei's location stopped updating (M4.1c): the pill says when it was last shared, her pin
+    /// keeps 60 % of its colour with a clock badge, and the route ahead dashes.
+    var locationStale = false
+    var lastShared = "10:34"
     var pillTitle = "Mei · 13 min · home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
@@ -49,7 +53,7 @@ final class MomModel: MapDriving {
     var showsRoute: Bool { true }
     var stretchFrom: Double = 0.849
     func face(_ who: String) -> FaceStage { .landed }
-    var noSignal: Bool { false }
+    var noSignal: Bool { locationStale }
     @ObservationIgnored private let glider = Glide()
     /// Mei's pin glides home and the route ahead retracts into it.
     func glide(to target: Double, duration: Double) {
@@ -113,16 +117,20 @@ final class MomModel: MapDriving {
     /// 10:38, two minutes and no answer: Call 911 joins Call Mei.
     func escalateCard() {
         Haptic.warning()
-        withAnimation(.easeOut(duration: 0.3)) { card = .missedLong; cardFading = false }
+        withAnimation(.easeOut(duration: 0.3)) { card = .missedLong }
     }
 
-    /// She's OK: the card fades and rises 20 pt, and the sheet goes back to Call and Send love.
+    /// She's OK: the coral card fades out over 300 ms, ease-in, and the pill carries the moment.
+    /// Call Mei and Send love stay below.
     func resolveCard() {
-        withAnimation(.easeOut(duration: 0.6)) { cardFading = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-            guard let self, self.cardFading else { return }
-            withAnimation(.easeOut(duration: 0.3)) { self.card = .none; self.cardFading = false }
-        }
+        alertSeen = true
+        withAnimation(.easeIn(duration: 0.3)) { card = .none }
+    }
+
+    /// M4.1c to M4.1: her location updates again, and the alert reaches Mom.
+    func locationBack(withAlert alert: Card) {
+        Haptic.warning()
+        withAnimation(.easeOut(duration: 0.3)) { locationStale = false; card = alert }
     }
 
     func openWalk(fromUser: Bool = true) {
@@ -158,12 +166,11 @@ struct MomScreen: View {
                 .accessibilityLabel("Map of Mei's walk home")
 
             VStack(alignment: .leading, spacing: 20) {
-                StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName), note: model.pillNote)
+                StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName),
+                           note: model.locationStale ? "Location not updating" : model.pillNote,
+                           titleOverride: model.locationStale ? "Last shared at \(model.lastShared)" : nil)
                 if model.card != .none {
-                    alertCard
-                        .opacity(model.cardFading ? 0.45 : 1)
-                        .offset(y: model.cardFading ? -20 : 0)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    alertCard.transition(.opacity)
                 }
             }
             .padding(.horizontal, 16)
@@ -183,11 +190,11 @@ struct MomScreen: View {
             // An alert shows one coral Call in their place.
             VStack {
                 Spacer()
-                // While an alert is up the sheet holds only the calls: no live-looking minutes, since
-                // her last shared spot may be old.
-                FloatingSheet(grabber: false, topPadding: 21, height: actions == .love ? 182 : 96) {
+                // Once an alert has reached her, or while her location isn't updating, the sheet holds
+                // only the calls: no minutes that could look live.
+                FloatingSheet(grabber: false, topPadding: 21, height: quietSheet ? 96 : 182) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if actions == .love {
+                        if !quietSheet {
                             ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
                                 .transition(.opacity)
                         }
@@ -209,6 +216,15 @@ struct MomScreen: View {
                                     simulateCall(model.watchedName)
                                 }
                                 .transition(.opacity)
+                            case .stale:
+                                // M4.1c: no alert has reached her yet, so no Call 911.
+                                HStack(spacing: 12) {
+                                    PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
+                                                  hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
+                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
+                                        .frame(width: 132)
+                                }
+                                .transition(.opacity)
                             case .love:
                                 HStack(spacing: 12) {
                                     QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
@@ -223,7 +239,7 @@ struct MomScreen: View {
                         .animation(Motion.content, value: actions)
                     }
                 }
-                .animation(Motion.sheet, value: actions)
+                .animation(Motion.sheet, value: quietSheet)
                 .padding(.horizontal, 16).padding(.bottom, 16)
             }
             .ignoresSafeArea()
@@ -233,14 +249,16 @@ struct MomScreen: View {
             Button("Cancel", role: .cancel) {}
             Button("Call") { simulateCall("911") }
         } message: {
-            Text("Calls your local emergency number. In this prototype, nothing is dialled.")
+            Text("Calls your local emergency number. In this prototype, nothing is dialed.")
         }
     }
 
-    private enum Actions: Equatable { case callBoth, callWatched, love }
+    private enum Actions: Equatable { case callBoth, callWatched, love, stale }
+
+    private var quietSheet: Bool { model.card != .none || model.alertSeen || model.locationStale }
 
     private var actions: Actions {
-        if model.cardFading { return .love }
+        if model.locationStale && model.card == .none { return .stale }
         switch model.card {
         case .help, .missedLong: return .callBoth
         case .missed: return .callWatched
@@ -268,13 +286,22 @@ struct MomScreen: View {
         }
     }
 
-    /// The alert card (M4.1, M6.1, M6.1b): what happened, then her last shared spot in 24 pt bold.
+    private var updatedAt: String {
+        switch model.card {
+        case .help: return "10:34"
+        case .missedLong: return "10:38"
+        default: return "10:36"
+        }
+    }
+
+    /// The alert card (M4.1, M6.1, M6.1b): what happened, when her spot last updated, and the spot in 24 pt bold.
     private var alertCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(cardTitle)
                 .textStyle(.button, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Last shared at \(model.card == .help ? "10:34" : "10:36")")
+            // Live: when her spot last updated. "Last shared at …" is only for a location that stopped.
+            Text("Updated \(updatedAt)")
                 .textStyle(.alertSpotLabel, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Amsterdam Ave at W 80th St")
@@ -387,7 +414,7 @@ struct MomLockScreen: View {
 }
 
 extension TextStyle {
-    /// "Last shared at 10:36", prominent, above the spot itself on Mom's alert card.
-    static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
+    /// "Updated 10:34", 16 pt semibold, above the spot itself on Mom's alert card.
+    static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 16, lineHeight: 22, tracking: 0, relativeTo: .callout)
     static let alertSpot = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)
 }

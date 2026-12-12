@@ -386,7 +386,7 @@ struct MessageBlock: View {
             HStack(alignment: .bottom, spacing: 10) {
                 Face(name: "mom", size: 32, ring: 2, ringColor: theme.midnight ? Color(0x2A3450) : .white, shadow: false)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Mom · just now").textStyle(.meta, theme.meta)
+                    Text("Mom · just now").textStyle(.meta, theme.midnight ? theme.meta : Color(0x5A6180))
                     Text("I'm with you 💜").textStyle(.body, theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }

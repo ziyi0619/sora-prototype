@@ -155,13 +155,15 @@ struct StatusPill: View {
     var theme: Theme = .day
     /// On a viewer's map an event changes the subtitle in place ("Mei checked in"), for 3 s.
     var note: String? = nil
+    /// When her location stops updating, the viewer's pill says when it was last shared (M4.1c).
+    var titleOverride: String? = nil
 
     var body: some View {
         let night = theme.midnight
         HStack(spacing: 10) {
             lead
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
+                Text(titleOverride ?? title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
                 Text(note ?? subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -252,8 +254,7 @@ struct WalkerPin: View {
         Image(photo).resizable().scaledToFill()
             .frame(width: d - 6, height: d - 6)
             .clipShape(Circle())
-            .saturation(noSignal ? 0 : 1)
-            .opacity(noSignal ? 0.85 : 1)
+            .saturation(noSignal ? 0.6 : 1)
             .padding(3)
             .background(Circle().fill(.white))
             .floatShadow()

@@ -89,6 +89,9 @@ final class WalkModel {
     /// Done on Home safe goes back to Home; the app's root sets this.
     @ObservationIgnored var onDone: (() -> Void)?
     var signalLost = false
+    /// 4.3c: her alert is out but its delivery isn't confirmed yet. The sheet says "Couldn't confirm
+    /// delivery", and the turn card shows no signal. Alert sent appears only once it's confirmed.
+    var helpUnconfirmed = false
     var lastShared = "11:46"
     var fromLabel = "72 St"
     var placesNote = "9 places open"
@@ -165,7 +168,7 @@ final class WalkModel {
     enum StatusRow: Equatable { case sharing, opened(String), noSignal(lastShared: String), backOnline }
 
     var statusRow: StatusRow {
-        if signalLost { return .noSignal(lastShared: lastShared) }
+        if signalLost || helpUnconfirmed { return .noSignal(lastShared: lastShared) }
         switch statusEvent {
         case .opened(let who)?: return .opened(who)
         case .backOnline?: return .backOnline
@@ -451,6 +454,12 @@ final class WalkModel {
     func clearStatus() { withAnimation(.easeOut(duration: 0.2)) { statusEvent = nil } }
 
     /// The signal is back: the row says "Back online · Sharing resumed" for 3 s, then who can see her.
+    /// 4.3c to 4.4: delivery is confirmed. Alert sent appears, with one tap.
+    func confirmDelivery() {
+        Haptic.tick()
+        withAnimation(Motion.text) { helpUnconfirmed = false }
+    }
+
     func signalBack() {
         withAnimation(.easeOut(duration: 0.2)) { signalLost = false }
         flashStatus(.backOnline)

@@ -292,7 +292,7 @@ struct WalkerScreen: View {
             .contrastEdge(Capsule())
         }
         .buttonStyle(Pressable())
-        .accessibilityHint("Shows a pretend incoming call from Lia. Nothing is dialled.")
+        .accessibilityHint("Shows a pretend incoming call from Lia. Nothing is dialed.")
     }
 
     @ViewBuilder private var sheetMiddle: some View {
@@ -336,9 +336,11 @@ struct HelpContent: View {
         Group {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
-                    let title = model.help == .cancelAsk || model.help == .faceID ? "Cancel the alert?" : (model.help == .sending ? "Sending alert" : "Alert sent")
+                    let title = model.help == .cancelAsk || model.help == .faceID ? "Cancel the alert?"
+                        : (model.help == .sending ? "Sending alert" : (model.helpUnconfirmed ? "Couldn't confirm delivery" : "Alert sent"))
                     ZStack(alignment: .leading) {
-                        Text(title).textStyle(.title, Ink.coralDeep)
+                        // "Couldn't confirm delivery" is smaller, so it fits on one line beside the ring (4.3c).
+                        Text(title).textStyle(title == "Couldn't confirm delivery" ? .unconfirmedTitle : .title, Ink.coralDeep)
                             .fixedSize(horizontal: false, vertical: true)
                             .id(title)
                             .transition(.textBlock)
@@ -349,7 +351,8 @@ struct HelpContent: View {
                 }
                 .frame(minHeight: 64)
                 // If Face ID doesn't match, the alert stays on and this line says so (4.5b).
-                let line = model.help == .faceIDFailed ? "Face ID didn't match · Alert still on" : "To \(model.circleNames) at \(model.helpAt)"
+                let line = model.help == .faceIDFailed ? "Face ID didn't match · Alert still on"
+                    : (model.helpUnconfirmed ? "Trying again · Last shared at \(model.lastShared)" : "To \(model.circleNames) at \(model.helpAt)")
                 ZStack(alignment: .leading) {
                     Text(line)
                         .textStyle(.metaTight, Ink.coralDeep)
@@ -474,4 +477,9 @@ struct WarmUp: View {
         .position(x: 201, y: 437)
         .ignoresSafeArea()
     }
+}
+
+extension TextStyle {
+    /// "Couldn't confirm delivery": one line beside the ring (4.3c).
+    static let unconfirmedTitle = TextStyle(manrope: true, size: 20, lineHeight: 26, tracking: -0.3, relativeTo: .title3)
 }
