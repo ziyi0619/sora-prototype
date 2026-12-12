@@ -209,43 +209,16 @@ struct MomScreen: View {
                         }
                         Spacer(minLength: 0)
                         // Her circle can call for her: Call 911 leads from the start of a help alert and
-                        // after two minutes with no answer; a missed check-in starts with Call Mei.
-                        ZStack {
-                            switch actions {
-                            case .callBoth:
-                                HStack(spacing: 12) {
-                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
-                                        .frame(width: 132)
-                                    PrimaryButton(title: callLabel("911"), fill: Ink.coral,
-                                                  hint: "Asks first, then calls your local emergency number.") { confirm911 = true }
-                                }
-                                .transition(.opacity)
-                            case .callWatched:
-                                PrimaryButton(title: callLabel(model.watchedName), fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {
-                                    simulateCall(model.watchedName)
-                                }
-                                .transition(.opacity)
-                            case .stale:
-                                // M4.1c: no alert has reached her yet, so no Call 911.
-                                HStack(spacing: 12) {
-                                    PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
-                                                  hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
-                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
-                                        .frame(width: 132)
-                                }
-                                .transition(.opacity)
-                            case .love:
-                                HStack(spacing: 12) {
-                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
-                                        .frame(width: 132)
-                                    PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
-                                                  hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
-                                        .animation(.easeOut(duration: 0.2), value: model.loveSent)
-                                }
-                                .transition(.opacity)
+                        // after two minutes with no answer; a missed check-in starts with Call Mei. Each
+                        // button keeps its identity, so when an alert arrives Call Mei slides left as
+                        // Call 911 slides in on the right, on the sheet's spring.
+                        HStack(spacing: 12) {
+                            ForEach(row, id: \.self) { b in
+                                momButton(b)
+                                    .transition(b == .call911 ? .move(edge: .trailing).combined(with: .opacity) : .opacity)
                             }
                         }
-                        .animation(Motion.content, value: actions)
+                        .animation(Motion.sheet, value: actions)
                     }
                 }
                 .animation(Motion.sheet, value: quietSheet)
@@ -263,6 +236,39 @@ struct MomScreen: View {
     }
 
     private enum Actions: Equatable { case callBoth, callWatched, love, stale }
+    private enum MomButton: Hashable { case callWatched, call911, love }
+
+    /// Each state's row, left to right, as the boards draw it. During an alert the right-hand slot
+    /// holds Call 911; before one reaches her (M4.1c) it holds Call Mei.
+    private var row: [MomButton] {
+        switch actions {
+        case .callBoth: return [.callWatched, .call911]
+        case .callWatched: return [.callWatched]
+        case .stale: return [.love, .callWatched]
+        case .love: return [.callWatched, .love]
+        }
+    }
+
+    @ViewBuilder private func momButton(_ b: MomButton) -> some View {
+        switch b {
+        case .callWatched:
+            if actions == .callWatched {
+                PrimaryButton(title: callLabel(model.watchedName), fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {
+                    simulateCall(model.watchedName)
+                }
+            } else {
+                QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
+                    .frame(width: 132)
+            }
+        case .call911:
+            PrimaryButton(title: callLabel("911"), fill: Ink.coral,
+                          hint: "Asks first, then calls your local emergency number.") { confirm911 = true }
+        case .love:
+            PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
+                          hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
+                .animation(.easeOut(duration: 0.2), value: model.loveSent)
+        }
+    }
 
     private var quietSheet: Bool { model.card != .none || model.alertSeen || model.locationStale }
 

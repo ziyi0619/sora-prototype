@@ -498,7 +498,7 @@ enum PhoneDemos {
             at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .none; m.locationStale = true; m.lastShared = "10:34" }
             time(0, "10:34")
             shot(1.2, "M4.1c")
-            // The alert gets through: M4.1.
+            // The alert gets through: M4.1. Call Mei slides left as Call 911 slides in on the right.
             at(3.0) { m.locationBack(withAlert: .help) }
             shot(4.0, "M4.1")
             at(5.4) { d.end() }

@@ -22,12 +22,14 @@ struct PickSheet: View {
                         .accessibilityHint("Pick another place to walk to.")
                 }
                 .padding(.top, 15)
+                // Both tiles take the taller one's height, so their titles stay aligned when a note wraps.
                 HStack(alignment: .top, spacing: 10) {
                     routeTile(selected: true, time: "13 min", via: Route.via, icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
                         .frame(width: 173)
                     routeTile(selected: false, time: Route.altTime, via: Route.altVia, icon: .museum, note: "Quiet by the museum", noteColor: Ink.body)
                         .frame(width: 171)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 18)
                 Text("Who walks with you").textStyle(.pillTitle, Ink.navy).padding(.top, 18)
                 HStack(spacing: 18) {
@@ -90,7 +92,7 @@ struct PickSheet: View {
         }
         .padding(.horizontal, selected ? 16 : 14)
         .padding(.vertical, selected ? 16 : 14)
-        .frame(minHeight: 100, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
         .background {
             let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
             if selected {
