@@ -212,8 +212,8 @@ pass() { # udid bundle demo name video|stills first-time
             status_wait
             # The bar can draw a beat after simctl returns: give it time before the picture.
             sleep 0.5
-            xcrun simctl io "$udid" screenshot --mask=ignored "$dir/screens/$value.png" > /dev/null 2>&1 \
-              && echo "  shot $value" || echo "  shot $value FAILED"
+            xcrun simctl io "$udid" screenshot --mask=ignored "$dir/screens/$value${SHOT_SUFFIX:-}.png" > /dev/null 2>&1 \
+              && echo "  shot $value${SHOT_SUFFIX:-}" || echo "  shot $value${SHOT_SUFFIX:-} FAILED"
             touch "$docs/ack-$value" ;;
           end) ended=1 ;;
         esac
@@ -358,51 +358,68 @@ fi
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 xcrun simctl shutdown "$PHONE_UDID" || true
 
-# ---------- Apple Watch ----------
-STATUS_OK=1
-mac_clock_on
-mac_time "10:34"
-echo "Booting $WATCH_NAME ($WATCH_OS) $WATCH_UDID"
-boot "$WATCH_UDID"
-xcrun simctl install "$WATCH_UDID" "$WATCH_APP"
-xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null
-sleep 12
-xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+# ---------- Apple Watch: 46 mm, then the same demos on 42 mm ----------
+# Watch C, "Quiet glass". Stills are named after the board crops (watch-<name>.png); the 42 mm
+# pass writes to out/watch42-*/ and adds -42 to every still, so the two sizes never collide.
+watch_pass() { # udid label still-suffix
+  local udid=$1 label=$2 suffix=$3 prefix=watch
+  [ -n "$suffix" ] && prefix=watch42
+  WATCH_UDID=$udid   # mac_time nudges this watch to redraw its clock
+  SHOT_SUFFIX=$suffix
+  STATUS_OK=1
+  mac_time "10:34"
+  echo "Booting $label $udid"
+  boot "$udid"
+  xcrun simctl install "$udid" "$WATCH_APP"
+  xcrun simctl launch "$udid" "$WATCH_BUNDLE" > /dev/null
+  sleep 12
+  xcrun simctl terminate "$udid" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
 
-demo "$WATCH_UDID" "$WATCH_BUNDLE" walking watch-walking "10:34"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" checkin watch-checkin "10:35"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" missed watch-missed "10:36"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" help watch-help "10:34"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" arrival watch-arrival "10:42"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" commute watch-commute "6:28"
-demo "$WATCH_UDID" "$WATCH_BUNDLE" night watch-night "10:34"
+  demo "$udid" "$WATCH_BUNDLE" walking "$prefix-walking" "10:34"
+  demo "$udid" "$WATCH_BUNDLE" checkin "$prefix-checkin" "10:35"
+  demo "$udid" "$WATCH_BUNDLE" missed "$prefix-missed" "10:36"
+  demo "$udid" "$WATCH_BUNDLE" help "$prefix-help" "10:34"
+  demo "$udid" "$WATCH_BUNDLE" arrival "$prefix-arrival" "10:42"
+  demo "$udid" "$WATCH_BUNDLE" arrival-rm "$prefix-arrival-rm" "10:42"
+  demo "$udid" "$WATCH_BUNDLE" commute "$prefix-commute" "10:34"
+  demo "$udid" "$WATCH_BUNDLE" night "$prefix-night" "10:34"
 
-# Larger text on the watch (8.1L, 8.4L): the Simulator's own text size setting when simctl can set
-# it on watchOS, otherwise the same preferred size passed at launch. The method used is logged.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" watch-a11y "* ]]; then
-  echo "== watch larger text"
-  mkdir -p out/watch-a11y/screens
-  if xcrun simctl ui "$WATCH_UDID" content_size accessibility-large; then
-    WAX=simctl; WAX_ARGS=()
-    echo "watch larger text: set with simctl ui content_size accessibility-large" | tee out/watch-a11y/method.txt
-  else
-    WAX=launch; WAX_ARGS=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL)
-    echo "watch larger text: simctl could not set it on watchOS; passed UICTContentSizeCategoryAccessibilityL at launch" | tee out/watch-a11y/method.txt
+  # Larger Text (C14 to C16): the Simulator's own text size setting when simctl can set it on
+  # watchOS, otherwise the same preferred size passed at launch. The method used is logged.
+  if [ -z "$ONLY" ] || [[ " $ONLY " == *" watch-a11y "* ]]; then
+    echo "== watch larger text ($label)"
+    mkdir -p "out/$prefix-a11y/screens"
+    local wax wax_args=()
+    if xcrun simctl ui "$udid" content_size accessibility-large; then
+      wax=simctl
+      echo "watch larger text: set with simctl ui content_size accessibility-large" | tee "out/$prefix-a11y/method.txt"
+    else
+      wax=launch; wax_args=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL)
+      echo "watch larger text: simctl could not set it on watchOS; passed UICTContentSizeCategoryAccessibilityL at launch" | tee "out/$prefix-a11y/method.txt"
+    fi
+    local spec name demo seek clock
+    for spec in "watch-larger-walking walking 1.3 10:34" "watch-larger-due checkin 2.4 10:35" "watch-larger-missed missed 1.3 10:36"; do
+      read -r name demo seek clock <<< "$spec"
+      xcrun simctl terminate "$udid" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+      mac_time "$clock"
+      xcrun simctl launch "$udid" "$WATCH_BUNDLE" -demo "$demo" -seek "$seek" ${wax_args[@]+"${wax_args[@]}"} > /dev/null
+      sleep 6
+      xcrun simctl io "$udid" screenshot --mask=ignored "out/$prefix-a11y/screens/$name$suffix.png" > /dev/null 2>&1 \
+        && echo "  shot $prefix-a11y/$name$suffix" || echo "  shot $prefix-a11y/$name$suffix FAILED"
+    done
+    if [ "$wax" = simctl ]; then xcrun simctl ui "$udid" content_size large || true; fi
   fi
-  watch_ax_shot() { # name demo seek time
-    xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
-    mac_time "$4"
-    xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" -demo "$2" -seek "$3" ${WAX_ARGS[@]+"${WAX_ARGS[@]}"} > /dev/null
-    sleep 6
-    xcrun simctl io "$WATCH_UDID" screenshot "out/watch-a11y/screens/$1.png" > /dev/null 2>&1 \
-      && echo "  shot watch-a11y/$1" || echo "  shot watch-a11y/$1 FAILED"
-  }
-  watch_ax_shot watch-8.1L walking 1.3 "10:34"
-  watch_ax_shot watch-8.4L checkin 1.3 "10:35"
-  if [ "$WAX" = simctl ]; then xcrun simctl ui "$WATCH_UDID" content_size large || true; fi
-  xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+  xcrun simctl terminate "$udid" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
+  xcrun simctl shutdown "$udid" || true
+  SHOT_SUFFIX=""
+}
+mac_clock_on
+watch_pass "$WATCH_UDID" "$WATCH_NAME ($WATCH_OS)" ""
+if [ -n "${WATCH42_UDID:-}" ]; then
+  watch_pass "$WATCH42_UDID" "${WATCH42_NAME:-42 mm watch} ($WATCH_OS)" "-42"
+else
+  echo "(no 42 mm watch simulator: skipping the 42 mm pass)"
 fi
-xcrun simctl shutdown "$WATCH_UDID" || true
 mac_clock_off
 
 echo "Screens:"
