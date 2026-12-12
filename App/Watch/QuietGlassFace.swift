@@ -583,13 +583,13 @@ struct QuietGlassFace: View {
         ZStack(alignment: .topLeading) {
             Face(name: "mom", size: 26 * g.k, ring: 2, shadow: false)
                 .offset(x: g.inkLeft, y: 50 * g.k)
-            Text("I'm with you 💜 Text me when you're home.")
+            Text("I'm with you 💜")
                 .font(QType.dm(g.homeSize, .medium))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: g.w - g.inkLeft - 52 * g.k, alignment: .leading)
                 .offset(x: g.inkLeft + 38 * g.k, y: 48 * g.k)
-                .accessibilityLabel("Mom: I'm with you. Text me when you're home.")
+                .accessibilityLabel("Mom: I'm with you.")
             Button { model.sendReply() } label: {
                 Text(model.replySent ? "Sent" : "Almost home")
                     .font(QType.rounded(g.slotLabel, .semibold))

@@ -183,9 +183,14 @@ struct MomScreen: View {
             // An alert shows one coral Call in their place.
             VStack {
                 Spacer()
-                FloatingSheet(grabber: false, topPadding: 21, height: 182) {
+                // While an alert is up the sheet holds only the calls: no live-looking minutes, since
+                // her last shared spot may be old.
+                FloatingSheet(grabber: false, topPadding: 21, height: actions == .love ? 182 : 96) {
                     VStack(alignment: .leading, spacing: 0) {
-                        ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
+                        if actions == .love {
+                            ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
+                                .transition(.opacity)
+                        }
                         Spacer(minLength: 0)
                         // Her circle can call for her: Call 911 leads from the start of a help alert and
                         // after two minutes with no answer; a missed check-in starts with Call Mei.
@@ -218,6 +223,7 @@ struct MomScreen: View {
                         .animation(Motion.content, value: actions)
                     }
                 }
+                .animation(Motion.sheet, value: actions)
                 .padding(.horizontal, 16).padding(.bottom, 16)
             }
             .ignoresSafeArea()
@@ -268,7 +274,7 @@ struct MomScreen: View {
             Text(cardTitle)
                 .textStyle(.button, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Last shared spot · \(model.card == .help ? "10:34" : "10:36")")
+            Text("Last shared at \(model.card == .help ? "10:34" : "10:36")")
                 .textStyle(.alertSpotLabel, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Amsterdam Ave at W 80th St")
@@ -381,7 +387,7 @@ struct MomLockScreen: View {
 }
 
 extension TextStyle {
-    /// "Last shared spot · 10:34" and the spot itself, on Mom's alert card.
-    static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    /// "Last shared at 10:36", prominent, above the spot itself on Mom's alert card.
+    static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
     static let alertSpot = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)
 }
