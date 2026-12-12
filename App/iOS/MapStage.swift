@@ -337,10 +337,10 @@ struct MapStage: UIViewRepresentable {
             let anchors = preset.anchors
             let a = anchors.a, b = anchors.b
             var sA = anchors.sa, sB = anchors.sb
-            let dy = shift(preset, fittedClear)
-            appliedShift = dy
-            sA.y += dy
-            sB.y += dy
+            let lift = shift(preset, fittedClear)
+            appliedShift = lift
+            sA.y += lift
+            sB.y += lift
             let mA = MKMapPoint(a), mB = MKMapPoint(b)
             let vm = CGVector(dx: mB.x - mA.x, dy: mB.y - mA.y)
             let vs = CGVector(dx: sB.x - sA.x, dy: sB.y - sA.y)
