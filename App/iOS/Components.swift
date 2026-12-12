@@ -217,8 +217,9 @@ struct TurnPill: View {
                 .overlay {
                     if drawnIcon {
                         Icon(name: .turn, size: 24, color: .white, lineWidth: 1.8)
+                            .scaleEffect(x: street.hasPrefix("Left") ? -1 : 1, y: 1)
                     } else {
-                        Image(systemName: home ? "house.fill" : "arrow.turn.up.right")
+                        Image(systemName: home ? "house.fill" : (street.hasPrefix("Left") ? "arrow.turn.up.left" : "arrow.turn.up.right"))
                             .font(.system(size: 21, weight: .bold))
                             .foregroundStyle(theme.midnight ? Ink.navy : .white)
                     }
@@ -335,6 +336,8 @@ struct FloatingSheet<Content: View>: View {
     var topPadding: CGFloat = 25
     /// A fixed height lets the sheet spring between states while its content crossfades.
     var height: CGFloat? = nil
+    /// A mode's own sheet colour (Dating & Nights Out's rose); coral still wins.
+    var tint: Color? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -350,7 +353,7 @@ struct FloatingSheet<Content: View>: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height, alignment: .top)
-        .glass(SheetShape(), fill: coral ? Ink.coralSheet : theme.sheetFill,
+        .glass(SheetShape(), fill: coral ? Ink.coralSheet : (tint ?? theme.sheetFill),
                edgeTop: coral ? Color.white.opacity(0.8) : (theme.midnight ? Color.white.opacity(0.16) : Color.white.opacity(0.7)),
                edgeBottom: coral ? Ink.coral.opacity(0.12) : (theme.midnight ? Color.white.opacity(0.04) : Color(0x1B2A5E, 0.06)))
     }

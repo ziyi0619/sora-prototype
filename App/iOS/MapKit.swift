@@ -53,7 +53,9 @@ struct TurnStatusCard: View {
                         Icon(name: .house, size: 22, color: night ? Ink.navy : .white, cut: night ? Ink.midAccent : Ink.navy,
                              filled: true, lineWidth: 1.6)
                     } else {
+                        // A left turn is the right-turn glyph mirrored: the arrow always matches its words.
                         Icon(name: .turn, size: 24, color: night ? Ink.navy : .white, lineWidth: 1.75)
+                            .scaleEffect(x: street.hasPrefix("Left") ? -1 : 1, y: 1)
                     }
                 }
             VStack(alignment: .leading, spacing: 0) {
@@ -299,12 +301,17 @@ struct HomeMarkerKit: View {
 struct PlaceChipKit: View {
     var name: String
     var theme: Theme = .day
+    /// A shop (Pharmacy, Bodega): the store glyph on a pale blue disc. Food keeps the fork.
+    var store = false
 
     var body: some View {
         let night = theme.midnight
         HStack(spacing: 6) {
-            Circle().fill(night ? Color(0x24304F) : Color(0xFCEBDD)).frame(width: 20, height: 20)
-                .overlay(Icon(name: .fork, size: 12, color: night ? Color(0xF2C9A0) : Color(0xB5651D), lineWidth: 1.3))
+            Circle().fill(store ? (night ? Color(0x1F2A4D) : Color(0xE4ECFB)) : (night ? Color(0x24304F) : Color(0xFCEBDD)))
+                .frame(width: 20, height: 20)
+                .overlay(Icon(name: store ? .store : .fork, size: 12,
+                              color: store ? (night ? Color(0xAFC3FF) : Color(0x4558BF)) : (night ? Color(0xF2C9A0) : Color(0xB5651D)),
+                              lineWidth: 1.3))
             Text(name).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
         }
         .padding(.leading, 4)

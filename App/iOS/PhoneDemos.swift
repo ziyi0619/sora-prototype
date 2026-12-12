@@ -46,9 +46,11 @@ enum PhoneDemos {
                 shot(7.0, "1.4")
                 at(8.6) { d.end() }
             } else {
-                at(3.4) { m.circleLetsGo() }        // 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart; success haptic
-                at(3.8) { m.foldIntoCard() }        // 600 ms: the glass has risen
-                shot(3.95, "1.2")                   // the pill at the top, deep glass over the map, her face at home
+                // 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart; success haptic. A still freezes the
+                // timeline but not the motion, so for the 1.2 still the lift runs slowly and is caught mid-way.
+                at(3.4) { if Launch.takesStills { Launch.slowLift = true }; m.circleLetsGo() }
+                shot(3.5, "1.2")                    // about 300 ms in: the pill at the top, the glass rising, faces lifting
+                at(3.8) { Launch.slowLift = false; m.foldIntoCard() }   // 600 ms: the glass has risen
                 at(4.2) { m.showHomeSafe() }        // Home safe! settles last: 300 ms, a 6 pt rise
                 shot(5.0, "1.3")
                 at(6.4) { m.heartArrives() }        // one heart rises over 1.2 s
@@ -152,14 +154,16 @@ enum PhoneDemos {
             at(13.8) { d.end() }
 
         case "commute":
-            // Flow 10: the late-shift walk from the bus stop, Mom only, Commute's mint.
+            // Flow 10: the late-shift walk home from the bus stop on Central Park West at W 74th St, Mom
+            // only, in Commute's mint. Every clock and ETA runs from 11:40 to 11:53.
             at(0) {
                 m.commute = true; m.circle = ["mom"]; m.pickedMom = true; m.pickedLia = false
-                m.fromLabel = "Elm St stop"; m.placesNote = "6 places open"; m.homeSafeTime = "11:53 PM"
+                m.fromLabel = "W 74 St stop"; m.placesNote = "6 places open"; m.homeSafeTime = "11:53 PM"
+                m.walkMinutes = "13 min"
                 m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
                 m.progress = Route.atStart
                 m.eta = "13 min"; m.homeAt = "Home at 11:53"; m.miles = "0.7 mi"
-                m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
+                m.turnDistance = "0.2 mi"; m.turnStreet = "Right on Columbus Ave"; m.turnIsHome = false
                 m.setCountdown(299)
             }
             time(0, "11:40")
@@ -167,30 +171,42 @@ enum PhoneDemos {
             at(2.6) { m.startWalk(fromUser: false) }
             shot(4.0, "10.2")
             at(4.4) { m.flashStatus(.opened("mom")) }
+            // 11:47: no signal. The card says so once, with when her spot was last shared (11:46).
             time(6.4, "11:47")
             at(6.6) {
                 d.bars(0)
-                m.startPreset = false; m.progress = Route.at1034
-                m.eta = "6 min"; m.miles = "0.3 mi"; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St"
+                m.startPreset = false; m.progress = Route.commute1147
+                m.eta = "6 min"; m.miles = "0.3 mi"; m.turnDistance = "0.3 mi"; m.turnStreet = "Left on W 84th St"
                 m.statusEvent = nil
+                m.lastShared = "11:46"
                 m.signalLost = true
             }
             shot(7.8, "10.3")
+            // 11:48: back online, sharing resumed.
             time(9.4, "11:48")
             at(9.6) {
                 d.bars(4)
-                m.eta = "5 min"; m.miles = "0.2 mi"
+                m.progress = Route.commute1148
+                m.eta = "5 min"; m.miles = "0.3 mi"; m.turnDistance = "0.2 mi"
                 m.signalBack()
             }
             shot(10.4, "10.3b")
             at(12.6) { m.clearStatus() }
-            time(13.0, "11:53")
-            at(13.0) { m.arriveAtDoor() }
-            at(13.2) { m.circleLetsGo() }
-            at(13.5) { m.foldIntoCard() }
-            at(14.1) { m.showHomeSafe() }
-            shot(15.0, "10.4")
-            at(16.8) { d.end() }
+            at(12.8) { m.glide(to: Route.commute1152, duration: 1.6) }
+            // 11:52, one minute out: home is on her left, walking west on W 84th St.
+            time(14.4, "11:52")
+            at(14.4) {
+                m.stretchFrom = Route.commute1152
+                m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
+                m.turnDistance = "200 ft"; m.turnStreet = "Home is on your left"; m.turnIsHome = true
+            }
+            time(16.0, "11:53")
+            at(16.0) { m.arriveAtDoor() }
+            at(16.2) { m.circleLetsGo() }
+            at(16.6) { m.foldIntoCard() }
+            at(16.9) { m.showHomeSafe() }
+            shot(18.0, "10.4")
+            at(19.8) { d.end() }
 
         case "report":
             // Flow 14: Home safe after a walk where she asked for help, then the report sheet.
@@ -202,45 +218,70 @@ enum PhoneDemos {
             shot(1.2, "14.1")
             at(2.2) { m.openReport(fromUser: false) }
             shot(3.2, "14.2")
+            // Someone followed me: the 911 line, her precinct and 311 (14.3a).
             at(4.4) { m.chooseReason("Someone followed me", fromUser: false) }
             shot(5.4, "14.3a")
-            at(6.6) { m.chooseService("Stop AAPI Hate", site: "stopaapihate.org", fromUser: false) }
-            shot(7.6, "14.3a2")
-            time(8.6, "10:45")
-            at(8.8) { m.copyReportDetails(site: "stopaapihate.org", fromUser: false) }
-            shot(9.6, "14.4")
-            at(11.6) { withAnimation(Motion.text) { m.homeToast = nil } }
-            at(12.2) { d.end() }
+            // Something felt unsafe: the same screen, titled for it (14.3d).
+            at(6.4) { m.reportBack(fromUser: false) }
+            at(7.2) { m.chooseReason("Something felt unsafe", fromUser: false) }
+            shot(8.2, "14.3d")
+            // Harassment adds Stop AAPI Hate last (14.3c); its row opens the consent step (14.3a2).
+            at(9.2) { m.reportBack(fromUser: false) }
+            at(10.0) { m.chooseReason("Harassment", fromUser: false) }
+            shot(11.0, "14.3c")
+            at(12.2) { m.chooseService("Stop AAPI Hate", site: "stopaapihate.org", fromUser: false) }
+            shot(13.2, "14.3a2")
+            time(14.2, "10:45")
+            at(14.4) { m.copyReportDetails(service: "Stop AAPI Hate", fromUser: false) }
+            shot(15.2, "14.4")
+            at(17.2) { withAnimation(Motion.text) { m.homeToast = nil } }
+            at(17.8) { d.end() }
 
         case "dating":
-            // Flow 16: Dating & Nights Out. Lia walks with her; a quiet Fake call sits on the sheet.
+            // Flow 16: Dating & Nights Out. She leaves a bar near Broadway at 11:08 with Lia, 12 min from
+            // home: down Broadway, then left on W 84th St. A quiet Fake call sits on the sheet.
             at(0) {
-                walking1034(); m.dating = true; m.circle = ["lia"]; m.pickedMom = false; m.pickedLia = true
-                m.words = .none
+                m.dating = true; m.circle = ["lia"]; m.pickedMom = false; m.pickedLia = true
+                m.screen = .walking; m.chromeShown = true; m.startPreset = false; m.walkStarted = true
+                m.progress = Route.atStart; m.words = .none
+                m.eta = "12 min"; m.homeAt = "Home at 11:20"; m.miles = "0.5 mi"
+                m.turnDistance = "250 ft"; m.turnStreet = "Left on Broadway"; m.turnIsHome = false
+                m.walkMinutes = "12 min"; m.homeSafeTime = "11:20 PM"
+                m.setCountdown(299)
             }
-            time(0, "10:34")
+            time(0, "11:08")
             shot(1.2, "16.1")
+            // 11:10: Lia "calls". Nothing is dialed; Decline or Accept takes her back to the walk.
+            time(2.2, "11:10")
+            at(2.2) {
+                m.progress = Route.dating1110; m.eta = "10 min"; m.miles = "0.4 mi"
+                m.turnDistance = "0.2 mi"; m.turnStreet = "Left on W 84th St"; m.setCountdown(179)
+            }
             at(2.4) { m.showFakeCall(fromUser: false) }
             shot(3.4, "16.2")
             at(4.6) { m.endFakeCall(fromUser: false) }
-            // 16.3: the check-in runs out, and at one minute her phone vibrates instead of sounding.
-            time(5.6, "10:36")
-            at(5.8) { m.eta = "7 min"; m.missCheckIn(at: "10:36") }
+            // 11:13 the check-in runs out on Broadway; at 11:14, one minute on, her phone vibrates (16.3).
+            time(5.6, "11:13")
+            at(5.8) {
+                m.progress = Route.dating1114; m.eta = "6 min"; m.miles = "0.3 mi"
+                m.turnDistance = "200 ft"; m.turnStreet = "Left on W 84th St"
+                m.missCheckIn(at: "11:13")
+            }
             at(6.6) { withAnimation(.easeOut(duration: 0.25)) { m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59") } }
-            time(8.0, "10:37")
+            time(8.0, "11:14")
             at(8.2) { m.playSound() }
             shot(9.0, "16.3")
             at(10.2) { m.imOK(fromUser: false) }
             at(11.6) { m.clearETANote() }
-            // 16.4: Home safe, Lia only.
-            time(12.0, "10:41")
+            // 11:19, one minute out, then home at 11:20: Home safe with Lia only (16.4).
+            time(12.0, "11:19")
             at(12.0) {
-                m.stretchFrom = Route.at1041
-                m.arrival = .oneMinute; m.progress = Route.at1041
-                m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
+                m.stretchFrom = Route.dating1119
+                m.arrival = .oneMinute; m.progress = Route.dating1119
+                m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "200 ft"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
                 m.setCountdown(192)
             }
-            time(13.5, "10:42")
+            time(13.5, "11:20")
             at(13.2) { m.arriveAtDoor() }
             at(13.4) { m.circleLetsGo() }
             at(13.8) { m.foldIntoCard() }
@@ -440,6 +481,18 @@ enum PhoneDemos {
             shot(1.6, "M5.1")
             at(3.8) { m.clearPillNote() }
             at(4.6) { d.end() }
+        case "mom-nosignal":
+            // M10.3: on the late-shift walk Mei has no signal. Mom sees her last shared spot (11:46), the
+            // route dashed to Mei's home, and no live minutes: "Expected home 11:53". Nothing animates.
+            at(0) {
+                m.screen = .watching; m.mapPreset = .walking; m.progress = Route.commute1146
+                m.locationStale = true; m.lastShared = "11:46"; m.expectedHome = "11:53"; m.card = .none
+                m.eta = "6 min"; m.homeAt = "Home at 11:53"; m.miles = "0.4 mi"; m.homeTime = "11:53 PM"
+            }
+            time(0, "11:47")
+            shot(1.2, "M10.3")
+            at(3.0) { d.end() }
+
         case "mom-signal":
             // M4.1c: her location stopped updating. No alert card, no Call 911: none has reached Mom.
             at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .none; m.locationStale = true; m.lastShared = "10:34" }

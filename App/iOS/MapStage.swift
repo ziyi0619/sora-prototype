@@ -7,18 +7,52 @@ enum MapPreset: Equatable {
     case pick       // 2.1: the whole route, small
     case start      // 2.2 to 2.4: the walk starts, close in
     case walking    // flows 3 to 6 at 10:34
+    case walkingLate // Dating & Nights Out from 11:14, framed as on 16.3
     case arrival    // flow 1 at 10:41
     case card       // tonight's card: the whole route in the card's window
     case homeCard   // 9.1: the map card on Home, her face at her door
     case homeC      // Home C: the dark map window, her spot at its centre
     case door       // 1.2: at her door, home comes to rest mid-screen as the glass rises
 
+    typealias Anchors = (a: CLLocationCoordinate2D, sa: CGPoint, b: CLLocationCoordinate2D, sb: CGPoint)
+
     /// Two points of the map and where the board puts them, in points of the frame the map fills.
-    var anchors: (a: CLLocationCoordinate2D, sa: CGPoint, b: CLLocationCoordinate2D, sb: CGPoint) {
+    var anchors: Anchors {
+        switch Route.walk {
+        case .commute: return commuteAnchors
+        case .dating: return datingAnchors
+        case .nightwalk: return nightAnchors
+        }
+    }
+
+    /// Commute (flow 10), read off its boards: the walk sheet (10.1), the start at the stop (10.2),
+    /// the walk with her pin where 10.3 puts it at 11:47 (Mom's M10.3 shares the frame), and her door
+    /// with home mid-screen. The first point is her pin, so the clear-band rule reads the right spot.
+    private var commuteAnchors: Anchors {
+        let s = Route.start, h = Route.home
+        switch self {
+        case .pick: return (s, CGPoint(x: 140.6, y: 370), h, CGPoint(x: 175.2, y: 75.2))
+        case .start: return (s, CGPoint(x: 300, y: 560), h, CGPoint(x: 357.7, y: 68.7))
+        case .door: return (s, CGPoint(x: 143.3, y: 961.3), h, CGPoint(x: 201, y: 470))
+        default: return (Route.coordinate(at: Route.commute1147), CGPoint(x: 110, y: 480), h, CGPoint(x: 208.6, y: 232.5))
+        }
+    }
+
+    /// Dating & Nights Out (flow 16): leaving the bar (16.1), the walk at 11:14 (16.3), her door.
+    private var datingAnchors: Anchors {
+        let s = Route.start, h = Route.home
+        switch self {
+        case .pick, .start, .walking: return (s, CGPoint(x: 240, y: 250), h, CGPoint(x: 269.7, y: 531))
+        case .door: return (s, CGPoint(x: 171.3, y: 189), h, CGPoint(x: 201, y: 470))
+        default: return (Route.coordinate(at: Route.dating1114), CGPoint(x: 120, y: 380), h, CGPoint(x: 280.6, y: 508.1))
+        }
+    }
+
+    private var nightAnchors: Anchors {
         switch self {
         case .pick: return (Route.coordinate(at: Route.atStart), CGPoint(x: 87.6, y: 385.4), Route.home, CGPoint(x: 309, y: 129))
         case .start: return (Route.coordinate(at: Route.atStart), CGPoint(x: 132.9, y: 481.6), Route.home, CGPoint(x: 502.5, y: 55.3))
-        case .walking: return (Route.coordinate(at: Route.at1034), CGPoint(x: 112, y: 442), Route.home, CGPoint(x: 348.7, y: 258.3))
+        case .walking, .walkingLate: return (Route.coordinate(at: Route.at1034), CGPoint(x: 112, y: 442), Route.home, CGPoint(x: 348.7, y: 258.3))
         case .arrival: return (Route.coordinate(at: Route.at1041), CGPoint(x: 185, y: 350.9), Route.home, CGPoint(x: 288.7, y: 408.3))
         case .card: return (Route.start, CGPoint(x: 108.3, y: 146.5), Route.home, CGPoint(x: 217.7, y: 30.3))
         // Same scale and turn as the walking map, with her door where the board puts her face.
@@ -203,11 +237,11 @@ struct MapStage: UIViewRepresentable {
             places = Route.places.map { p in
                 let a = MKPointAnnotation(); a.coordinate = p.coordinate; a.title = p.name; return a
             }
-            callout13.coordinate = Route.coordinate(at: 0.42); callout13.title = "13 min, busier"
-            callout12.coordinate = Route.alternative[3]; callout12.title = "12 min, quiet stretch"
+            callout13.coordinate = Route.busyCallout; callout13.title = "13 min, busier"
+            callout12.coordinate = Route.quietCallout; callout12.title = "\(Route.altTime), quiet stretch"
             startDot.coordinate = Route.start; startDot.title = "Start"
             doorDot.coordinate = Route.home; doorDot.title = "Door"
-            busStop.coordinate = Route.start; busStop.title = "Elm St stop"
+            busStop.coordinate = Route.start; busStop.title = "W 74 St stop"
             map.addAnnotations([home, walker])
             rebuildLines(force: true)
             sync()
@@ -295,7 +329,7 @@ struct MapStage: UIViewRepresentable {
             let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard && model.mapPreset != .homeC
             setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
-                pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
+                pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35)
             }
             // At her door her own face marks home, so the house pin steps aside.
             let atDoor = model.lastStretch && model.progress >= 0.999
@@ -314,7 +348,7 @@ struct MapStage: UIViewRepresentable {
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
             // On the walking map her pin sits in the middle of the clear band between the top card
             // and the sheet; other framings keep the board's anchors.
-            let clear = preset == .walking ? clearSpace : nil
+            let clear = preset == .walking || preset == .walkingLate ? clearSpace : nil
             if size.width > 10, preset != fittedPreset || size != fittedSize {
                 let animate = fittedPreset != nil && fittedSize == size
                 fittedPreset = preset
@@ -598,11 +632,12 @@ struct MapStage: UIViewRepresentable {
             if a === callout13 || a === callout12 {
                 let busy = a === callout13
                 return Hosted(annotation: a, size: CGSize(width: 110, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
-                              content: AnyView(RouteCallout(time: busy ? "13 min" : "12 min", note: busy ? "Busier" : "Quiet stretch", selected: busy)))
+                              content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Quiet stretch", selected: busy)))
             }
             if a === busStop {
                 let v = Hosted(annotation: a, size: CGSize(width: 40, height: 40), label: "Bus stop", content: AnyView(BusStopPin()))
-                v.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
+                // Beside her face, so nothing clips her ring (10.1, 10.2).
+                v.centerOffset = model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35)
                 return v
             }
             if a === startDot || a === doorDot {
@@ -734,10 +769,12 @@ struct WalkerMarker: View {
         let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
         ZStack {
             if model.haloMint || model.haloRose || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
-                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.38) : Ink.periwinkle.opacity(0.18))
+                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.56) : Ink.periwinkle.opacity(0.18))
+                // Rose is wider: 136 pt at 56 % (16.1); the others are 112 pt.
+                let d: CGFloat = model.haloRose ? 136 : 112
                 Circle()
-                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: 56))
-                    .frame(width: 112, height: 112)
+                    .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: d / 2))
+                    .frame(width: d, height: d)
             }
             if model.showsCompanions && !mom {
                 // Mom and Lia, a 28 pt stack at the top left of her pin. They land with a spring
@@ -754,7 +791,7 @@ struct WalkerMarker: View {
                             // Lia follows Mom by 80 ms as they land and 60 ms as they lift. The stagger is
                             // in the animation itself, so a busy main thread can't squeeze it.
                             .animation(stage == .left
-                                       ? .easeOut(duration: 0.3).delay(who == "lia" ? 0.06 : 0)
+                                       ? .easeOut(duration: Launch.slowLift ? 4 : 0.3).delay(who == "lia" ? 0.06 : 0)
                                        : Motion.land.delay(who == "lia" && stage == .landed ? 0.08 : 0), value: stage)
                             .zIndex(who == "lia" ? 1 : 0)
                     }
@@ -795,7 +832,9 @@ struct HomeMarkerHost: View {
 struct PlaceChipHost: View {
     var name: String
     var model: any MapDriving
-    var body: some View { PlaceChipKit(name: name, theme: model.theme) }
+    var body: some View {
+        PlaceChipKit(name: name, theme: model.theme, store: Route.places.first { $0.name == name }?.store ?? false)
+    }
 }
 
 struct HomeMarker: View {

@@ -31,7 +31,8 @@ struct WatchRoot: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.circle)
-                        .tint(Color(0x9E2238))
+                        // The board's red, as on the phone's Call 911, with a white label (5.1:1).
+                        .tint(Color(0xC8384E))
                         .accessibilityLabel("Call 911")
                     }
                 }
@@ -127,8 +128,9 @@ enum WatchDemos {
             shot(2.4, demo == "arrival" ? "home-safe" : "home-safe-rm")
             at(3.8) { d.end() }
         case "commute":
-            time(0, "10:34")
-            at(0) { m.watchMode = .commute }
+            // C8: the late-shift walk from the stop at 11:40, 13 min, home 11:53, Mom only, in mint.
+            time(0, "11:40")
+            at(0) { m.watchMode = .commute; m.circle = ["mom"]; m.eta = "13 min"; m.homeAt = "Home at 11:53"; m.setCountdown(299) }
             shot(1.2, "commute")
             at(3.0) { d.end() }
         case "night":

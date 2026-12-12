@@ -274,7 +274,7 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival arrival "10:41"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
 # Flow 14: report what happened, after a walk where she asked for help; flow 16: Dating & Nights Out
 demo "$PHONE_UDID" "$PHONE_BUNDLE" report report "10:44"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" dating dating "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" dating dating "11:08"
 # Flows 9 to 11 (Sustainability)
 demo "$PHONE_UDID" "$PHONE_BUNDLE" ana ana "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" commute commute "11:40"
@@ -285,6 +285,7 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" circle-walk circle-walk "10:34"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-start mom-start "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-help mom-help "10:34"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-signal mom-signal "10:34"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-nosignal mom-nosignal "11:47"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-checkin mom-checkin "10:35"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-missed mom-missed "10:36"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-arrival mom-arrival "10:41"
@@ -383,7 +384,7 @@ watch_pass() { # udid label still-suffix
   demo "$udid" "$WATCH_BUNDLE" help "$prefix-help" "10:34"
   demo "$udid" "$WATCH_BUNDLE" arrival "$prefix-arrival" "10:42"
   demo "$udid" "$WATCH_BUNDLE" arrival-rm "$prefix-arrival-rm" "10:42"
-  demo "$udid" "$WATCH_BUNDLE" commute "$prefix-commute" "10:34"
+  demo "$udid" "$WATCH_BUNDLE" commute "$prefix-commute" "11:40"
   demo "$udid" "$WATCH_BUNDLE" night "$prefix-night" "10:34"
 
   # Larger Text (C14 to C16): the Simulator's own text size setting when simctl can set it on

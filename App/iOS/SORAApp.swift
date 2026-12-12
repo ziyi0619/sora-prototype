@@ -10,6 +10,8 @@ extension Notification.Name {
 @main
 struct SORAApp: App {
     init() {
+        // The demo's walk is chosen before any map is built.
+        Route.walk = Launch.walk
         SoraFont.register()
         MainActor.assumeIsolated { StallLog.shared.start() }
     }

@@ -8,6 +8,16 @@ enum Launch {
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
     /// Freeze at each beat until the recorder has taken its screenshot.
     static var takesStills: Bool { UserDefaults.standard.bool(forKey: "stills") }
+    /// Which walk a demo shows: Commute for flow 10 (and Mom's M10.3), Dating & Nights Out for flow 16.
+    static var walk: Walk {
+        switch demo {
+        case "commute", "mom-nosignal": return .commute
+        case "dating": return .dating
+        default: return .nightwalk
+        }
+    }
+    /// For one still (1.2): the faces' lift runs slowly, so the frozen frame catches them mid-lift.
+    @MainActor static var slowLift = false
     /// Jump to this second of the demo and hold it (accessibility audit, side-by-sides).
     static var seek: Double { UserDefaults.standard.double(forKey: "seek") }
     /// How early the video pass announces a status bar time: on CI the bar changes about 1.45 s

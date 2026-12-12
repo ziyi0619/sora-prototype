@@ -4,13 +4,31 @@ struct Place: Identifiable {
     let id: String
     let name: String
     let coordinate: CLLocationCoordinate2D
+    /// Food places carry a fork; shops (a pharmacy, a bodega) carry the store glyph.
+    var store = false
 }
+
+/// The three walks home, each on its own streets.
+enum Walk { case nightwalk, commute, dating }
 
 /// Tonight's walk: north on Amsterdam Ave from W 72nd St, right on W 84th St, home.
 /// Street corners come from OpenStreetMap (© OpenStreetMap contributors). Home is a point on the
 /// block, not a real address.
 enum Route {
-    static let points: [CLLocationCoordinate2D] = [
+    /// Which walk the maps show. A demo sets it before any map is built.
+    static var walk: Walk = .nightwalk {
+        didSet { cumulativeCache = Route.measure(points) }
+    }
+
+    static var points: [CLLocationCoordinate2D] {
+        switch walk {
+        case .nightwalk: return nightPoints
+        case .commute: return commutePoints
+        case .dating: return datingPoints
+        }
+    }
+
+    static let nightPoints: [CLLocationCoordinate2D] = [
         .init(latitude: 40.7786010, longitude: -73.9816100), // W 72nd St
         .init(latitude: 40.7792840, longitude: -73.9811164), // W 73rd St
         .init(latitude: 40.7799206, longitude: -73.9806592), // W 74th St
@@ -27,8 +45,42 @@ enum Route {
         .init(latitude: 40.7858903, longitude: -73.9748450), // home
     ]
 
+    /// Commute (flow 10): from the bus stop on Central Park West at W 74th St, right on Columbus
+    /// Ave, up Columbus past the museum, then left on W 84th St. Corners read off the boards' map.
+    static let commutePoints: [CLLocationCoordinate2D] = [
+        .init(latitude: 40.7775414, longitude: -73.9750408), // the stop, Central Park West at W 74th St
+        .init(latitude: 40.7787364, longitude: -73.9778698), // W 74th St & Columbus Ave
+        .init(latitude: 40.7851790, longitude: -73.9731842), // Columbus Ave & W 84th St
+        .init(latitude: 40.7854342, longitude: -73.9737967), // home
+    ]
+
+    /// Dating & Nights Out (flow 16): from a bar on W 88th St, left on Broadway, down Broadway,
+    /// then left on W 84th St.
+    static let datingPoints: [CLLocationCoordinate2D] = [
+        .init(latitude: 40.7899512, longitude: -73.9744069), // the bar, W 88th St
+        .init(latitude: 40.7902629, longitude: -73.9751437), // W 88th St & Broadway
+        .init(latitude: 40.7870151, longitude: -73.9775287), // Broadway & W 84th St
+        .init(latitude: 40.7854342, longitude: -73.9737967), // home
+    ]
+
+    /// The other way on the walk sheet's map.
+    static var alternative: [CLLocationCoordinate2D] {
+        switch walk {
+        case .nightwalk: return nightAlternative
+        case .commute: return commuteAlternative
+        case .dating: return datingPoints
+        }
+    }
+
+    /// Commute's other way: up Central Park West by the museum, then left on W 84th St.
+    static let commuteAlternative: [CLLocationCoordinate2D] = [
+        .init(latitude: 40.7775414, longitude: -73.9750408), // the stop
+        .init(latitude: 40.7839846, longitude: -73.9703573), // Central Park West & W 84th St
+        .init(latitude: 40.7854342, longitude: -73.9737967), // home
+    ]
+
     /// The other way: Columbus Ave, quieter by the museum.
-    static let alternative: [CLLocationCoordinate2D] = [
+    static let nightAlternative: [CLLocationCoordinate2D] = [
         .init(latitude: 40.7786010, longitude: -73.9816100), // W 72nd St & Amsterdam
         .init(latitude: 40.7773700, longitude: -73.9786800), // W 72nd St & Columbus
         .init(latitude: 40.7806719, longitude: -73.9764438), // W 77th St & Columbus
@@ -37,13 +89,43 @@ enum Route {
         .init(latitude: 40.7858903, longitude: -73.9748450), // home
     ]
     /// The quiet stretch along the museum, W 77th to W 81st St on Columbus.
-    static let quietStretch = Array(alternative[2...3])
+    static let quietStretch = Array(nightAlternative[2...3])
 
-    static let places: [Place] = [
+    static var places: [Place] {
+        switch walk {
+        case .nightwalk: return nightPlaces
+        case .commute: return commutePlaces
+        case .dating: return datingPlaces
+        }
+    }
+
+    static let nightPlaces: [Place] = [
         // Placed along Amsterdam Ave where the boards draw them.
         Place(id: "hilife", name: "Hi Life", coordinate: .init(latitude: 40.7848800, longitude: -73.9770500)),
         Place(id: "ginmill", name: "The Gin Mill", coordinate: .init(latitude: 40.7841000, longitude: -73.9776200)),
     ]
+    // Fixed spots, where the boards draw them: never more than two on one screen.
+    static let commutePlaces: [Place] = [
+        Place(id: "deli", name: "Deli", coordinate: .init(latitude: 40.7801173, longitude: -73.9773295)),
+        Place(id: "diner", name: "Diner", coordinate: .init(latitude: 40.7820909, longitude: -73.9758259)),
+        Place(id: "pharmacy", name: "Pharmacy", coordinate: .init(latitude: 40.7838850, longitude: -73.9745526), store: true),
+    ]
+    static let datingPlaces: [Place] = [
+        Place(id: "diner", name: "Diner", coordinate: .init(latitude: 40.7892640, longitude: -73.9762855)),
+        Place(id: "bodega", name: "Bodega", coordinate: .init(latitude: 40.7872189, longitude: -73.9742479), store: true),
+    ]
+
+    /// Where the walk sheet's map puts its two time callouts.
+    static var busyCallout: CLLocationCoordinate2D {
+        walk == .commute ? .init(latitude: 40.7820872, longitude: -73.9777000) : coordinate(at: 0.42)
+    }
+    static var quietCallout: CLLocationCoordinate2D {
+        walk == .commute ? .init(latitude: 40.7804381, longitude: -73.9701871) : nightAlternative[3]
+    }
+    /// The walk sheet's two ways home.
+    static var via: String { walk == .commute ? "Via Columbus" : "Via Amsterdam" }
+    static var altTime: String { walk == .commute ? "13 min" : "12 min" }
+    static var altVia: String { walk == .commute ? "Via Central Park West" : "Via Columbus" }
 
     static var home: CLLocationCoordinate2D { points[points.count - 1] }
     static var start: CLLocationCoordinate2D { points[0] }
@@ -53,6 +135,15 @@ enum Route {
     static let at1034 = 0.398   // 0.4 mi to go, 0.3 mi to the turn
     static let at1041 = 0.849   // 0.1 mi to go
     static let atDoor = 1.0
+    // Commute: her last shared spot at 11:46, where she is at 11:47 with no signal, and 11:48.
+    static let commute1146 = 0.4616
+    static let commute1147 = 0.5385
+    static let commute1148 = 0.6153
+    static let commute1152 = 0.93
+    // Dating & Nights Out: 11:10, the fake call; 11:14, 200 ft from W 84th St; 11:19, one minute out.
+    static let dating1110 = 0.17
+    static let dating1114 = 0.5000
+    static let dating1119 = 0.92
 
     private static func meters(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
         let dy = (b.latitude - a.latitude) * 110_574
@@ -60,11 +151,14 @@ enum Route {
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    static let cumulative: [Double] = {
+    private static func measure(_ pts: [CLLocationCoordinate2D]) -> [Double] {
         var out: [Double] = [0]
-        for i in 1..<points.count { out.append(out[i - 1] + meters(points[i - 1], points[i])) }
+        for i in 1..<pts.count { out.append(out[i - 1] + meters(pts[i - 1], pts[i])) }
         return out
-    }()
+    }
+
+    private static var cumulativeCache: [Double] = measure(nightPoints)
+    static var cumulative: [Double] { cumulativeCache }
 
     static var length: Double { cumulative[cumulative.count - 1] }
 

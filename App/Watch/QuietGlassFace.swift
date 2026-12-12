@@ -554,7 +554,9 @@ struct QuietGlassFace: View {
 
     private func turnPage(_ g: QGrid) -> some View {
         ZStack(alignment: .topLeading) {
+            // A left turn is the right-turn glyph mirrored, so the arrow matches its words.
             Icon(name: .turn, size: 44 * g.k, color: .white, lineWidth: 3)
+                .scaleEffect(x: model.turnStreet.hasPrefix("Left") ? -1 : 1, y: 1)
                 .offset(x: g.inkLeft - 4, y: 56 * g.k)
             Text(model.turnDistance.replacingOccurrences(of: " mi", with: ""))
                 .font(QType.manrope(56 * g.k))

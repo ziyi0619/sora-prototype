@@ -586,18 +586,23 @@ final class WalkModel {
         withAnimation(Motion.sheet) { report = .none }
     }
 
+    /// The service's name in the toast: "NYC 311", "your precinct's page", "Stop AAPI Hate".
+    private func toastName(_ service: String) -> String {
+        service == "Your NYPD precinct" ? "your precinct's page" : service
+    }
+
     /// She copies the time and the street corner, and nothing else, then their form opens.
-    func copyReportDetails(site: String, fromUser: Bool = true) {
+    func copyReportDetails(service: String, fromUser: Bool = true) {
         if fromUser { takeOver() }
         #if os(iOS)
         UIPasteboard.general.string = "\(helpAt) PM · Amsterdam Ave at W 80th St"
         #endif
-        finishReport("Copied. Opening \(site)")
+        finishReport("Copied. Opening \(toastName(service))")
     }
 
-    func continueReport(site: String, fromUser: Bool = true) {
+    func continueReport(service: String, fromUser: Bool = true) {
         if fromUser { takeOver() }
-        finishReport("Opening \(site)")
+        finishReport("Opening \(toastName(service))")
     }
 
     private func finishReport(_ note: String) {

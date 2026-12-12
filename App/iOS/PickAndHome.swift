@@ -23,9 +23,9 @@ struct PickSheet: View {
                 }
                 .padding(.top, 15)
                 HStack(alignment: .top, spacing: 10) {
-                    routeTile(selected: true, time: "13 min", via: "Via Amsterdam", icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
+                    routeTile(selected: true, time: "13 min", via: Route.via, icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
                         .frame(width: 173)
-                    routeTile(selected: false, time: "12 min", via: "Via Columbus", icon: .museum, note: "Quiet by the museum", noteColor: Ink.body)
+                    routeTile(selected: false, time: Route.altTime, via: Route.altVia, icon: .museum, note: "Quiet by the museum", noteColor: Ink.body)
                         .frame(width: 171)
                 }
                 .padding(.top, 18)

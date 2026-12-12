@@ -22,6 +22,9 @@ final class MomModel: MapDriving {
     /// keeps 60 % of its colour with a clock badge, and the route ahead dashes.
     var locationStale = false
     var lastShared = "10:34"
+    /// M10.3: with no live minutes, the sheet says when she's expected home ("Expected home 11:53"),
+    /// and the pill keeps "Mei is walking home" with the stale spot in its subtitle.
+    var expectedHome: String?
     var pillTitle = "Mei · 13 min · home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
@@ -167,8 +170,10 @@ struct MomScreen: View {
 
             VStack(alignment: .leading, spacing: 20) {
                 StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName),
-                           note: model.locationStale ? "Location not updating" : model.pillNote,
-                           titleOverride: model.locationStale ? "Last shared at \(model.lastShared)" : nil)
+                           note: model.locationStale
+                               ? (model.expectedHome != nil ? "Last shared at \(model.lastShared) · Location not updating" : "Location not updating")
+                               : model.pillNote,
+                           titleOverride: model.locationStale && model.expectedHome == nil ? "Last shared at \(model.lastShared)" : nil)
                 if model.card != .none {
                     alertCard.transition(.opacity)
                 }
@@ -192,9 +197,13 @@ struct MomScreen: View {
                 Spacer()
                 // Once an alert has reached her, or while her location isn't updating, the sheet holds
                 // only the calls: no minutes that could look live.
-                FloatingSheet(grabber: false, topPadding: 21, height: quietSheet ? 96 : 182) {
+                FloatingSheet(grabber: false, topPadding: 21, height: model.expectedHome != nil ? 134 : (quietSheet ? 96 : 182)) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if !quietSheet {
+                        if let expected = model.expectedHome {
+                            // M10.3: no live minutes or distance, just when she's expected, and nothing animated.
+                            Text("Expected home \(expected)").textStyle(.expectedHome, Ink.body)
+                                .padding(.bottom, 16)
+                        } else if !quietSheet {
                             ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
                                 .transition(.opacity)
                         }
@@ -258,7 +267,7 @@ struct MomScreen: View {
     private var quietSheet: Bool { model.card != .none || model.alertSeen || model.locationStale }
 
     private var actions: Actions {
-        if model.locationStale && model.card == .none { return .stale }
+        if model.locationStale && model.card == .none && model.expectedHome == nil { return .stale }
         switch model.card {
         case .help, .missedLong: return .callBoth
         case .missed: return .callWatched
@@ -414,6 +423,8 @@ struct MomLockScreen: View {
 }
 
 extension TextStyle {
+    /// M10.3's "Expected home 11:53".
+    static let expectedHome = TextStyle(manrope: false, weight: .medium, size: 17, lineHeight: 22, tracking: 0, relativeTo: .body)
     /// "Updated 10:34", 16 pt semibold, above the spot itself on Mom's alert card.
     static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 16, lineHeight: 22, tracking: 0, relativeTo: .callout)
     static let alertSpot = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)

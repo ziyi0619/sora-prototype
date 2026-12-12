@@ -10,7 +10,8 @@ extension WalkModel: MapDriving {
             if arrival == .oneMinute { return .arrival }
             if arrival != .none { return .door }
             if startPreset { return .start }
-            return .walking
+            // Dating & Nights Out reframes once she's on Broadway (16.3).
+            return Route.walk == .dating && progress >= 0.3 ? .walkingLate : .walking
         }
     }
     var mapFolded: Bool { false }
@@ -245,7 +246,9 @@ struct WalkerScreen: View {
 
     @ViewBuilder private var walkingSheet: some View {
         let ax = typeSize.isAccessibilitySize
-        FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : shownHeight) {
+        // Dating & Nights Out tints the walking sheet rose (#FFF0F5 at 95 %).
+        FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : shownHeight,
+                      tint: model.dating ? Color(0xFFF0F5, 0.95) : nil) {
             ZStack(alignment: .top) {
                 switch contentKey {
                 case 1: HelpContent(model: model).transition(.sheetSwap)

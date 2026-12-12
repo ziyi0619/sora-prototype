@@ -492,14 +492,14 @@ struct ReportSheet: View {
                 hairline
                 row("Harassment", nil) { model.chooseReason("Harassment") }
                 hairline
-                row("Something felt unsafe", "Share a note to help others,\nwithout your name") {}
+                row("Something felt unsafe", nil) { model.chooseReason("Something felt unsafe") }
             }
             .padding(.top, 18)
             footer
         }
     }
 
-    // 14.3a
+    // 14.3a, 14.3c and Something felt unsafe: who she can tell. Harassment adds Stop AAPI Hate last.
     private func services(_ reason: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { model.reportBack() } label: {
@@ -517,16 +517,28 @@ struct ReportSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
                 .accessibilityAddTraits(.isHeader)
+            DangerCallLine().padding(.top, 14)
             group {
                 row("Your NYPD precinct", "Police, not urgent") { model.chooseService("Your NYPD precinct", site: "nyc.gov/nypd") }
                 hairline
-                row("NYC 311", "Bias that isn't a crime") { model.chooseService("NYC 311", site: "portal.311.nyc.gov") }
-                hairline
-                row("Stop AAPI Hate", "Anti-Asian hate, victim or witness") { model.chooseService("Stop AAPI Hate", site: "stopaapihate.org") }
+                row("NYC 311", "Non-emergency city line") { model.chooseService("NYC 311", site: "portal.311.nyc.gov") }
+                if reason == "Harassment" {
+                    hairline
+                    row("Stop AAPI Hate", "Anti-Asian hate, victim or witness") { model.chooseService("Stop AAPI Hate", site: "stopaapihate.org") }
+                }
             }
-            .padding(.top, 18)
-            footer
+            .padding(.top, 14)
+            notNow.padding(.top, 18)
         }
+    }
+
+    private var notNow: some View {
+        Button { model.closeReport() } label: {
+            Text("Not now").textStyle(.button, Color(0x1B2A5E, 0.8))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressable())
     }
 
     // 14.3a2
@@ -549,7 +561,7 @@ struct ReportSheet: View {
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
             .accessibilityElement(children: .combine)
             .padding(.top, 16)
-            Button { model.copyReportDetails(site: site) } label: {
+            Button { model.copyReportDetails(service: service) } label: {
                 Text("Copy time and place").textStyle(.button, Color(0x1B2A5E, 0.8))
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
@@ -557,7 +569,7 @@ struct ReportSheet: View {
             .buttonStyle(Pressable())
             .padding(.top, 20)
             PrimaryButton(title: "Continue without details", height: 54, hint: "Opens \(service) with nothing copied.") {
-                model.continueReport(site: site)
+                model.continueReport(service: service)
             }
             .padding(.top, 8)
         }
@@ -668,4 +680,31 @@ struct FakeCallScreen: View {
         .accessibilityLabel(label)
         .accessibilityHint("Back to your walk.")
     }
+}
+
+/// "In danger now? Call 911", in coral above who she can tell. A simulated call: nothing is dialed.
+struct DangerCallLine: View {
+    @State private var calling = false
+
+    var body: some View {
+        Button {
+            Haptic.tick()
+            calling = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { calling = false }
+        } label: {
+            HStack(spacing: 8) {
+                Icon(name: .phone, size: 16, color: Ink.coralInk, lineWidth: 1.4)
+                Text(calling ? "Calling 911…" : "In danger now? Call 911").textStyle(.dangerLine, Ink.coralInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minHeight: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressable())
+        .accessibilityHint("Calls your local emergency number. In this prototype, nothing is dialed.")
+    }
+}
+
+extension TextStyle {
+    static let dangerLine = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0.1, relativeTo: .subheadline)
 }
