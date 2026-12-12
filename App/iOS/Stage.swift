@@ -108,31 +108,35 @@ struct StageScreen: View {
             }
             .frame(width: 214, height: 36.67)
             .background(Capsule().fill(.black))
-            .padding(.top, 11)
+            .padding(.top, Self.islandTop)
         case .expanded:
             // 380 x 120 in every state, radius 42: nothing jumps.
             IslandExpanded(status: s)
                 .background(RoundedRectangle(cornerRadius: 42, style: .continuous).fill(.black))
-                .padding(.top, 11)
+                .padding(.top, Self.islandTop)
         case .minimal:
-            // Two activities: the timer takes the Island around the camera, SORA's ring sits beside it.
-            HStack(spacing: 8) {
-                HStack(spacing: 0) {
-                    Text("Timer").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A))
-                        .frame(width: 52, alignment: .leading).padding(.leading, 12)
-                    Color.clear.frame(width: 126)
-                    Text("4:12").font(.dmSans(13, .medium)).foregroundStyle(Color(0xFF9F0A)).monospacedDigit()
-                        .frame(width: 40, alignment: .trailing).padding(.trailing, 12)
-                }
-                .frame(height: 36.67)
-                .background(Capsule().fill(.black))
+            // Two activities: the timer takes the Island around the camera (its glyph in the left ear),
+            // and SORA's ring sits beside it, 6 pt away, still draining.
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(.black)
+                    .frame(width: 163, height: 36.67)
+                    .overlay(alignment: .leading) {
+                        Icon(name: .clock, size: 16, color: Color(0xFF9F0A), lineWidth: 1.6).padding(.leading, 11)
+                    }
+                    .offset(x: 102)
                 IslandRing(status: s)
                     .frame(width: 36.67, height: 36.67)
                     .background(Circle().fill(.black))
+                    .offset(x: 271)
             }
-            .padding(.top, 11)
+            .frame(width: 402, height: 36.67, alignment: .topLeading)
+            .padding(.top, Self.islandTop)
         }
     }
+
+    /// Where the iPhone 17 Pro Simulator's own island sits (measured from its screenshots: y 14 to
+    /// 50.67, x 138.3 to 263.7), so the drawn Island covers it exactly.
+    static let islandTop: CGFloat = 14
 }
 
 struct HomeScreenFrame<Content: View>: View {
@@ -154,13 +158,14 @@ struct HomeScreenFrame<Content: View>: View {
             }
             .padding(.top, 160)
             .accessibilityHidden(true)
+            // The status bar sits in the ears either side of the Island, as on the boards.
             HStack {
                 Text(time).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).monospacedDigit()
-                    .padding(.leading, 52)
+                    .padding(.leading, 46)
                 Spacer()
-                SystemIndicators().padding(.trailing, 28)
+                SystemIndicators().padding(.trailing, 15)
             }
-            .padding(.top, 20)
+            .padding(.top, 21)
             content
         }
         .ignoresSafeArea()
