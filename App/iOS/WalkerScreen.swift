@@ -49,6 +49,8 @@ struct WalkerScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Her message shows 120 ms after the sheet starts growing for it.
     @State private var messageVisible = false
+    /// The door's views are drawn once at launch, then let go (see the body).
+    @State private var warmDoor = true
     /// The sheet's drawn height. It follows `sheetHeight` with its own spring (0.35, 0.9), so a
     /// change springs whatever transaction it arrives in.
     @State private var shownHeight: CGFloat = 188
@@ -115,6 +117,26 @@ struct WalkerScreen: View {
                 .allowsHitTesting(false)
                 .accessibilityRepresentation { EmptyView() }
                 .accessibilityHidden(true)
+
+            // The door's glass, faces and Home safe! drawn for a few seconds at launch, out of sight:
+            // their first draw at her door otherwise stalls the moment they should arrive.
+            if warmDoor {
+                ZStack {
+                    RisingGlass()
+                    DeepGlassGround(mode: model.glassMode)
+                    HomeLight(mode: model.glassMode)
+                    DoorFace(model: model)
+                    HomeSafeGlass(model: model, settled: true)
+                }
+                .opacity(0.001)
+                .allowsHitTesting(false)
+                .accessibilityRepresentation { EmptyView() }
+                .accessibilityHidden(true)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    warmDoor = false
+                }
+            }
 
             if model.screen == .pick {
                 PickSheet(model: model)

@@ -332,7 +332,8 @@ struct MapStage: UIViewRepresentable {
             // the map's marker fades out under it rather than doubling it.
             if let v = map.view(for: walker) {
                 let shown: CGFloat = model.mapPreset == .door ? 0 : 1
-                if v.alpha != shown { UIView.animate(withDuration: 0.15) { v.alpha = shown } }
+                // It leaves a beat after the overlay arrives, so there's never a moment with no face.
+                if v.alpha != shown { UIView.animate(withDuration: 0.15, delay: shown == 0 ? 0.25 : 0) { v.alpha = shown } }
             }
             let doorNow = model.lastStretch && model.progress >= 0.999
             // Open places show on her own map (Home, planning, walking), never on a viewer's map,
