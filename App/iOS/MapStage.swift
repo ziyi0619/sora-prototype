@@ -250,9 +250,12 @@ struct MapStage: UIViewRepresentable {
         private var placesShown = false
         private var chipSideRight = false
 
-        /// Hides any chip that would leave the map's edge.
+        /// Hides any chip that would leave the map's edge, or sit under her pin and the faces beside it.
         func hideClippedChips() {
             guard let map else { return }
+            // Her 48 pt pin and the 28 pt faces stack above-left of it, with a little room.
+            let her = map.convert(walker.coordinate, toPointTo: map)
+            let marker = CGRect(x: her.x - 72, y: her.y - 52, width: 102, height: 82)
             for p in places {
                 guard let v = map.view(for: p) else { continue }
                 let pt = map.convert(p.coordinate, toPointTo: map)
@@ -262,7 +265,8 @@ struct MapStage: UIViewRepresentable {
                 let leading = v.centerOffset.x > 0
                 let chip = CGRect(x: leading ? pt.x + 16 : pt.x - 16 - w, y: pt.y - 14, width: w, height: 28)
                 let inside = chip.minX >= 4 && chip.maxX <= map.bounds.width - 4 && chip.minY >= 20 && chip.maxY <= map.bounds.height - 20
-                let clear = !model.chipKeepOut.contains { $0.intersects(chip) }
+                // Commute and Dating keep chips off her marker (10.3); Nightwalk's boards never put one there.
+                let clear = !model.chipKeepOut.contains { $0.intersects(chip) } && (Route.walk == .nightwalk || !marker.intersects(chip))
                 v.isHidden = !(inside && clear)
             }
         }
@@ -305,6 +309,8 @@ struct MapStage: UIViewRepresentable {
             if model.progress != lastProgress {
                 lastProgress = model.progress
                 walker.coordinate = Route.coordinate(at: model.progress)
+                // A chip she walks onto steps aside, and one she leaves comes back.
+                hideClippedChips()
             }
             rebuildLines(force: false)
             // Annotations that come and go.
@@ -326,7 +332,9 @@ struct MapStage: UIViewRepresentable {
             // Open places show on her own map (Home, planning, walking), never on a viewer's map,
             // and fade at the moment she arrives.
             // On Home's small card the chips are drawn over the map where the board puts them.
+            // Commute's walk sheet map shows only the two ways home (10.1).
             let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard && model.mapPreset != .homeC
+                && !(Route.walk == .commute && model.mapPreset == .pick)
             setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35)
