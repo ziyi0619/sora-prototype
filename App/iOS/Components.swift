@@ -387,7 +387,7 @@ struct MessageBlock: View {
                 Face(name: "mom", size: 32, ring: 2, ringColor: theme.midnight ? Color(0x2A3450) : .white, shadow: false)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Mom · just now").textStyle(.meta, theme.meta)
-                    Text("I'm with you 💜 Text me when you're in.").textStyle(.body, theme.text)
+                    Text("I'm with you 💜 Text me when you're home.").textStyle(.body, theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 14)

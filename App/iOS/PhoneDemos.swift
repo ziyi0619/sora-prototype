@@ -40,45 +40,21 @@ enum PhoneDemos {
             // t = 0: her pin reaches home and the route ahead retracts into it.
             at(3.2) { m.arriveAtDoor() }
             if m.reduceMotion {
-                // Reduce Motion: one 250 ms crossfade at each change.
-                shot(4.0, "1.2R")
-                at(5.2) { m.foldIntoCard() }
-                shot(6.0, "1.3R")
-                at(7.4) { m.heartArrives() }
-                shot(9.0, "1.4")
-                at(10.6) { d.end() }
+                // Reduce Motion: one 250 ms crossfade from the walk to the settled Home safe (1.3R).
+                shot(4.0, "1.3R")
+                at(5.4) { m.heartArrives() }
+                shot(7.0, "1.4")
+                at(8.6) { d.end() }
             } else {
-                at(3.4) { m.circleLetsGo() }        // 200 ms: Mom and Lia lift and fade; success haptic
-                shot(3.66, "1.2")
-                at(3.7) { m.foldIntoCard() }        // 500 to 1100 ms: the map folds into the card
-                at(4.3) { m.showHomeSafe() }        // 1100 ms: Home safe, as one block
+                at(3.4) { m.circleLetsGo() }        // 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart; success haptic
+                at(3.8) { m.foldIntoCard() }        // 600 ms: the glass has risen
+                shot(3.95, "1.2")                   // the pill at the top, deep glass over the map, her face at home
+                at(4.2) { m.showHomeSafe() }        // Home safe! settles last: 300 ms, a 6 pt rise
                 shot(5.0, "1.3")
-                at(6.4) { m.heartArrives() }
+                at(6.4) { m.heartArrives() }        // one heart rises over 1.2 s
                 shot(8.0, "1.4")
                 at(9.6) { d.end() }
             }
-
-        case "start":
-            at(0) {
-                m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
-                m.progress = Route.atStart; m.pickedMom = true; m.pickedLia = true
-                m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
-                m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
-                m.setCountdown(299)
-            }
-            time(0, "10:29")
-            shot(1.2, "2.1")
-            at(3.0) { m.startWalk(fromUser: false) }
-            shot(4.6, "2.2")
-            // Each opener shows in the card's status row for 3 s, her face ringed, then the row goes back.
-            at(5.6) { m.flashStatus(.opened("mom")) }
-            shot(6.4, "2.3")
-            at(8.6) { m.clearStatus() }
-            at(8.8) { m.flashStatus(.opened("lia")) }
-            shot(9.6, "2.4")
-            at(11.8) { m.clearStatus() }
-            shot(12.6, "2.5")
-            at(13.8) { d.end() }
 
         case "walking", "midnight":
             let night = demo == "midnight"
@@ -215,6 +191,62 @@ enum PhoneDemos {
             at(14.1) { m.showHomeSafe() }
             shot(15.0, "10.4")
             at(16.8) { d.end() }
+
+        case "report":
+            // Flow 14: Home safe after a walk where she asked for help, then the report sheet.
+            at(0) {
+                m.helpRaised = true; m.progress = 1; m.arrival = .folded; m.screen = .homeSafe
+                m.homeTextShown = true; m.doorSheet = true; m.momFace = .left; m.liaFace = .left
+            }
+            time(0, "10:42")
+            shot(1.2, "14.1")
+            time(2.0, "10:44")
+            at(2.2) { m.openReport(fromUser: false) }
+            shot(3.2, "14.2")
+            at(4.4) { m.chooseReason("Someone followed me", fromUser: false) }
+            shot(5.4, "14.3a")
+            at(6.6) { m.chooseService("Stop AAPI Hate", site: "stopaapihate.org", fromUser: false) }
+            shot(7.6, "14.3a2")
+            at(8.8) { m.copyReportDetails(site: "stopaapihate.org", fromUser: false) }
+            shot(9.6, "14.4")
+            at(11.6) { withAnimation(Motion.text) { m.homeToast = nil } }
+            at(12.2) { d.end() }
+
+        case "dating":
+            // Flow 16: Dating & Nights Out. Lia walks with her; a quiet Fake call sits on the sheet.
+            at(0) {
+                walking1034(); m.dating = true; m.circle = ["lia"]; m.pickedMom = false; m.pickedLia = true
+                m.words = .none
+            }
+            time(0, "10:34")
+            shot(1.2, "16.1")
+            at(2.4) { m.showFakeCall(fromUser: false) }
+            shot(3.4, "16.2")
+            at(4.6) { m.endFakeCall(fromUser: false) }
+            // 16.3: the check-in runs out, and at one minute her phone vibrates instead of sounding.
+            time(5.6, "10:36")
+            at(5.8) { m.eta = "7 min"; m.missCheckIn(at: "10:36") }
+            at(6.6) { withAnimation(.easeOut(duration: 0.25)) { m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59") } }
+            time(8.0, "10:37")
+            at(8.2) { m.playSound() }
+            shot(9.0, "16.3")
+            at(10.2) { m.imOK(fromUser: false) }
+            at(11.6) { m.clearETANote() }
+            // 16.4: Home safe, Lia only.
+            time(12.0, "10:41")
+            at(12.0) {
+                m.stretchFrom = Route.at1041
+                m.arrival = .oneMinute; m.progress = Route.at1041
+                m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
+                m.setCountdown(192)
+            }
+            time(13.5, "10:42")
+            at(13.2) { m.arriveAtDoor() }
+            at(13.4) { m.circleLetsGo() }
+            at(13.8) { m.foldIntoCard() }
+            at(14.1) { m.showHomeSafe() }
+            shot(15.2, "16.4")
+            at(16.6) { d.end() }
 
         case "circle-walk":
             // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
@@ -376,12 +408,14 @@ enum PhoneDemos {
             shot(4.2, "M2.2")
             at(6.0) { d.end() }
         case "mom-help":
+            // M4.1: from the start of a Hold for help alert, Call 911 leads and Call Mei sits beside it.
             at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .help; Haptic.warning() }
             time(0, "10:34")
             shot(1.2, "M4.1")
             time(3.0, "10:35")
-            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "7 min"; m.flashPillNote("Mei says she's OK") }
-            shot(4.0, "M4.2")
+            // M4.2: she's OK; the card fades as the pill says so.
+            at(3.2) { m.resolveCard(); m.eta = "7 min"; m.flashPillNote("Mei says she's OK") }
+            shot(3.6, "M4.2")
             at(6.2) { m.clearPillNote() }
             at(7.0) { d.end() }
         case "mom-checkin":
@@ -392,14 +426,19 @@ enum PhoneDemos {
             at(3.8) { m.clearPillNote() }
             at(4.6) { d.end() }
         case "mom-missed":
+            // M6.1 at 10:36: Call Mei only.
             at(0) { m.screen = .watching; m.eta = "6 min"; m.miles = "0.3 mi"; m.card = .missed; Haptic.warning() }
             time(0, "10:36")
             shot(1.2, "M6.1")
-            time(3.0, "10:38")
-            at(3.2) { withAnimation(Motion.text) { m.card = .none }; m.eta = "4 min"; m.miles = "0.2 mi"; m.flashPillNote("Mei checked in") }
-            shot(4.0, "M6.2")
-            at(6.2) { m.clearPillNote() }
-            at(7.0) { d.end() }
+            // M6.1b at 10:38: two minutes, no answer. Call 911 leads, with Call Mei.
+            time(2.6, "10:38")
+            at(2.8) { m.escalateCard(); m.eta = "4 min"; m.miles = "0.2 mi" }
+            shot(3.8, "M6.1b")
+            // M6.2: she checked in; the card fades.
+            at(5.2) { m.resolveCard(); m.flashPillNote("Mei checked in") }
+            shot(5.6, "M6.2")
+            at(8.2) { m.clearPillNote() }
+            at(9.0) { d.end() }
         case "mom-arrival":
             at(0) { m.screen = .watching; m.mapPreset = .arrival; m.progress = Route.at1041; m.arriving = true; m.eta = "1 min"; m.miles = "0.1 mi" }
             time(0, "10:41")
@@ -412,6 +451,152 @@ enum PhoneDemos {
         default:
             at(0) { m.screen = .watching }
         }
+        return cues
+    }
+
+    // MARK: Home C
+
+    static func home(_ demo: String, _ h: HomeModel) -> [Cue] {
+        let d = h.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        func time(_ t: Double, _ s: String) { at(max(0, t - Launch.statusLead)) { d.time(s) } }
+
+        switch demo {
+        case "home-midnight":
+            at(0) { h.mode = .midnight; h.anaWalking = false }
+            time(0, "10:29")
+            shot(1.2, "C5")
+            at(3.0) { d.end() }
+        case "home-dating":
+            at(0) { h.mode = .dating; h.anaWalking = false }
+            time(0, "11:08")
+            shot(1.2, "C6")
+            at(3.0) { d.end() }
+        default:
+            // Before she walks, then Ana's walk as a row, then back on Home with no trace of a walk.
+            at(0) { h.mode = .nightwalk; h.anaWalking = false }
+            time(0, "10:29")
+            shot(1.2, "C1")
+            time(2.4, "10:31")
+            at(2.6) { h.anaWalking = true }
+            shot(3.6, "C2")
+            time(5.0, "11:20")
+            at(5.2) { h.anaWalking = false }
+            shot(6.4, "C7")
+            at(7.6) { d.end() }
+        }
+        return cues
+    }
+
+    /// Flow 2 from Home: 2.0, then Walk me home opens the walk sheet, then the walk starts.
+    static func start(_ m: WalkModel, router: Router) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
+        at(0) {
+            router.screen = .home
+            m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
+            m.progress = Route.atStart; m.pickedMom = true; m.pickedLia = true
+            m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
+            m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
+            m.setCountdown(299)
+        }
+        time(0, "10:29")
+        shot(1.2, "2.0")
+        at(2.4) { router.screen = .walker }
+        shot(3.6, "2.1")
+        at(5.4) { m.startWalk(fromUser: false) }
+        shot(7.0, "2.2")
+        // Each opener shows in the card's status row for 3 s, her face ringed, then the row goes back.
+        at(8.0) { m.flashStatus(.opened("mom")) }
+        shot(8.8, "2.3")
+        at(11.0) { m.clearStatus() }
+        at(11.2) { m.flashStatus(.opened("lia")) }
+        shot(12.0, "2.4")
+        at(14.2) { m.clearStatus() }
+        shot(15.0, "2.5")
+        at(16.2) { d.end() }
+        return cues
+    }
+
+    /// The whole arc, for the film reel: Home, Walk me home, the walk with Mom's words, the check-in,
+    /// and her door, where Home safe! settles. Done goes back to Home.
+    static func arc(_ m: WalkModel, home: HomeModel, router: Router) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func mark(_ t: Double, _ name: String) { at(t) { d.shot("arc-" + name) } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
+        at(0) {
+            home.mode = .nightwalk; home.anaWalking = false
+            router.screen = .home
+            m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
+            m.progress = Route.atStart; m.pickedMom = true; m.pickedLia = true
+            m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
+            m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
+            m.setCountdown(299)
+        }
+        time(0, "10:29")
+        mark(1.5, "2.0")
+        at(3.0) { router.screen = .walker }
+        mark(4.5, "2.1")
+        at(6.0) { m.startWalk(fromUser: false) }
+        at(8.0) { m.flashStatus(.opened("mom")) }
+        at(11.0) { m.clearStatus() }
+        at(11.2) { m.flashStatus(.opened("lia")) }
+        at(14.2) { m.clearStatus() }
+        // She walks up Amsterdam to 10:34: first the camera settles, then her pin glides.
+        at(14.6) { m.startPreset = false; m.turnDistance = "0.3 mi"; m.turnStreet = "Right on W 84th St" }
+        at(15.3) { m.glide(to: Route.at1034, duration: 3.0) }
+        time(16.0, "10:31")
+        time(18.3, "10:34")
+        at(18.3) { m.eta = "8 min"; m.miles = "0.4 mi" }
+        // Mom's words beside her face, then in the sheet, and a reply.
+        at(19.0) { withAnimation(Motion.text) { m.words = .onMap } }
+        at(23.0) { withAnimation(Motion.sheet) { m.words = .inSheet } }
+        at(25.0) { m.sendReply("Almost home", fromUser: false) }
+        at(26.5) { withAnimation(.easeOut(duration: 0.2)) { m.sentReply = nil } }
+        // The check-in: the ring runs down and she checks in.
+        at(28.6) { m.setCountdown(72) }
+        time(29.4, "10:35")
+        at(29.6) { m.setCountdown(58); m.eta = "7 min"; Haptic.tick() }
+        at(31.4) { m.checkIn() }
+        at(33.0) { withAnimation(.easeOut(duration: 0.5)) { m.setCountdown(299) } }
+        // On to the last stretch.
+        at(36.4) { withAnimation(Motion.sheet) { m.words = .none } }
+        at(36.8) { m.glide(to: Route.at1041, duration: 3.0) }
+        time(38.0, "10:38")
+        at(38.0) { m.eta = "4 min"; m.miles = "0.2 mi" }
+        time(39.8, "10:41")
+        at(39.8) {
+            m.stretchFrom = Route.at1041
+            m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
+            m.turnDistance = "0.1 mi"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
+            m.setCountdown(192)
+        }
+        // At her door: the pill swaps first, the glass rises as Mom and Lia lift off, Home safe! settles last.
+        time(42.9, "10:42")
+        at(42.6) { m.arriveAtDoor() }
+        at(42.8) { m.circleLetsGo() }
+        at(43.2) { m.foldIntoCard() }
+        at(43.5) { m.showHomeSafe() }
+        mark(44.5, "1.3")
+        at(45.8) { m.heartArrives() }
+        // Done: back on Home, where nothing of the walk stays.
+        time(49.4, "10:44")
+        at(49.6) { m.done(fromUser: false) }
+        mark(51.0, "home")
+        at(52.6) { d.end() }
         return cues
     }
 

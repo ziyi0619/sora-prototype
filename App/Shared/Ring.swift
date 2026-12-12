@@ -32,6 +32,8 @@ struct CheckInRing: View {
     var label: String = "I'm OK"
     var palette: RingPalette = .day
     var showsText = true
+    /// On a night out the one-minute step vibrates instead of sounding (16.3).
+    var vibrates = false
     /// The ring grows with Dynamic Type as one graphic, so its 11 pt label and 17 pt time grow with it.
     @ScaledMetric(relativeTo: .caption2) private var grow: CGFloat = 1
 
@@ -66,7 +68,11 @@ struct CheckInRing: View {
             case .sound:
                 Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
-                Icon(name: .sound, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
+                if vibrates {
+                    VibrateGlyph(color: Ink.coralInk, size: 24 * k)
+                } else {
+                    Icon(name: .sound, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
+                }
             case .help:
                 Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
@@ -123,7 +129,7 @@ struct CheckInRing: View {
         case .running(_, let t), .due(_, let t): return "Check-in in \(spoken(t))"
         case .checked: return "Checked in"
         case .missed(_, let t): return "Sound in \(spoken(t))"
-        case .sound: return "Playing a sound"
+        case .sound: return vibrates ? "Your phone vibrates" : "Playing a sound"
         case .help: return "Help sent"
         }
     }
@@ -162,5 +168,24 @@ struct Face: View {
 extension View {
     @ViewBuilder func markerShadow(_ on: Bool) -> some View {
         if on { self.markerShadow() } else { self }
+    }
+}
+
+/// The phone's vibrate glyph, for the one-minute step on a quiet night out (16.3).
+struct VibrateGlyph: View {
+    var color: Color
+    var size: CGFloat = 24
+
+    var body: some View {
+        let k = size / 24
+        ZStack {
+            RoundedRectangle(cornerRadius: 2 * k, style: .continuous)
+                .strokeBorder(color, lineWidth: 1.75 * k)
+                .frame(width: 8 * k, height: 14 * k)
+            Capsule().fill(color).frame(width: 1.75 * k, height: 6 * k).offset(x: -8 * k)
+            Capsule().fill(color).frame(width: 1.75 * k, height: 6 * k).offset(x: 8 * k)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

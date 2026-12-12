@@ -49,6 +49,8 @@ final class WalkModel {
     enum Missed: Equatable { case none, sending, alertSent, sound, call }
     enum Arrival: Equatable { case none, oneMinute, atDoor, folding, folded, hearts }
     enum Words: Equatable { case none, onMap, inSheet }
+    /// Flow 14: why, then where, then whether to add the time and place.
+    enum ReportStep: Equatable { case none, reasons, services(String), details(String, String) }
 
     var screen: Screen = .walking
     var theme: Theme = Launch.midnight ? .night : .day
@@ -72,6 +74,20 @@ final class WalkModel {
     var liaLeaving = false
     /// Commute: mint in the glow behind her face, a bus-stop pin where the walk begins.
     var commute = false
+    /// Dating & Nights Out (flow 16): Lia walks with her, a rose glow, a Fake call on the sheet,
+    /// and the one-minute step vibrates instead of playing a sound.
+    var dating = false
+    /// 16.2: a simulated incoming call from Lia over the walk.
+    var fakeCallShown = false
+    /// She asked for help on this walk, so Home safe offers Report what happened.
+    var helpRaised = false
+    /// Flow 14's sheet over Home safe.
+    var report: ReportStep = .none
+    /// A short note on Home safe, where there's no map: "Copied. Opening stopaapihate.org".
+    var homeToast: String?
+    var walkMinutes = "13 min"
+    /// Done on Home safe goes back to Home; the app's root sets this.
+    @ObservationIgnored var onDone: (() -> Void)?
     var signalLost = false
     var lastShared = "11:46"
     var fromLabel = "72 St"
@@ -166,6 +182,9 @@ final class WalkModel {
         return names.joined(separator: " & ")
     }
 
+    /// Home safe's line: "10:42 PM · 13 min with Mom & Lia".
+    var arrivalLine: String { "\(homeSafeTime) · \(walkMinutes) with \(circleNames)" }
+
     var isMissed: Bool { missed != .none }
     var isHelp: Bool { help != .none }
     /// The coral sheet takes over once the alert is out; while it sends, the walking sheet stays.
@@ -234,7 +253,23 @@ final class WalkModel {
     func playSound() {
         withAnimation(Motion.text) { missed = .sound; ring = .sound }
         Haptic.strong()
-        AlarmSound.shared.play()
+        // On a night out the phone vibrates instead of sounding (16.3).
+        if !dating { AlarmSound.shared.play() }
+    }
+
+    // MARK: Fake call (flow 16)
+
+    /// A quiet way out of a conversation: a simulated incoming call from Lia. Nothing is dialled.
+    func showFakeCall(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        Haptic.tick()
+        withAnimation(.easeOut(duration: 0.3)) { fakeCallShown = true }
+    }
+
+    /// Decline or Accept: back to the walk.
+    func endFakeCall(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.3)) { fakeCallShown = false }
     }
 
     func offerCall() {
@@ -310,6 +345,7 @@ final class WalkModel {
     }
 
     func confirmHelp() {
+        helpRaised = true
         withAnimation(Motion.sheet) {
             help = .sent
             hold = .rest
@@ -449,14 +485,16 @@ final class WalkModel {
 
     // Arriving home. The demos call each step on its beat; by hand, `arriveHome` runs them in order.
 
-    /// t = 0: her pin reaches home, and the route ahead retracts into it over 300 ms.
-    /// The turn card and today's pill lift away; the place chips fade in 200 ms.
+    /// t = 0 at her door (board 1.2): her pin reaches home and the route ahead retracts into it over
+    /// 300 ms. The turn card and the sheet go; "Mom & Lia can't see you now" arrives at the top, and the
+    /// light map gives way to deep glass, rising over 600 ms.
     func arriveAtDoor() {
         AlarmSound.shared.stop()
         if reduceMotion {
-            // Reduce Motion: one 250 ms crossfade to her at the door.
+            // Reduce Motion: one 250 ms crossfade from the walk to the settled Home safe (1.3R).
             withAnimation(.easeInOut(duration: 0.25)) {
-                progress = 1; arrival = .atDoor; doorSheet = true; momFace = .left; liaFace = .left
+                progress = 1; arrival = .folded; doorSheet = true; momFace = .left; liaFace = .left
+                screen = .homeSafe; homeTextShown = true
             }
             Haptic.success()
             return
@@ -465,45 +503,35 @@ final class WalkModel {
         glide(to: 1, duration: 0.3, easeOut: true)
     }
 
-    /// 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart; the success haptic; the sheet says Home safe.
+    /// 200 ms: Mom and Lia lift 12 pt and fade, 60 ms apart, with the success haptic.
     func circleLetsGo() {
         guard !reduceMotion else { return }
         Haptic.success()
-        withAnimation(Motion.sheet) { doorSheet = true }
+        doorSheet = true
         // Both lift on this beat; Lia's lift starts 60 ms after Mom's (WalkerMarker).
         momFace = .left
         liaFace = .left
     }
 
-    /// 500 to 1100 ms: the map loses about 30 % of its colour and folds into Tonight's walk.
+    /// 600 ms: the glass has risen; only she can see herself now.
     func foldIntoCard() {
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.25)) { arrival = .folded; screen = .homeSafe; homeTextShown = true }
-            return
-        }
-        withAnimation(.easeInOut(duration: 0.6)) { arrival = .folding }
-        // The card's words come in as it settles, so it's never an empty box.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            withAnimation(Motion.text) { self?.homeTextShown = true }
-        }
+        guard !reduceMotion else { return }
+        withAnimation(.easeOut(duration: 0.3)) { arrival = .folding }
     }
 
-    /// 1100 ms: the Home safe content fades in as one block.
+    /// Then Home safe! settles last, in 300 ms with a 6 pt rise; the pill moves down to make room.
     func showHomeSafe() {
         guard !reduceMotion else { return }
-        withAnimation(Motion.text) { arrival = .folded; screen = .homeSafe; homeTextShown = true }
+        withAnimation(.easeOut(duration: 0.3)) { arrival = .folded; screen = .homeSafe; homeTextShown = true }
     }
 
     /// The whole arrival, by hand.
     func arriveHome() {
         arriveAtDoor()
-        guard !reduceMotion else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.foldIntoCard() }
-            return
-        }
+        guard !reduceMotion else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.circleLetsGo() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.foldIntoCard() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in self?.showHomeSafe() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.foldIntoCard() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.showHomeSafe() }
     }
 
     /// Moves her pin along the route at 60 fps. The route ahead follows the pin, so it never trails.
@@ -519,6 +547,58 @@ final class WalkModel {
 
     func done(fromUser: Bool = true) {
         if fromUser { takeOver() }
+        onDone?()
+    }
+
+    // MARK: Report what happened (flow 14)
+
+    func openReport(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { report = .reasons }
+    }
+
+    func chooseReason(_ reason: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.content) { report = .services(reason) }
+    }
+
+    func chooseService(_ service: String, site: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.content) { report = .details(service, site) }
+    }
+
+    func reportBack(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.content) { report = .reasons }
+    }
+
+    func closeReport(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { report = .none }
+    }
+
+    /// She copies the time and the street corner, and nothing else, then their form opens.
+    func copyReportDetails(site: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        #if os(iOS)
+        UIPasteboard.general.string = "\(helpAt) PM · Amsterdam Ave at W 80th St"
+        #endif
+        finishReport("Copied. Opening \(site)")
+    }
+
+    func continueReport(site: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        finishReport("Opening \(site)")
+    }
+
+    private func finishReport(_ note: String) {
+        Haptic.tick()
+        withAnimation(Motion.sheet) { report = .none }
+        withAnimation(Motion.text) { homeToast = note }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.homeToast == note, !self.director.isRunning else { return }
+            withAnimation(Motion.text) { self.homeToast = nil }
+        }
     }
 
     func heartArrives() {

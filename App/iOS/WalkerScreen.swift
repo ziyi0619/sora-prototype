@@ -4,9 +4,11 @@ extension WalkModel: MapDriving {
     var mapPreset: MapPreset {
         switch screen {
         case .pick: return .pick
-        case .homeSafe: return .arrival
+        // At her door, home comes to rest mid-screen as the glass rises (1.2).
+        case .homeSafe: return .door
         case .walking:
-            if arrival != .none { return .arrival }
+            if arrival == .oneMinute { return .arrival }
+            if arrival != .none { return .door }
             if startPreset { return .start }
             return .walking
         }
@@ -20,6 +22,7 @@ extension WalkModel: MapDriving {
     var pickRoutes: Bool { screen == .pick }
     var lastStretch: Bool { arrival != .none }
     var haloMint: Bool { commute }
+    var haloRose: Bool { dating }
     /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
     var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
@@ -39,39 +42,10 @@ extension WalkModel: MapDriving {
     }
 }
 
-/// Tonight's walk card's own map: the whole walk in a quiet past style, no pins, nothing live.
-@MainActor
-@Observable
-final class CardMapModel: MapDriving {
-    var mapPreset: MapPreset { .card }
-    var progress: Double { 1 }
-    var theme: Theme { .day }
-    var routeDrawn: Double { 0 }
-    var mapFolded: Bool { true }
-    var isMomView: Bool { false }
-    var showsCompanions: Bool { false }
-    var companionsLeft: Bool { false }
-    var facesLanded: Bool { false }
-    var wordsOnMap: Bool { false }
-    var homeLabel: String? { nil }
-    var pickRoutes: Bool { false }
-    var lastStretch: Bool { false }
-    var haloMint: Bool { false }
-    var showsBusStop: Bool { false }
-    var circle: [String] { [] }
-    var liaLeaving: Bool { false }
-    var walkerPhoto: String { "mei" }
-    var showsRoute: Bool { true }
-    var stretchFrom: Double { 0 }
-    func face(_ who: String) -> FaceStage { .left }
-    var noSignal: Bool { false }
-}
-
 /// Mei's phone: the map, the floating chrome and the sheet, in every flow.
 struct WalkerScreen: View {
     @Bindable var model: WalkModel
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var cardMap = CardMapModel()
     /// Her message shows 120 ms after the sheet starts growing for it.
     @State private var messageVisible = false
     /// The sheet's drawn height. It follows `sheetHeight` with its own spring (0.35, 0.9), so a
@@ -81,11 +55,10 @@ struct WalkerScreen: View {
     @State private var cardBottom: CGFloat = 173
     @State private var measuredSheetTop: CGFloat = 670
 
-    /// 500 to 1100 ms after she reaches her door: the map desaturates and folds into the card.
-    private var folding: Bool {
-        !model.reduceMotion && (model.arrival == .folding || model.arrival == .folded || model.arrival == .hearts)
-    }
-    private var showsGround: Bool { folding || model.screen == .homeSafe }
+    /// From her door on, deep glass over the light map: only she can see herself now (1.2).
+    private var glassUp: Bool { model.screen == .homeSafe || (model.arrival != .none && model.arrival != .oneMinute) }
+    /// Home safe! has settled (1.3).
+    private var settled: Bool { model.homeTextShown }
 
     private var theme: Theme { model.theme }
 
@@ -93,44 +66,39 @@ struct WalkerScreen: View {
         ZStack(alignment: .top) {
             (theme.midnight ? Ink.midGround : Ink.ground).ignoresSafeArea()
 
-            // Under the map: the dusk ground and Tonight's walk card, uncovered as the map folds.
-            if showsGround {
-                HomeSafeGround(model: model).transition(.opacity)
-            }
-            // The card's own map is built at launch (building a map mid-walk stalls the app), and
-            // shows once the fold lands.
-            Group {
-                MapStage(model: cardMap, signature: cardMap.mapSignature, axHidden: model.screen != .homeSafe)
-                    .frame(width: 326, height: 164)
-                    .saturation(0.7)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .position(x: 201, y: 448)
-                    .opacity(model.screen == .homeSafe ? 1 : 0)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(model.screen != .homeSafe)
-                    .accessibilityLabel("Map of tonight's walk")
-            }
-
-            // The live map. At her door it loses some colour and folds into the card's window.
+            // The live map, light while her circle walks with her.
             MapStage(model: model, signature: model.mapSignature, clearSpace: clearSpace)
                 .frame(width: 402, height: 874)
-                .saturation(folding ? 0.7 : 1)
-                .mask {
-                    RoundedRectangle(cornerRadius: folding ? 10 : 55, style: .continuous)
-                        .frame(width: folding ? 326 : 402, height: folding ? 164 : 874)
-                        .position(x: 201, y: folding ? 448 : 437)
-                }
-                .opacity(model.screen == .homeSafe ? 0 : 1)
                 .position(x: 201, y: 437)
                 .ignoresSafeArea()
-                .allowsHitTesting(model.screen != .homeSafe)
-                .accessibilityHidden(model.screen == .homeSafe)
+                .allowsHitTesting(!glassUp)
+                .accessibilityHidden(glassUp)
                 .accessibilityLabel("Map of your walk home")
 
-            // Built at launch, so it can fade in as one block without a first-draw stall. Its words
-            // come in as the card settles, from about 900 ms after her door.
-            if model.homeTextShown {
-                HomeSafeContent(model: model).transition(.textBlock)
+            // At her door the status swaps first, the light map gives way to deep glass (0 to 600 ms)
+            // as Mom and Lia lift off, and Home safe! settles last. Nothing of the walk stays.
+            if glassUp {
+                RisingGlass()
+                    .transition(.opacity.animation(.easeOut(duration: 0.6)))
+                if settled {
+                    DeepGlassGround(mode: model.glassMode).transition(.opacity)
+                    HomeLight(mode: model.glassMode).transition(.opacity)
+                } else {
+                    DoorFace()
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.45)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.2))))
+                }
+                HomeSafeGlass(model: model, settled: settled)
+                    .transition(.opacity)
+                    .accessibilityHidden(model.report != .none)
+                LoveRising(shown: model.heartFromMom)
+                if let note = model.homeToast {
+                    ToastView(toast: .init(text: note))
+                        .position(x: 201, y: 636)
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                        .id(note)
+                }
             }
 
             // Today's chrome stays built behind the pick sheet, so Start only has to move it.
@@ -167,6 +135,20 @@ struct WalkerScreen: View {
             if model.help == .faceID {
                 FaceIDHUD().position(x: 201, y: 355).ignoresSafeArea().transition(.opacity).zIndex(6)
             }
+
+            // 16.2: Lia "calls"; Decline or Accept takes her back to the walk.
+            if model.fakeCallShown {
+                FakeCallScreen { model.endFakeCall() }
+                    .transition(.opacity)
+                    .zIndex(7)
+            }
+
+            // Flow 14, over Home safe.
+            if model.report != .none {
+                ReportSheet(model: model)
+                    .transition(.opacity)
+                    .zIndex(8)
+            }
         }
         .environment(\.soraTheme, theme)
         .animation(.easeOut(duration: 0.3), value: model.confirmEnd)
@@ -188,15 +170,14 @@ struct WalkerScreen: View {
     // MARK: Walking
 
     private var atDoor: Bool { model.companionsLeft }
-    /// The sheet says Home safe once Mom and Lia let go (200 ms after her door).
-    private var doorSheet: Bool { model.doorSheet }
 
     @ViewBuilder private var walkingChrome: some View {
         let sheetTop = 874 - 16 - shownHeight
         // One docked card: the turn, then who can see her. Events change its status row in place,
         // and at her door it slides away.
         TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
-                       circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme)
+                       circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme,
+                       sharingLine: model.dating ? "\(model.circleNames) walks with you" : nil)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { cardBottom = $0 }
         .padding(.horizontal, 16)
         .padding(.top, 56)
@@ -220,8 +201,9 @@ struct WalkerScreen: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { measuredSheetTop = $0 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
-                .offset(y: model.chromeShown ? 0 : 300)
-                .opacity(folding ? 0 : 1)
+                // At her door the sheet goes with the turn card.
+                .offset(y: model.chromeShown && !glassUp ? 0 : 300)
+                .opacity(glassUp ? 0 : 1)
                 .gesture(DragGesture(minimumDistance: 12).onEnded { g in
                     if g.translation.height > 40 { model.setSheet(.compact) }
                     if g.translation.height < -40 { model.setSheet(.full) }
@@ -230,7 +212,7 @@ struct WalkerScreen: View {
         .ignoresSafeArea()
         .animation(Motion.sheet, value: sheetHeight)
         .animation(Motion.sheet, value: model.chromeShown)
-        .animation(.easeOut(duration: 0.2), value: folding)
+        .animation(.easeOut(duration: 0.3), value: glassUp)
     }
 
     /// The walking map's clear band: from the docked card's bottom edge to the sheet's top edge. The
@@ -246,17 +228,16 @@ struct WalkerScreen: View {
 
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
-        if doorSheet { return 98 }
         if model.helpSheetShown { return 288 }
         if model.isMissed { return model.missed == .call ? 288 : 216 }
-        return showsMessage ? 357 : 188
+        // Dating & Nights Out adds the quiet Fake call row (16.1).
+        return (showsMessage ? 357 : 188) + (model.dating ? 64 : 0)
     }
 
     private var showsMessage: Bool { model.words == .inSheet && model.sheet == .full }
 
     /// Which content the sheet holds; a change crossfades over 150 ms while the height springs.
     private var contentKey: Int {
-        if doorSheet { return 0 }
         if model.helpSheetShown { return 1 }
         if model.isMissed { return 2 }
         return 3
@@ -267,16 +248,6 @@ struct WalkerScreen: View {
         FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : shownHeight) {
             ZStack(alignment: .top) {
                 switch contentKey {
-                case 0:
-                    // "Home safe!" enters once, above the folded card; the sheet only says who
-                    // can't see her now, and since when.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(model.circleNames) can't see you now").textStyle(.personName, theme.text)
-                        Text(model.homeSafeTime).textStyle(.body, theme.text)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .transition(.sheetSwap)
                 case 1: HelpContent(model: model).transition(.sheetSwap)
                 case 2: MissedContent(model: model).transition(.sheetSwap)
                 default: walkingContent.transition(.sheetSwap)
@@ -296,12 +267,32 @@ struct WalkerScreen: View {
                 sheetMiddle
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            if model.dating {
+                fakeCallButton.padding(.top, 16)
+            }
             SheetActions(model: model, theme: theme) { stacked in
                 QuietButton(title: "End walk", height: stacked ? 64 : 56, theme: theme,
                             hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
             }
             .padding(.top, 16)
         }
+    }
+
+    /// 16.1: a quiet, full-width way out of a conversation, above End walk and Hold for help.
+    private var fakeCallButton: some View {
+        Button { model.showFakeCall() } label: {
+            HStack(spacing: 8) {
+                Icon(name: .phone, size: 18, color: theme.text, lineWidth: 1.5)
+                Text("Fake call").textStyle(.button, theme.text)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(Capsule().fill(theme.tile))
+            .overlay(Capsule().strokeBorder(theme.tileStroke, lineWidth: 1))
+            .contrastEdge(Capsule())
+        }
+        .buttonStyle(Pressable())
+        .accessibilityHint("Shows a pretend incoming call from Lia. Nothing is dialled.")
     }
 
     @ViewBuilder private var sheetMiddle: some View {
@@ -397,7 +388,7 @@ struct MissedContent: View {
                 HStack(alignment: .center) {
                     Text("Are you okay?").textStyle(.title, Ink.coralDeep).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    CheckInRing(state: model.ring, label: "Sound")
+                    CheckInRing(state: model.ring, label: "Sound", vibrates: model.dating)
                 }
                 .frame(minHeight: 64)
                 ZStack(alignment: .leading) {
@@ -429,7 +420,7 @@ struct MissedContent: View {
         switch model.missed {
         case .none, .sending: return "Sending alert to \(model.circleNames)"
         case .alertSent: return "Alert sent to \(model.circleNames) at \(model.missedAt)"
-        case .sound, .call: return "Playing a sound"
+        case .sound, .call: return model.dating ? "Your phone vibrates" : "Playing a sound"
         }
     }
 }

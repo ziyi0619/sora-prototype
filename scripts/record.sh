@@ -257,6 +257,10 @@ sleep 25
 xcrun simctl io "$PHONE_UDID" screenshot out/warmup-phone.png > /dev/null 2>&1 || true
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 
+# Home C, quiet glass: before she walks, Ana walking, back on Home; Midnight; Dating & Nights Out
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home home "10:29"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home-midnight home-midnight "10:29"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home-dating home-dating "11:08"
 # Mei's phone, flows 1 to 6
 demo "$PHONE_UDID" "$PHONE_BUNDLE" start start "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" walking walking "10:34"
@@ -267,6 +271,9 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" checkin checkin "10:34"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" missed missed "10:35"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival arrival "10:41"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
+# Flow 14: report what happened, after a walk where she asked for help; flow 16: Dating & Nights Out
+demo "$PHONE_UDID" "$PHONE_BUNDLE" report report "10:42"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" dating dating "10:34"
 # Flows 9 to 11 (Sustainability)
 demo "$PHONE_UDID" "$PHONE_BUNDLE" ana ana "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" commute commute "11:40"
@@ -286,6 +293,10 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" island island "10:34"
 # The film: one continuous walk, video only
 if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" film "* ]]; }; then
   pass "$PHONE_UDID" "$PHONE_BUNDLE" film film video "10:29"
+fi
+# The arc: Home, Walk me home, the walk with Mom's words, the check-in, Home safe. Video only.
+if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" arc "* ]]; }; then
+  pass "$PHONE_UDID" "$PHONE_BUNDLE" arc arc video "10:29"
 fi
 
 # ---------- Accessibility passes: large text and Increase Contrast ----------

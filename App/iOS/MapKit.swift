@@ -24,6 +24,8 @@ struct TurnStatusCard: View {
     var leaving: String? = nil
     var row: WalkModel.StatusRow
     var theme: Theme = .day
+    /// Dating & Nights Out says who walks with her instead: "Lia walks with you" (16.1).
+    var sharingLine: String? = nil
 
     private var night: Bool { theme.midnight }
 
@@ -125,7 +127,7 @@ struct TurnStatusCard: View {
 
     private var primary: String {
         switch row {
-        case .sharing: return "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
+        case .sharing: return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
         case .opened(let who): return "\(name(who)) opened your walk"
         case .noSignal: return "No signal"
         case .backOnline: return "Back online"

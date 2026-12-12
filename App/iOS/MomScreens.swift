@@ -5,7 +5,9 @@ import SwiftUI
 @Observable
 final class MomModel: MapDriving {
     enum Screen: Equatable { case lockInvite, watching, home }
-    enum Card: Equatable { case none, help, missed }
+    /// The alert under the Viewer pill: help she raised (M4.1), a missed check-in (M6.1), and two
+    /// minutes with no answer (M6.1b).
+    enum Card: Equatable { case none, help, missed, missedLong }
 
     var screen: Screen = .watching
     var mapPreset: MapPreset = .start
@@ -14,6 +16,8 @@ final class MomModel: MapDriving {
     var routeDrawn: Double = 0
     var arriving = false
     var card: Card = .none
+    /// She's OK: the card fades as the pill says so (M4.2, M6.2).
+    var cardFading = false
     var pillTitle = "Mei · 13 min · home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
@@ -106,6 +110,21 @@ final class MomModel: MapDriving {
 
     func hideToast() { withAnimation(.easeIn(duration: 0.25)) { toast = nil } }
 
+    /// 10:38, two minutes and no answer: Call 911 joins Call Mei.
+    func escalateCard() {
+        Haptic.warning()
+        withAnimation(.easeOut(duration: 0.3)) { card = .missedLong; cardFading = false }
+    }
+
+    /// She's OK: the card fades and rises 20 pt, and the sheet goes back to Call and Send love.
+    func resolveCard() {
+        withAnimation(.easeOut(duration: 0.6)) { cardFading = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            guard let self, self.cardFading else { return }
+            withAnimation(.easeOut(duration: 0.3)) { self.card = .none; self.cardFading = false }
+        }
+    }
+
     func openWalk(fromUser: Bool = true) {
         if fromUser { takeOver() }
         withAnimation(.easeOut(duration: 0.35)) { screen = .watching }
@@ -114,6 +133,9 @@ final class MomModel: MapDriving {
 
 struct MomScreen: View {
     @Bindable var model: MomModel
+    /// Call 911 asks first, as iOS does, then simulates the call. The prototype never dials.
+    @State private var confirm911 = false
+    @State private var calling: String?
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -138,7 +160,10 @@ struct MomScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName), note: model.pillNote)
                 if model.card != .none {
-                    alertCard.transition(.opacity.combined(with: .move(edge: .top)))
+                    alertCard
+                        .opacity(model.cardFading ? 0.45 : 1)
+                        .offset(y: model.cardFading ? -20 : 0)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
             .padding(.horizontal, 16)
@@ -162,13 +187,27 @@ struct MomScreen: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
                         Spacer(minLength: 0)
+                        // Her circle can call for her: Call 911 leads from the start of a help alert and
+                        // after two minutes with no answer; a missed check-in starts with Call Mei.
                         ZStack {
-                            if model.card != .none {
-                                PrimaryButton(title: "Call \(model.watchedName)", fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {}
-                                    .transition(.opacity)
-                            } else {
+                            switch actions {
+                            case .callBoth:
                                 HStack(spacing: 12) {
-                                    QuietButton(title: "Call \(model.watchedName)", height: 54) {}.frame(width: 132)
+                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
+                                        .frame(width: 132)
+                                    PrimaryButton(title: callLabel("911"), fill: Ink.coral,
+                                                  hint: "Asks first, then calls your local emergency number.") { confirm911 = true }
+                                }
+                                .transition(.opacity)
+                            case .callWatched:
+                                PrimaryButton(title: callLabel(model.watchedName), fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {
+                                    simulateCall(model.watchedName)
+                                }
+                                .transition(.opacity)
+                            case .love:
+                                HStack(spacing: 12) {
+                                    QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
+                                        .frame(width: 132)
                                     PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
                                                   hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
                                         .animation(.easeOut(duration: 0.2), value: model.loveSent)
@@ -176,7 +215,7 @@ struct MomScreen: View {
                                 .transition(.opacity)
                             }
                         }
-                        .animation(Motion.content, value: model.card)
+                        .animation(Motion.content, value: actions)
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
@@ -184,21 +223,62 @@ struct MomScreen: View {
             .ignoresSafeArea()
         }
         .animation(.easeOut(duration: 0.3), value: model.card)
+        .alert("911", isPresented: $confirm911) {
+            Button("Cancel", role: .cancel) {}
+            Button("Call") { simulateCall("911") }
+        } message: {
+            Text("Calls your local emergency number. In this prototype, nothing is dialled.")
+        }
     }
 
+    private enum Actions: Equatable { case callBoth, callWatched, love }
+
+    private var actions: Actions {
+        if model.cardFading { return .love }
+        switch model.card {
+        case .help, .missedLong: return .callBoth
+        case .missed: return .callWatched
+        case .none: return .love
+        }
+    }
+
+    private func callLabel(_ who: String) -> String { calling == who ? "Calling…" : "Call \(who)" }
+
+    /// A simulated call: the button says Calling… for a moment. Nothing is dialled.
+    private func simulateCall(_ who: String) {
+        model.takeOver()
+        Haptic.tick()
+        withAnimation(.easeOut(duration: 0.2)) { calling = who }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            withAnimation(.easeOut(duration: 0.2)) { if calling == who { calling = nil } }
+        }
+    }
+
+    private var cardTitle: String {
+        switch model.card {
+        case .help: return "\(model.watchedName) asked for help at 10:34."
+        case .missedLong: return "\(model.watchedName) hasn't checked in for 2 minutes."
+        default: return "\(model.watchedName) missed her 10:36 check-in."
+        }
+    }
+
+    /// The alert card (M4.1, M6.1, M6.1b): what happened, then her last shared spot in 24 pt bold.
     private var alertCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(model.card == .help ? "Mei asked for help at 10:34." : "Mei missed her 10:36 check-in.")
+            Text(cardTitle)
                 .textStyle(.button, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Last shared spot: Amsterdam Ave at W 80th St · \(model.card == .help ? "10:34" : "10:36")")
-                .textStyle(.body, Ink.coralDeep)
+            Text("Last shared spot · \(model.card == .help ? "10:34" : "10:36")")
+                .textStyle(.alertSpotLabel, Ink.coralDeep)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Amsterdam Ave at W 80th St")
+                .textStyle(.alertSpot, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, minHeight: 102, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ink.coralWash))
+        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0xFBE9EC, 0.96)))
         .floatShadow()
         .accessibilityElement(children: .combine)
     }
@@ -298,4 +378,10 @@ struct MomLockScreen: View {
             .padding(.bottom, 18)
         }
     }
+}
+
+extension TextStyle {
+    /// "Last shared spot · 10:34" and the spot itself, on Mom's alert card.
+    static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let alertSpot = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)
 }

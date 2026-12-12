@@ -10,6 +10,8 @@ enum MapPreset: Equatable {
     case arrival    // flow 1 at 10:41
     case card       // tonight's card: the whole route in the card's window
     case homeCard   // 9.1: the map card on Home, her face at her door
+    case homeC      // Home C: the dark map window, her spot at its centre
+    case door       // 1.2: at her door, home comes to rest mid-screen as the glass rises
 
     /// Two points of the map and where the board puts them, in points of the frame the map fills.
     var anchors: (a: CLLocationCoordinate2D, sa: CGPoint, b: CLLocationCoordinate2D, sb: CGPoint) {
@@ -21,6 +23,10 @@ enum MapPreset: Equatable {
         case .card: return (Route.start, CGPoint(x: 108.3, y: 146.5), Route.home, CGPoint(x: 217.7, y: 30.3))
         // Same scale and turn as the walking map, with her door where the board puts her face.
         case .homeCard: return (Route.home, CGPoint(x: 236, y: 132), Route.coordinate(at: Route.at1034), CGPoint(x: -0.7, y: 315.7))
+        // The walking map's scale and turn, with her spot at the centre of the 354 x 236 window.
+        case .homeC: return (Route.coordinate(at: Route.atStart), CGPoint(x: 177, y: 118), Route.home, CGPoint(x: 565.6, y: -242.2))
+        // The arrival map's scale and turn, with home where the board puts her face at the door.
+        case .door: return (Route.coordinate(at: Route.at1041), CGPoint(x: 97.3, y: 412.6), Route.home, CGPoint(x: 201, y: 470))
         }
     }
 }
@@ -43,6 +49,8 @@ protocol MapDriving: AnyObject {
     var lastStretch: Bool { get }
     /// The glow behind her face: periwinkle, or Commute's mint.
     var haloMint: Bool { get }
+    /// Dating & Nights Out: a rose glow behind her face (16.3).
+    var haloRose: Bool { get }
     var showsBusStop: Bool { get }
     /// Who sits beside her face, in order.
     var circle: [String] { get }
@@ -68,6 +76,7 @@ extension MapDriving {
     func cameraSettled() {}
     func faceLands(_ index: Int) {}
     var chipKeepOut: [CGRect] { [] }
+    var haloRose: Bool { false }
 }
 
 
@@ -274,7 +283,8 @@ struct MapStage: UIViewRepresentable {
             if wantBus && !hasBus { map.addAnnotation(busStop) }
             if !wantBus && hasBus { map.removeAnnotation(busStop) }
             let folded = model.mapFolded
-            let wantWalker = !folded
+            // On Home's dark window her face is drawn over the map, where the board puts it.
+            let wantWalker = !folded && model.mapPreset != .homeC
             let hasWalker = map.annotations.contains { $0 === walker }
             if wantWalker && !hasWalker { map.addAnnotation(walker) }
             if !wantWalker && hasWalker { map.removeAnnotation(walker) }
@@ -282,14 +292,14 @@ struct MapStage: UIViewRepresentable {
             // Open places show on her own map (Home, planning, walking), never on a viewer's map,
             // and fade at the moment she arrives.
             // On Home's small card the chips are drawn over the map where the board puts them.
-            let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard
+            let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard && model.mapPreset != .homeC
             setPlaces(visible: wantPlaces)
             if let pin = map.view(for: busStop) {
                 pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: -41, y: -7) : CGPoint(x: 55, y: 33)
             }
             // At her door her own face marks home, so the house pin steps aside.
             let atDoor = model.lastStretch && model.progress >= 0.999
-            let wantHome = model.mapPreset != .homeCard && !folded && !atDoor
+            let wantHome = model.mapPreset != .homeCard && model.mapPreset != .homeC && !folded && !atDoor
             let hasHome = map.annotations.contains { $0 === home }
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
@@ -723,8 +733,8 @@ struct WalkerMarker: View {
         let liaLeaving = model.liaLeaving
         let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
         ZStack {
-            if model.haloMint || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
-                let glow = model.haloMint ? Color(0x2FB489, 0.42) : Ink.periwinkle.opacity(0.18)
+            if model.haloMint || model.haloRose || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
+                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.38) : Ink.periwinkle.opacity(0.18))
                 Circle()
                     .fill(RadialGradient(colors: [glow, .clear], center: .center, startRadius: 0, endRadius: 56))
                     .frame(width: 112, height: 112)
