@@ -83,6 +83,8 @@ struct StageScreen: View {
                     .frame(width: 380)
                     .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.78)))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                    // The status row never moves: the card grows to 140 below it and shrinks back to 84.
+                    .frame(height: 140, alignment: .top)
                     .padding(.bottom, -8)
                     .animation(.easeOut(duration: 0.3), value: model.status)
             }
