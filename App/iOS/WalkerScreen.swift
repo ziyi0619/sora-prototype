@@ -36,7 +36,19 @@ extension WalkModel: MapDriving {
     var haloMint: Bool { commute }
     var haloRose: Bool { dating }
     /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
-    var showsBusStop: Bool { commute && ((screen == .pick && !homeB1) || startPreset) }
+    /// On the commute's own screens the stop is the chip with its bus badge, so the separate pin goes.
+    var showsBusStop: Bool { commute && tools == .none && ((screen == .pick && !homeB1) || startPreset) }
+
+    /// C1, C1b and C2 (D4 at Midnight), read off the final frames: the stop or her pin, and home.
+    var commuteFraming: MapPreset.Anchors? {
+        guard commute else { return nil }
+        switch tools {
+        case .commuteBus: return (Route.start, CGPoint(x: 214.7, y: 404.1), Route.home, CGPoint(x: 242.6, y: 167))
+        case .commuteOff: return (Route.offWay, CGPoint(x: 134, y: 442), Route.home, CGPoint(x: 269, y: 167))
+        case .commuteStop: return (Route.start, CGPoint(x: 233.7, y: 441), Route.home, CGPoint(x: 214.3, y: 214))
+        default: return nil
+        }
+    }
     var walkerPhoto: String { "mei" }
     var venueShown: Bool { tools == .nightBar }
     var walkerOverride: CLLocationCoordinate2D? {

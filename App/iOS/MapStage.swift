@@ -64,7 +64,7 @@ enum MapPreset: Equatable {
         case .start: return (s, CGPoint(x: 300, y: 560), h, CGPoint(x: 357.7, y: 68.7))
         case .door: return (s, CGPoint(x: 143.3, y: 961.3), h, CGPoint(x: 201, y: 470))
         // C3 at 11:44, on Columbus near W 75th St.
-        case .walking: return (Route.coordinate(at: Route.commute1144), CGPoint(x: 130, y: 470), h, CGPoint(x: 300.4, y: 92.1))
+        case .walking: return (Route.coordinate(at: Route.commute1144), CGPoint(x: 136.3, y: 500), h, CGPoint(x: 266.7, y: 214))
         default: return (Route.coordinate(at: Route.commute1147), CGPoint(x: 110, y: 480), h, CGPoint(x: 208.6, y: 232.5))
         }
     }
@@ -664,11 +664,13 @@ struct MapStage: UIViewRepresentable {
         /// band (same scale and turn).
         private func fit(_ preset: MapPreset, animated: Bool, recentre: Bool = false) {
             guard let map else { return }
-            let anchors = preset.anchors
+            // The commute's own framings (C1, C1b, C2 and D4) come straight from their frames.
+            let framing = preset == .start ? (model as? WalkModel)?.commuteFraming : nil
+            let anchors = framing ?? preset.anchors
             let a = anchors.a, b = anchors.b
             var sA = anchors.sa, sB = anchors.sb
             // C1, C2: the start framing rises with the taller sheet.
-            if preset == .start {
+            if preset == .start && framing == nil {
                 let m = model.startShift
                 sA.x += m.x; sA.y += m.y; sB.x += m.x; sB.y += m.y
             }
@@ -1032,6 +1034,11 @@ struct MapStage: UIViewRepresentable {
                 let v = Hosted(annotation: a, size: CGSize(width: onWalk ? 105 : 90, height: onWalk ? 34 : 26), label: "W 74 St",
                                content: onWalk ? AnyView(CommuteStopChip(name: "W 74 St", midnight: model.theme.midnight))
                                                : AnyView(StopNameChip(name: "W 74 St")))
+                if onWalk {
+                    // The chip's bus badge (17 pt in from its leading edge) sits on the stop.
+                    v.centerOffset = CGPoint(x: 105 / 2 - 17, y: 0)
+                    return v
+                }
                 let pin = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
                 let o = model.stopLabel ?? .zero
                 v.centerOffset = CGPoint(x: pin.x + o.x, y: pin.y + o.y)
