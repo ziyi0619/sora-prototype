@@ -110,7 +110,7 @@ struct StartWalkAccessory: View {
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
                     ForEach(model.tonightCircle, id: \.self) { who in
-                        Face(name: who, size: inline ? 32 : 36, ring: 2, shadow: false)
+                        Face(name: who, size: inline ? 28 : 32, ring: 2, shadow: false)
                     }
                 }
                 Text(label).textStyle(inline ? .accessoryInline : .accessory, kit.ink)

@@ -395,17 +395,13 @@ struct PersonPill: View {
     var title: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            Face(name: photo, size: 44, ring: 2.5, shadow: false)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).textStyle(.button, Ink.navy).monospacedDigit()
-                Text("You can see her until she's home").textStyle(.meta, Ink.body)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        HStack(spacing: 10) {
+            Face(name: photo, size: 32, ring: 2, shadow: false)
+            Text(title).textStyle(.momPillTitle, Ink.navy).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, 11).padding(.trailing, 12).padding(.vertical, 10)
-        .frame(minHeight: 70)
+        .padding(.leading, 13).padding(.trailing, 21).padding(.vertical, 12)
+        .frame(minHeight: 56)
         .glass(Capsule(), fill: Color.white.opacity(0.78))
         .accessibilityElement(children: .combine)
     }
@@ -492,4 +488,9 @@ extension TextStyle {
     /// "Updated 10:34", 16 pt semibold, above the spot itself on Mom's alert card.
     static let alertSpotLabel = TextStyle(manrope: true, semibold: true, size: 16, lineHeight: 22, tracking: 0, relativeTo: .callout)
     static let alertSpot = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)
+}
+
+private extension TextStyle {
+    /// Mom's status pill: "Mei is walking home", DM Sans SemiBold 15/20.
+    static let momPillTitle = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
 }

@@ -77,7 +77,7 @@ struct TurnStatusCard: View {
     /// One row: their face, a title and, when there is one, a line (68 pt, or 72 with the line).
     private func noteRow(_ note: WalkModel.DockedNote) -> some View {
         HStack(spacing: 12) {
-            Face(name: note.face, size: 36, ring: 2, shadow: false)
+            Face(name: note.face, size: 32, ring: 2, shadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.title).textStyle(.noteTitle, night ? Ink.midText : Ink.navy)
                 if !note.line.isEmpty {
@@ -232,21 +232,24 @@ struct StatusPill: View {
             lead
             VStack(alignment: .leading, spacing: 0) {
                 Text(titleOverride ?? title).textStyle(.pillTitle2, night ? Ink.midText : Ink.navy)
-                Text(note ?? subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
+                // On Mom's map the pill is one line: "Mei is walking home" (M1.1 to M6.2).
+                if !isViewer {
+                    Text(note ?? subtitle).textStyle(.pillSub, night ? Ink.midMeta : Ink.metaLine)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.2), value: note)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 20)
+        .padding(.leading, isViewer ? 13 : 12)
+        .padding(.trailing, isViewer ? 21 : 20)
         .padding(.vertical, 9)
         .frame(minHeight: 56)
-        .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
-        .contrastEdge(Capsule())
-        .floatShadow()
+        .glass(Capsule(), fill: night ? Color(0x1A2238, 0.72) : Color.white.opacity(0.78))
         .accessibilityElement(children: .combine)
     }
+
+    private var isViewer: Bool { if case .viewer = kind { return true } else { return false } }
 
     @ViewBuilder private var lead: some View {
         switch kind {

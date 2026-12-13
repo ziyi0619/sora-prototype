@@ -433,18 +433,19 @@ struct WalkerScreen: View {
         if model.helpSheetShown {
             if model.help == .cancelAsk || model.help == .faceID { return 352 }
             // In Tokyo the alert sheet says Safety Stations are on her map, and Police · Call 110 (T4).
-            return model.traveling ? 328 : 288
+            return model.traveling ? 289 : 288
         }
         if model.isMissed { return model.missed == .call ? 288 : 216 }
         // Each mode's tools sit in the middle of the sheet (5.5).
         switch model.tools {
-        case .nightBar: return 404
-        case .nightHome: return 294
-        case .commuteBus, .commuteFoot: return 336
-        case .commuteOff: return 368
-        case .commuteStop: return 408
-        case .travel: return 438
-        case .travelPhrase: return 390
+        // The final frames' sheets (page 5.6): N1 426, N3 311, C1 and C3 329, C1b 277, C2 407, T1 401, T2 295.
+        case .nightBar: return 426
+        case .nightHome: return 311
+        case .commuteBus, .commuteFoot: return 329
+        case .commuteOff: return 277
+        case .commuteStop: return 407
+        case .travel: return 401
+        case .travelPhrase: return 295
         case .none: break
         }
         // Dating & Nights Out adds the quiet Fake call row (16.1).
@@ -502,7 +503,9 @@ struct WalkerScreen: View {
     /// (N1), and the help phrase, shown large, fills the sheet (T2).
     @ViewBuilder private var middleWithTools: some View {
         switch model.tools {
-        case .nightBar, .travelPhrase:
+        // At the bar, on the commute (Home by, the trip and her usual way) and with the phrase shown
+        // large, the mode's tools fill the middle on their own (N1, C1 to C3, T2).
+        case .nightBar, .travelPhrase, .commuteBus, .commuteOff, .commuteStop, .commuteFoot:
             ModeTools(model: model).transition(.opacity)
         case .none:
             sheetMiddle
@@ -610,18 +613,13 @@ struct HelpContent: View {
                         .padding(.top, 16)
                         .transition(.opacity)
                 }
+                // In Tokyo (T4): the police row, with Call 110 as its coral button.
                 if model.traveling && model.help != .cancelAsk && model.help != .faceID {
-                    HStack(spacing: 10) {
-                        KobanMarker().scaleEffect(0.8).frame(width: 22, height: 22)
-                        Text("Safety Station stores are marked on your map").textStyle(.metaTight, Ink.body)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.top, 16)
-                    .accessibilityElement(children: .combine)
+                    TravelPoliceRow().padding(.top, 16)
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 VStack(spacing: 16) {
-                    CallButton(title: model.traveling ? "Police 110" : "Call emergency services")
+                    if !model.traveling { CallButton(title: "Call emergency services") }
                     SheetActions(model: model) { stacked in
                         ImOKButton(filled: false, height: stacked ? 64 : 52,
                                    hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
@@ -656,10 +654,19 @@ struct MissedContent: View {
                 }
                 .frame(minHeight: 64)
                 ZStack(alignment: .leading) {
-                    Text(line).textStyle(.metaTight, Ink.coralDeep)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .id(line)
-                        .transition(.textBlock)
+                    // N4: "Your phone vibrates" in Regular over "Lia got a quiet nudge" in Medium.
+                    let parts = line.split(separator: "\n", maxSplits: 1).map(String.init)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if parts.count > 1 {
+                            Text(parts[0]).textStyle(.metaRegular, Ink.coralDeep)
+                            Text(parts[1]).textStyle(.metaTight, Ink.coralDeep)
+                        } else {
+                            Text(line).textStyle(.metaTight, Ink.coralDeep)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(line)
+                    .transition(.textBlock)
                 }
                 .padding(.top, 16)
                 .animation(Motion.text, value: line)

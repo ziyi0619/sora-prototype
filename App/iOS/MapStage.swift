@@ -1003,6 +1003,14 @@ struct MapStage: UIViewRepresentable {
                 v.zPriority = .min
                 return v
             }
+            if a === home, let walk = model as? WalkModel, walk.commute, walk.tools != .none {
+                // The commute's home is a mint glass pill (C1 to C3). The house sits away from her route:
+                // leading on the bus and at the stop, trailing off the bus and on foot.
+                let leading = walk.tools == .commuteBus || walk.tools == .commuteStop
+                return Hosted(annotation: a, size: CGSize(width: 124, height: 46),
+                              anchor: CGPoint(x: leading ? 32 / 124 : 92 / 124, y: 0.5),
+                              label: "Home", content: AnyView(CommuteHomePin(houseLeading: leading)))
+            }
             if a === home {
                 return Hosted(annotation: a, size: CGSize(width: 160, height: 40), anchor: CGPoint(x: 20 / 160, y: 0.5),
                               label: model.homeLabel ?? "Home", content: AnyView(HomeMarkerHost(model: model).padding(.leading, 2).frame(width: 160, height: 40, alignment: .leading)))
@@ -1020,8 +1028,10 @@ struct MapStage: UIViewRepresentable {
                               content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Fewer open places", selected: busy)))
             }
             if a === stopName {
-                let v = Hosted(annotation: a, size: CGSize(width: 90, height: 26), label: "W 74 St",
-                               content: AnyView(StopNameChip(name: "W 74 St")))
+                let onWalk = (model as? WalkModel).map { $0.commute && $0.tools != .none } ?? false
+                let v = Hosted(annotation: a, size: CGSize(width: onWalk ? 105 : 90, height: onWalk ? 34 : 26), label: "W 74 St",
+                               content: onWalk ? AnyView(CommuteStopChip(name: "W 74 St", midnight: model.theme.midnight))
+                                               : AnyView(StopNameChip(name: "W 74 St")))
                 let pin = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
                 let o = model.stopLabel ?? .zero
                 v.centerOffset = CGPoint(x: pin.x + o.x, y: pin.y + o.y)
@@ -1180,6 +1190,12 @@ struct WalkerMarker: View {
         ZStack {
             walkerBody(mom: mom, idle: idle, stages: stages, circle: circle, liaLeaving: liaLeaving, still: still)
                 .opacity(model.mapPreset.isB1 && dot ? 0 : 1)
+            // On the commute, a label over her pin: On the bus (C1), Off the bus (C2, D4).
+            if let label = (model as? WalkModel)?.commutePinLabel {
+                CommutePinLabel(text: label, midnight: model.theme.midnight)
+                    .offset(y: -46)
+                    .transition(.opacity)
+            }
             if model.mapPreset.isB1 {
                 B1Dot(midnight: model.theme.midnight)
                     .offset(x: model.mapPreset == .homeB1Back ? -40 : 0, y: model.mapPreset == .homeB1Back ? 8 : 0)

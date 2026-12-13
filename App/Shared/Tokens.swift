@@ -138,6 +138,7 @@ struct TextStyle {
     static let bodyMedium = TextStyle(manrope: false, weight: .medium, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
     static let meta = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote)
     static let metaTight = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let metaRegular = TextStyle(manrope: false, weight: .regular, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
     static let ringLabel = TextStyle(manrope: false, weight: .semibold, size: 11, lineHeight: 13, tracking: 0.2, relativeTo: .caption2)
     static let ringTime = TextStyle(manrope: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
     static let watchTitle = TextStyle(manrope: true, size: 17, lineHeight: 20, tracking: -0.2, relativeTo: .headline)

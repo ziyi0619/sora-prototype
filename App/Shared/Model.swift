@@ -229,7 +229,7 @@ final class WalkModel {
         tools = .travel
         dockedNote = nil
         untilLine = "Until you arrive"
-        statusSecondLine = "It's 7:12 AM for her"
+        statusSecondLine = nil
         eta = "8 min"; homeAt = "Arrive at 9:20"; miles = "0.5 km"
         etaNote = "Your hotel at 9:20"
         turnDistance = "450 m"; turnStreet = "Right at the next corner"; turnIsHome = false

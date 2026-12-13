@@ -149,7 +149,7 @@ struct HomeB1Overlay: View {
                 .frame(width: 73, height: 38, alignment: .leading)
                 .offset(x: 24, y: 59)
                 .accessibilityLabel("Sora")
-            Face(name: "mei", size: 44, ring: 2.5)
+            Face(name: "mei", size: 39, ring: 2.5)
                 .offset(x: 334, y: 56)
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Text(offer).textStyle(.b1Offer, .white)
@@ -172,7 +172,7 @@ struct HomeB1Overlay: View {
     /// B1 5 and 7: Ana's walk, while she walks.
     private var anaStrip: some View {
         HStack(spacing: 12) {
-            Face(name: "ana-close", size: 40, ring: 2)
+            Face(name: "ana-close", size: 36, ring: 2)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Ana is walking home").textStyle(.b1Name, Ink.navy)
                 Text(model.anaStrip == .almostHome ? "Home in 2 min" : "Home in 6 min").textStyle(.b1Sub, Ink.body)
@@ -416,7 +416,7 @@ struct HomeB1Overlay: View {
             }
         }()
         return VStack(alignment: .leading, spacing: 0) {
-            Face(name: face, size: 44, ring: 2.5)
+            Face(name: face, size: 40, ring: 2)
             HStack(alignment: .firstTextBaseline) {
                 Text(name).textStyle(.b1Name, text)
                 Spacer(minLength: 4)
@@ -471,7 +471,7 @@ struct HomeB1Overlay: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 4) {
-                ForEach(faces, id: \.self) { Face(name: $0, size: 32, ring: 2) }
+                ForEach(faces, id: \.self) { Face(name: $0, size: 28, ring: 2) }
             }
         }
         .padding(.horizontal, 16)
@@ -558,7 +558,7 @@ struct ChooseTonightSheet: View {
                         .overlay(Icon(name: s.glyph, size: 16, color: .white, filled: true, lineWidth: 1.17))
                     Text(s.name).textStyle(.b1RowTitle, Ink.navy)
                     Spacer(minLength: 0)
-                    HStack(spacing: 4) { ForEach(people, id: \.self) { Face(name: $0, size: 32, ring: 2) } }
+                    HStack(spacing: 4) { ForEach(people, id: \.self) { Face(name: $0, size: 28, ring: 2) } }
                     if on {
                         Circle().fill(Color(0x4D61B4)).frame(width: 16, height: 16)
                             .overlay(Icon(name: .check, size: 10, color: .white, lineWidth: 1.6))

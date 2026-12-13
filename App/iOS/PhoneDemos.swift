@@ -298,7 +298,7 @@ enum PhoneDemos {
             time(0, "9:12")
             shot(1.4, "T1")
             time(2.4, "9:13")
-            at(2.6) { m.statusSecondLine = "It's 7:13 AM for her"; m.showPhrase(true, fromUser: false) }
+            at(2.6) { m.showPhrase(true, fromUser: false) }
             shot(3.8, "T2")
             at(5.0) { m.showPhrase(false, fromUser: false) }
             time(6.0, "9:19")

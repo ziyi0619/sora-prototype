@@ -345,7 +345,7 @@ struct LoveFromRow: View {
         HStack(alignment: .top, spacing: 40) {
             ForEach(faces, id: \.self) { face in
                 VStack(spacing: 8) {
-                    Face(name: face, size: 70, ring: 3, shadow: false)
+                    Face(name: face, size: 64, ring: 3, shadow: false)
                     HStack(spacing: 8) {
                         Text(WalkModel.displayName(face)).textStyle(.glassName, .white)
                         Circle().fill(Color.white).frame(width: 24, height: 24)

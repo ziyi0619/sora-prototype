@@ -314,7 +314,7 @@ struct ToastView: View {
         let night = theme.midnight
         HStack(spacing: 10) {
             if let face = toast.face {
-                Face(name: face, size: 28, ring: 2, shadow: false)
+                Face(name: face, size: 24, ring: 2, shadow: false)
             } else {
                 Circle().fill(night ? Color(0x1F4A3C) : Color(0xD6F0E5)).frame(width: 28, height: 28)
                     .overlay(Icon(name: .check, size: 16, color: night ? Color(0x9FEBCB) : Color(0x17664F), lineWidth: 1.8))
