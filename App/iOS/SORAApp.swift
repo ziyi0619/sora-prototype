@@ -160,6 +160,13 @@ struct Root: View {
 
 /// Stopping a help alert needs Face ID. If Face ID fails, the alert stays on.
 enum FaceIDCheck {
+    /// Face ID is set up on this device (not on the Simulator or in a browser).
+    @MainActor
+    static var available: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+    }
+
     @MainActor
     static func run(_ done: @escaping @MainActor (Bool) -> Void) {
         let context = LAContext()

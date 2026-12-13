@@ -94,8 +94,8 @@ enum PhoneDemos {
                 at(0) { m.help = .sent; m.helpAt = "10:34" }
                 shot(1.2, "4.4")
                 at(2.4) { m.askToCancel(fromUser: false) }
-                at(2.8) { m.showFaceID() }
-                shot(3.6, "4.5")
+                shot(3.2, "4.5")
+                at(3.6) { m.showFaceID() }
                 at(4.8) { m.faceIDResult(false) }
                 shot(5.4, "4.5b")
                 at(8.0) { d.end() }
@@ -112,15 +112,34 @@ enum PhoneDemos {
                 shot(4.8, "4.3")
                 at(5.6) { m.confirmHelp() }
                 shot(6.6, "4.4")
+                // 4.5: two equal choices; she taps Use Face ID.
                 at(8.4) { m.askToCancel(fromUser: false) }
-                at(8.8) { m.showFaceID() }
-                shot(9.6, "4.5")
+                shot(9.2, "4.5")
+                at(9.6) { m.showFaceID() }
                 time(10.6, "10:35")
                 at(10.8) { m.eta = "7 min"; m.faceIDResult(true) }
                 shot(11.4, "4.6")
                 at(13.8) { m.clearETANote() }
                 at(14.6) { d.end() }
             }
+
+        case "duress":
+            // 4.5d: she stops the alert with her duress PIN. Her phone shows a normal cancel, with the
+            // same words, motion and timing as 4.6; Mom's alert stays on (mom-duress).
+            at(0) { walking1034(); m.words = .inSheet; m.help = .sent; m.helpAt = "10:34"; m.helpRaised = true }
+            time(0, "10:34")
+            at(1.2) { m.askToCancel(fromUser: false) }
+            shot(2.0, "4.5")
+            at(2.6) { m.usePIN(fromUser: false) }
+            shot(3.6, "4.5-pin")
+            for t in [4.2, 4.5, 4.8, 5.1] {
+                at(t) { m.typePIN("0", fromUser: false) }
+            }
+            time(5.36, "10:35")
+            at(5.36) { m.eta = "7 min" }
+            shot(6.4, "4.5d")
+            at(8.6) { m.clearETANote() }
+            at(9.4) { d.end() }
 
         case "checkin":
             // Flow 5 is all at 10:35, 7 min from home.
@@ -487,6 +506,15 @@ enum PhoneDemos {
             shot(1.6, "M5.1")
             at(3.8) { m.clearPillNote() }
             at(4.6) { d.end() }
+        case "mom-duress":
+            // M4.5d: Mei "canceled" at 10:35 with her duress PIN. Mom's card updates in place.
+            at(0) { m.screen = .watching; m.eta = "8 min"; m.miles = "0.4 mi"; m.card = .help }
+            time(0, "10:34")
+            time(1.6, "10:35")
+            at(1.8) { m.duressAlert() }
+            shot(2.8, "M4.5d")
+            at(4.4) { d.end() }
+
         case "mom-nosignal":
             // M10.3: on the late-shift walk Mei has no signal. Mom sees her last shared spot (11:46), the
             // route dashed to Mei's home, and no live minutes: "Expected home 11:53". Nothing animates.

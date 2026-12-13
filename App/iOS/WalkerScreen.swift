@@ -160,6 +160,13 @@ struct WalkerScreen: View {
                 FaceIDHUD().position(x: 201, y: 355).ignoresSafeArea().transition(.opacity).zIndex(6)
             }
 
+            // 4.5: her SORA PIN.
+            if model.pinEntry {
+                PINPad(model: model)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .zIndex(6)
+            }
+
             // 16.2: Lia "calls"; Decline or Accept takes her back to the walk.
             if model.fakeCallShown {
                 FakeCallScreen { model.endFakeCall() }
@@ -252,7 +259,8 @@ struct WalkerScreen: View {
 
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
-        if model.helpSheetShown { return 288 }
+        // "Cancel the alert?" adds the row of two equal choices (4.5).
+        if model.helpSheetShown { return model.help == .cancelAsk || model.help == .faceID ? 352 : 288 }
         if model.isMissed { return model.missed == .call ? 288 : 216 }
         // Dating & Nights Out adds the quiet Fake call row (16.1).
         return (showsMessage ? 357 : 188) + (model.dating ? 64 : 0)
@@ -390,12 +398,18 @@ struct HelpContent: View {
                 .padding(.top, 16)
                 // The same bottom row as the walk: Hold for help stays bottom-right (holding it again
                 // re-sends the alert), and I'm OK is quiet on the left; stopping needs Face ID.
+                // 4.5: Use Face ID or Use PIN, equal, so no one watching can tell which she picks.
+                if model.help == .cancelAsk || model.help == .faceID {
+                    CancelChoices(model: model)
+                        .padding(.top, 16)
+                        .transition(.opacity)
+                }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 VStack(spacing: 16) {
                     CallButton()
                     SheetActions(model: model) { stacked in
                         QuietButton(title: "I'm OK", height: stacked ? 64 : 52,
-                                    hint: "Stopping the alert needs Face ID.") { model.askToCancel() }
+                                    hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
                     }
                 }
                 .padding(.top, 16)

@@ -92,6 +92,16 @@ final class WalkModel {
     /// 4.3c: her alert is out but its delivery isn't confirmed yet. The sheet says "Couldn't confirm
     /// delivery", and the turn card shows no signal. Alert sent appears only once it's confirmed.
     var helpUnconfirmed = false
+    /// 4.5: her SORA PIN on a plain keypad, the other way to stop an alert.
+    var pinEntry = false
+    var pinDigits = ""
+    var pinWrong = false
+    /// She stopped the alert with her duress PIN: her phone shows a normal cancel (4.5d), while
+    /// Mom and Lia's alert stays on (M4.5d). Nothing on her screen differs.
+    var duress = false
+    /// The prototype's PINs: one stops the alert, the other is her duress PIN.
+    static let realPIN = "1234"
+    static let duressPIN = "0000"
     var lastShared = "11:46"
     var fromLabel = "72 St"
     var placesNote = "9 places open"
@@ -375,27 +385,96 @@ final class WalkModel {
         return f.string(from: Date())
     }
 
-    /// I'm OK on the alert: stopping needs Face ID.
+    /// I'm OK on the alert (4.5): "Cancel the alert?" with two equal choices, Use Face ID or Use
+    /// PIN. Face ID starts only when she taps it.
     func askToCancel(fromUser: Bool = true) {
         if fromUser { takeOver() }
         withAnimation(Motion.text) { help = .cancelAsk }
-        #if os(iOS)
-        if fromUser { FaceIDCheck.run { [weak self] ok in self?.faceIDResult(ok) } }
-        #endif
     }
 
     func showFaceID() { withAnimation(.easeOut(duration: 0.2)) { help = .faceID } }
 
+    /// Use Face ID: the system's Face ID where it's set up; elsewhere (the Simulator, a browser) the
+    /// board's prompt shows for a moment and accepts, so the flow can be tried by hand.
+    func useFaceID(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        #if os(iOS)
+        if FaceIDCheck.available {
+            FaceIDCheck.run { [weak self] ok in self?.faceIDResult(ok) }
+            return
+        }
+        #endif
+        showFaceID()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            guard let self, self.help == .faceID, !self.director.isRunning else { return }
+            self.faceIDResult(true)
+        }
+    }
+
     func faceIDResult(_ ok: Bool) {
         if ok {
-            withAnimation(Motion.sheet) { help = .none; hold = .rest }
-            Haptic.success()
-            // 4.6: back to the walk; the minutes stay and the line under them says I'm OK was sent.
-            flashETANote("I'm OK sent to \(circleNames)")
+            showCancelled()
         } else {
             // 4.5b: the alert stays on, and the alert sheet's own line says so. Nothing floats over the map.
             withAnimation(.easeOut(duration: 0.3)) { help = .faceIDFailed }
             Haptic.warning()
+        }
+    }
+
+    /// 4.6: back to the walk; the minutes stay and the line under them says I'm OK was sent. A real
+    /// cancel and the duress PIN both end here, with the same words, motion and timing.
+    private func showCancelled() {
+        withAnimation(Motion.sheet) { help = .none; hold = .rest }
+        Haptic.success()
+        flashETANote("I'm OK sent to \(circleNames)")
+    }
+
+    // MARK: Her PIN (4.5) and the duress PIN (4.5d)
+
+    func usePIN(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        pinDigits = ""
+        pinWrong = false
+        withAnimation(Motion.sheet) { pinEntry = true }
+    }
+
+    func typePIN(_ digit: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        guard pinEntry, pinDigits.count < 4 else { return }
+        Haptic.tick()
+        pinWrong = false
+        pinDigits += digit
+        guard pinDigits.count == 4 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.checkPIN() }
+    }
+
+    func deletePIN(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        guard !pinDigits.isEmpty else { return }
+        pinDigits.removeLast()
+    }
+
+    /// Cancel on the keypad: back to "Cancel the alert?". The alert stays on.
+    func closePIN(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { pinEntry = false }
+        pinDigits = ""
+    }
+
+    private func checkPIN() {
+        guard pinEntry, pinDigits.count == 4 else { return }
+        let entered = pinDigits
+        if entered == Self.realPIN || entered == Self.duressPIN {
+            // The duress PIN looks exactly like a real cancel on her phone; only her circle's
+            // phones keep the alert on (M4.5d).
+            if entered == Self.duressPIN { duress = true }
+            withAnimation(Motion.sheet) { pinEntry = false }
+            pinDigits = ""
+            showCancelled()
+        } else {
+            Haptic.warning()
+            pinWrong = true
+            pinDigits = ""
         }
     }
 

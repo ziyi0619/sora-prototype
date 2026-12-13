@@ -7,7 +7,7 @@ final class MomModel: MapDriving {
     enum Screen: Equatable { case lockInvite, watching, home }
     /// The alert under the Viewer pill: help she raised (M4.1), a missed check-in (M6.1), and two
     /// minutes with no answer (M6.1b).
-    enum Card: Equatable { case none, help, missed, missedLong }
+    enum Card: Equatable { case none, help, missed, missedLong, duress }
 
     var screen: Screen = .watching
     var mapPreset: MapPreset = .start
@@ -130,6 +130,13 @@ final class MomModel: MapDriving {
         withAnimation(.easeIn(duration: 0.3)) { card = .none }
     }
 
+    /// M4.5d: Mei "canceled" with her duress PIN. The card updates in place: she may not be safe,
+    /// don't call her, and Call 911 alone.
+    func duressAlert() {
+        Haptic.warning()
+        withAnimation(Motion.text) { card = .duress }
+    }
+
     /// M4.1c to M4.1: her location updates again, and the alert reaches Mom.
     func locationBack(withAlert alert: Card) {
         Haptic.warning()
@@ -235,7 +242,7 @@ struct MomScreen: View {
         }
     }
 
-    private enum Actions: Equatable { case callBoth, callWatched, love, stale }
+    private enum Actions: Equatable { case callBoth, callWatched, love, stale, call911Only }
     private enum MomButton: Hashable { case callWatched, call911, love }
 
     /// Each state's row, left to right, as the boards draw it. During an alert the right-hand slot
@@ -243,6 +250,7 @@ struct MomScreen: View {
     private var row: [MomButton] {
         switch actions {
         case .callBoth: return [.callWatched, .call911]
+        case .call911Only: return [.call911]
         case .callWatched: return [.callWatched]
         case .stale: return [.love, .callWatched]
         case .love: return [.callWatched, .love]
@@ -276,6 +284,8 @@ struct MomScreen: View {
         if model.locationStale && model.card == .none && model.expectedHome == nil { return .stale }
         switch model.card {
         case .help, .missedLong: return .callBoth
+        // She may not be able to talk: Call 911 is the only button (M4.5d).
+        case .duress: return .call911Only
         case .missed: return .callWatched
         case .none: return .love
         }
@@ -297,6 +307,7 @@ struct MomScreen: View {
         switch model.card {
         case .help: return "\(model.watchedName) asked for help at 10:34."
         case .missedLong: return "\(model.watchedName) hasn't checked in for 2 minutes."
+        case .duress: return "\(model.watchedName) may not be safe"
         default: return "\(model.watchedName) missed her 10:36 check-in."
         }
     }
@@ -305,6 +316,7 @@ struct MomScreen: View {
         switch model.card {
         case .help: return "10:34"
         case .missedLong: return "10:38"
+        case .duress: return "10:35"
         default: return "10:36"
         }
     }
@@ -315,6 +327,15 @@ struct MomScreen: View {
             Text(cardTitle)
                 .textStyle(.button, Ink.coralDeep)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.card == .duress {
+                Text("She canceled with her duress PIN. The alert is still on.")
+                    .textStyle(.duressLine, Ink.coralDeep)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Don't call her. She may not be able to talk.")
+                    .textStyle(.duressWarn, Ink.coralDeep)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 10)
+            }
             // Live: when her spot last updated. "Last shared at …" is only for a location that stopped.
             Text("Updated \(updatedAt)")
                 .textStyle(.alertSpotLabel, Ink.coralDeep)
