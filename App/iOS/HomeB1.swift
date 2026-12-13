@@ -121,11 +121,11 @@ struct HomeB1Overlay: View {
             LinearGradient(stops: style.sky(midnight: midnight), startPoint: .top, endPoint: .bottom)
                 .frame(width: 402, height: 210)
             // A soft, local scrim behind the headline.
-            Ellipse()
-                .fill(RadialGradient(stops: [.init(color: style.scrim(midnight: midnight).opacity(0.72), location: 0),
-                                             .init(color: style.scrim(midnight: midnight).opacity(0.42), location: 0.55),
-                                             .init(color: style.scrim(midnight: midnight).opacity(0), location: 1)],
-                                     center: .center, startRadius: 0, endRadius: 280))
+            Rectangle()
+                .fill(EllipticalGradient(stops: [.init(color: style.scrim(midnight: midnight).opacity(0.72), location: 0),
+                                                 .init(color: style.scrim(midnight: midnight).opacity(0.42), location: 0.55),
+                                                 .init(color: style.scrim(midnight: midnight).opacity(0), location: 1)],
+                                         center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
                 .frame(width: 560, height: 200)
                 .offset(x: -90 + 280 - 201, y: 52)
         }

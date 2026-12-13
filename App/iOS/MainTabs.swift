@@ -46,10 +46,16 @@ struct MainTabs<P: View, C: View, Y: View>: View {
         TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
             Tab("Home", systemImage: "house", value: MainTab.home) {
                 // The walk lays itself out on the whole screen, under the status bar and the tab bar.
-                WalkerScreen(model: walk)
-                    .ignoresSafeArea()
-                    .simultaneousGesture(TapGesture().onEnded { walk.takeOver() })
-                    .toolbarVisibility(walking ? .hidden : .visible, for: .tabBar)
+                // The start accessory takes layout room the safe area doesn't cover, so the screen
+                // is pinned to the window's top rather than centered in what the tab view offers.
+                GeometryReader { geo in
+                    WalkerScreen(model: walk)
+                        .frame(width: 402, height: 874)
+                        .position(x: geo.size.width / 2, y: 437 - geo.frame(in: .global).minY)
+                }
+                .ignoresSafeArea()
+                .simultaneousGesture(TapGesture().onEnded { walk.takeOver() })
+                .toolbarVisibility(walking ? .hidden : .visible, for: .tabBar)
             }
             // Each tab page lays itself out on the whole screen, as its frame does.
             Tab("Protect", systemImage: "shield", value: MainTab.protect) { protect.ignoresSafeArea() }

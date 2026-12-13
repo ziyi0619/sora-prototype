@@ -470,7 +470,7 @@ private struct TravelTools: View {
                     .overlay(Icon(name: icon, size: 18, color: Color(0xB22E44), filled: filled, lineWidth: 1.5))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).textStyle(.toolTitle, .white)
+                    Text(title).textStyle(.toolTitle, .white).lineLimit(1).minimumScaleFactor(0.8)
                     Text(number).textStyle(.localNumber, .white).monospacedDigit()
                 }
                 Spacer(minLength: 0)
