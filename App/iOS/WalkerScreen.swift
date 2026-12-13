@@ -464,7 +464,7 @@ struct WalkerScreen: View {
         let ax = typeSize.isAccessibilitySize
         // Dating & Nights Out tints the walking sheet rose (#FFF0F5 at 95 %).
         FloatingSheet(theme: theme, coral: model.helpSheetShown || model.isMissed, height: ax ? nil : shownHeight,
-                      tint: model.dating ? Color(0xFFF0F5, 0.95) : nil) {
+                      tint: nil) {
             ZStack(alignment: .top) {
                 switch contentKey {
                 case 1: HelpContent(model: model).transition(.sheetSwap)

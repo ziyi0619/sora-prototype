@@ -103,15 +103,9 @@ private struct CirclePage: View {
             Text("Your circle").textStyle(.tabTitle, p.text).accessibilityAddTraits(.isHeader)
             if !model.removed.contains("ana") { anaCard }
             if model.dayThree { dayThreeCard.transition(.opacity.combined(with: .move(edge: .top))) }
-            walkWithYou
+            yourPeople
             places
             walkTogether
-            if !model.others.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Others").textStyle(.circleSection, p.text).accessibilityAddTraits(.isHeader)
-                    CirclePeopleCard(model: model, people: model.others, midnight: midnight)
-                }
-            }
             Button { model.showExplainer(true) } label: {
                 HStack(spacing: 2) {
                     Text("How sharing works").textStyle(.circleChip, p.link)
@@ -177,6 +171,32 @@ private struct CirclePage: View {
         }
         .padding(16)
         .tabCard(midnight)
+    }
+
+    /// Your people: their faces and a chevron; it pushes Your people (11.1).
+    private var yourPeople: some View {
+        Button { model.seeAll() } label: {
+            HStack(spacing: 12) {
+                ZStack(alignment: .leading) {
+                    ForEach(Array(["lia", "mom", "dad", "nia"].enumerated()), id: \.offset) { i, face in
+                        Face(name: face, size: 32, ring: 2, shadow: false)
+                            .offset(x: CGFloat(i) * 22)
+                            .zIndex(Double(4 - i))
+                    }
+                }
+                .frame(width: 98, height: 32, alignment: .leading)
+                Text("Your people").textStyle(.circlePeopleRow, p.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Icon(name: .chevron, size: 16, color: p.chevron, lineWidth: 1.17)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 64)
+            .tabCard(midnight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressable())
+        .accessibilityLabel("Your people")
+        .accessibilityHint("Opens Your people.")
     }
 
     private var walkWithYou: some View {
@@ -314,4 +334,9 @@ extension PhoneDemos {
         at(11.2) { d.end() }
         return cues
     }
+}
+
+private extension TextStyle {
+    /// "Your people" on its card: Manrope SemiBold 17/24.
+    static let circlePeopleRow = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 24, tracking: 0, relativeTo: .headline)
 }

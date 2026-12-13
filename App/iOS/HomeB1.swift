@@ -212,6 +212,18 @@ struct HomeB1Overlay: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: 402, height: 874)
+        // At rest the sheet ends above the start (714, its corners rounded); once she pulls it up,
+        // it runs on under the shrunken tab bar.
+        .mask(alignment: .top) {
+            let bottom: CGFloat = scrolled > 8 ? 874 : sheetTop + 277
+            VStack(spacing: 0) {
+                Rectangle().frame(width: 402, height: bottom - 32)
+                UnevenRoundedRectangle(bottomLeadingRadius: 32, bottomTrailingRadius: 32, style: .continuous)
+                    .frame(width: 370, height: 32)
+            }
+            .frame(width: 402, height: 874, alignment: .top)
+            .animation(.easeOut(duration: 0.25), value: scrolled > 8)
+        }
         .onAppear { onSheetTop(sheetTop) }
     }
 
@@ -472,7 +484,6 @@ struct ChooseTonightSheet: View {
                 Text("Choose tonight").textStyle(.b1SheetTitle, Ink.navy).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 KitIconButton(glyph: .close, label: "Close") { model.closeChooseTonight() }
-                    .padding(.trailing, -16)
             }
             .padding(.top, 8)
             .padding(.leading, 16)

@@ -45,17 +45,21 @@ struct MainTabs<P: View, C: View, Y: View>: View {
     var body: some View {
         TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
             Tab("Home", systemImage: "house", value: MainTab.home) {
+                // The walk lays itself out on the whole screen, under the status bar and the tab bar.
                 WalkerScreen(model: walk)
+                    .ignoresSafeArea()
                     .simultaneousGesture(TapGesture().onEnded { walk.takeOver() })
                     .toolbarVisibility(walking ? .hidden : .visible, for: .tabBar)
             }
-            Tab("Protect", systemImage: "shield", value: MainTab.protect) { protect }
-            Tab("Circle", systemImage: "person.2", value: MainTab.circle) { circle }
-            Tab("You", systemImage: "person", value: MainTab.you) { you }
+            // Each tab page lays itself out on the whole screen, as its frame does.
+            Tab("Protect", systemImage: "shield", value: MainTab.protect) { protect.ignoresSafeArea() }
+            Tab("Circle", systemImage: "person.2", value: MainTab.circle) { circle.ignoresSafeArea() }
+            Tab("You", systemImage: "person", value: MainTab.you) { you.ignoresSafeArea() }
         }
         .tint(midnight ? Color.white : Color(0x4558BF))
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(StartAccessory(walk: walk, shown: !walking))
+        // The start rides above the tab bar on Home only; Protect, Circle and You have the bar alone.
+        .modifier(StartAccessory(walk: walk, shown: router.tab == .home && !walking))
         // The bar's glass follows the theme, whatever the status bar needs over Home's sky.
         .environment(\.colorScheme, midnight ? .dark : .light)
     }
