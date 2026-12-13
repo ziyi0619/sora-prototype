@@ -170,13 +170,15 @@ struct CardSpec {
                 return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 112), radius: 25,
                                 arrow: CGRect(x: 3.5, y: 1, width: 40, height: 40), distance: CGPoint(x: 47.6, y: -0.2),
                                 distanceSize: 30, unitSize: 17, unitDrop: 14.3, lead: CGPoint(x: 12.7, y: 40), leadSize: 18,
-                                street: CGPoint(x: 11.7, y: 62.2), streetSize: 19, streetLines: 2)
+                                street: CGPoint(x: 11.7, y: 62.2), streetSize: 19, streetLines: 2,
+                                home: CardHome(scale: 187.0 / 208.0))
             }
             if longName {
                 return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 108), radius: 25,
                                 arrow: CGRect(x: 4, y: 4, width: 36, height: 36), distance: CGPoint(x: 44.6, y: 2.5),
                                 distanceSize: 28, unitSize: 16, unitDrop: 13.3, lead: CGPoint(x: 12.8, y: 40.5), leadSize: 17,
-                                street: CGPoint(x: 11.8, y: 62), streetSize: 17, streetLines: 2)
+                                street: CGPoint(x: 11.8, y: 62), streetSize: 17, streetLines: 2,
+                                home: CardHome(scale: 187.0 / 208.0))
             }
             return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 108), radius: 25,
                             arrow: CGRect(x: 2.3, y: 5, width: 45, height: 45), distance: CGPoint(x: 50.9, y: 16.2),
