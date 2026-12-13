@@ -44,14 +44,16 @@ struct Root: View {
                     .simultaneousGesture(TapGesture().onEnded { mom.takeOver() })
             case .stage:
                 StageScreen(model: stage)
-            case .home, .walker:
-                // Home (B1) is the walk's own map, so the walk starts in place: one screen for both.
-                WalkerScreen(model: walk)
-                    .simultaneousGesture(TapGesture().onEnded { walk.takeOver() })
-            case .circle:
-                CircleScreen(model: circle)
-            case .you:
-                YouScreen(model: you, midnight: youMidnight)
+            case .home, .walker, .protect, .circle, .you:
+                // The tabs. Home is the walk's own map, so the walk starts in place, and the tab bar
+                // slides away while she walks.
+                MainTabs(router: router, walk: walk, midnight: Launch.midnight) {
+                    ProtectPlaceholder()
+                } circle: {
+                    CircleScreen(model: circle)
+                } you: {
+                    YouScreen(model: you, midnight: youMidnight)
+                }
             }
         }
         // "Not in this prototype yet", over every screen.
@@ -73,6 +75,7 @@ struct Root: View {
     private var deepGlass: Bool {
         switch router.screen {
         case .you: return youMidnight
+        case .circle, .protect: return Launch.midnight
         case .home, .walker:
             if walk.screen == .pick && walk.homeB1 { return true }
             return walk.screen == .homeSafe || walk.fakeCallShown || (walk.arrival != .none && walk.arrival != .oneMinute)

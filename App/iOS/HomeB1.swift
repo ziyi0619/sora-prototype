@@ -106,10 +106,12 @@ struct HomeB1Overlay: View {
             case .header:
                 header
             case .sheet:
+                // Above the start button and the tab bar (the accessory's top is 722).
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     sheet
                 }
+                .padding(.bottom, 160)
                 .frame(width: 402, height: 874)
             }
         }
@@ -303,10 +305,9 @@ struct HomeB1Overlay: View {
             .accessibilityElement(children: .combine)
             .id(model.tonight)
             .transition(.opacity)
-            startButton.padding(.top, 20)
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, 36)
+        .padding(.bottom, 24)
     }
 
     private var fromPlace: String {
