@@ -8,7 +8,7 @@ import CoreText
 // MARK: - Tints
 
 enum QuietTint: Equatable {
-    case nightwalk, night, commute, coral, home
+    case nightwalk, night, commute, coral, home, nightOut, tokyo
 
     var ground: Color {
         switch self {
@@ -17,6 +17,8 @@ enum QuietTint: Equatable {
         case .commute: return Color(0x113A35)
         case .coral: return Color(0x42173A)
         case .home: return Color(0x3A3380)
+        case .nightOut: return Color(0x30174C)
+        case .tokyo: return Color(0x2E1E5C)
         }
     }
     /// The pool of light top-left and the one lower right, with their opacity at the centre.
@@ -27,6 +29,8 @@ enum QuietTint: Equatable {
         case .commute: return (Color(0x5CCDB2), 0.5)
         case .coral: return (Color(0xE28AA8), 0.45)
         case .home: return (Color(0xCDB0FF), 0.5)
+        case .nightOut: return (Color(0xDC74B4), 0.42)
+        case .tokyo: return (Color(0xC79AF5), 0.5)
         }
     }
     var poolB: (Color, Double) {
@@ -36,6 +40,8 @@ enum QuietTint: Equatable {
         case .commute: return (Color(0x2F8F7C), 0.5)
         case .coral: return (Color(0xC46A86), 0.4)
         case .home: return (Color(0xFFB79A), 0.45)
+        case .nightOut: return (Color(0x7A5BDA), 0.46)
+        case .tokyo: return (Color(0x8E6FE6), 0.45)
         }
     }
     /// The light inside the numeral, top to bottom.
@@ -45,6 +51,8 @@ enum QuietTint: Equatable {
         case .night: return (Color(0xE4E1FF), Color(0x7381E0))
         case .commute: return (Color(0xF0FFF9), Color(0x5FCDB0))
         case .home: return (Color(0xFFFFFF), Color(0xFFE6D6))
+        case .nightOut: return (Color(0xFFEFF7), Color(0xE07AB2))
+        case .tokyo: return (Color(0xF6F0FF), Color(0xB08CF0))
         }
     }
     /// The faces pill's glass tint (drawn at 30 %), and its solid panel with Reduce Transparency.
@@ -54,6 +62,8 @@ enum QuietTint: Equatable {
         case .night: return Color(0x6F7BE0)
         case .commute: return Color(0x5FCDB0)
         case .home: return Color(0xCDB0FF)
+        case .nightOut: return Color(0xE07AB2)
+        case .tokyo: return Color(0xC79AF5)
         }
     }
     var pillSolid: Color {
@@ -63,6 +73,8 @@ enum QuietTint: Equatable {
         case .commute: return Color(0x327869)
         case .coral: return Color(0x854768)
         case .home: return Color(0x7868B5)
+        case .nightOut: return Color(0x7A4185)
+        case .tokyo: return Color(0x6F5AA2)
         }
     }
     /// The frost while she holds for help (board C5: #1E1F5C at 34 % over a 30 pt blur).
@@ -73,6 +85,30 @@ enum QuietTint: Equatable {
         case .commute: return Color(0x0D2C28)
         case .coral: return Color(0x32112C)
         case .home: return Color(0x2C2660)
+        case .nightOut: return Color(0x2A1240)
+        case .tokyo: return Color(0x251849)
+        }
+    }
+    /// The soft glow behind the turn arrow, in the mode's colour.
+    var glow: Color {
+        switch self {
+        case .night: return Color(0x7381E0)
+        case .commute: return Color(0x5FCDB0)
+        case .nightOut: return Color(0xF49AC4)
+        case .tokyo: return Color(0xC8A6FF)
+        default: return Color(0x8E9BFF)
+        }
+    }
+    /// The opaque card (watchOS 10 and 11, or Reduce Transparency): white at 16 % over the ground.
+    var opaqueCard: Color {
+        switch self {
+        case .night: return Color(0x3A3B5C)
+        case .commute: return Color(0x375955)
+        case .nightOut: return Color(0x513C69)
+        case .tokyo: return Color(0x4F4276)
+        case .coral: return Color(0x5F3A58)
+        case .home: return Color(0x5752A0)
+        default: return Color(0x474882)
         }
     }
 }
@@ -271,14 +307,14 @@ struct GlyphShape: Shape {
     func path(in rect: CGRect) -> Path { glyph.offsetBy(dx: rect.minX, dy: rect.minY) }
 }
 
-/// The numeral in glass: white at 10 % inside a 1 pt hairline (white 34 %), and the light that
+/// The numeral in glass: white at 20 % inside a 1.5 pt rim (white 85 %), and the light that
 /// fills it from the bottom, `level` of the way up its ink, with a 3 pt meniscus on top.
 struct NumeralGlass: View {
     var outline: NumeralOutline
     var level: Double
     var tint: QuietTint
     var lightOpacity: Double = 1
-    /// Always On: the light becomes a flat 60 % fill.
+    /// Always On (D24): the light at half strength and the rim fully white.
     var flat = false
 
     var body: some View {
@@ -289,17 +325,13 @@ struct NumeralGlass: View {
         let bottom = outline.baseline + outline.descent
         let colors = tint.light
         ZStack(alignment: .topLeading) {
-            shape.fill(Color.white.opacity(0.1))
+            shape.fill(Color.white.opacity(flat ? 0.08 : 0.2))
             Group {
-                if flat {
-                    Rectangle().fill(colors.0.opacity(0.6))
-                } else {
-                    Rectangle().fill(LinearGradient(colors: [colors.0, colors.1], startPoint: .top, endPoint: .bottom))
-                }
+                Rectangle().fill(LinearGradient(colors: [colors.0, colors.1], startPoint: .top, endPoint: .bottom))
             }
             .frame(width: ink.width, height: max(0, bottom - top))
             .offset(y: top)
-            .opacity(lightOpacity)
+            .opacity(lightOpacity * (flat ? 0.5 : 1))
             if lv > 0.01 && lv < 0.99 && !flat {
                 Rectangle()
                     .fill(LinearGradient(colors: [Color.white.opacity(0), Color.white.opacity(0.75)], startPoint: .top, endPoint: .bottom))
@@ -307,8 +339,9 @@ struct NumeralGlass: View {
                     .offset(y: top - 3)
                     .opacity(lightOpacity)
             }
-            // A 1 pt hairline inside the glyph: a 2 pt stroke, clipped to the glyph.
-            shape.stroke(Color.white.opacity(0.34), lineWidth: 2)
+            // The rim: a 1.5 pt white line inside the glyph (a 3 pt stroke, clipped to the glyph), 85 %,
+            // and fully white in Always On so the digit still reads.
+            shape.stroke(Color.white.opacity(flat ? 1 : 0.85), lineWidth: 3)
         }
         .frame(width: ink.width, height: ink.height, alignment: .topLeading)
         .clipShape(shape)
@@ -397,7 +430,8 @@ enum QMath {
 
 // MARK: - The faces pill
 
-/// Who is with her: Mom and Lia in mode-tinted glass, top right while walking.
+/// Who is with her: Mom and Lia in mode-tinted glass, top right while walking. While the turn card
+/// shows, the pill shrinks into the top row (`compact`), so she still sees who is with her.
 struct FacesPill: View {
     var faces: [String]
     var tint: QuietTint
@@ -406,35 +440,48 @@ struct FacesPill: View {
     /// Home safe: they lift off the glass and fade, and the glass empties.
     var lifted = false
     var reduceMotion = false
+    var compact = false
+
+    static func size(_ n: Int, _ g: QGrid, compact: Bool) -> CGSize {
+        let count = CGFloat(max(1, n))
+        if compact { return CGSize(width: 3 + count * 21, height: 24) }
+        let d = g.pillFace + 2 * g.pillRing
+        return CGSize(width: g.pillPad * 2 + count * d + (count - 1) * g.pillPad, height: g.pill.height)
+    }
 
     var body: some View {
-        let n = CGFloat(max(1, faces.count))
-        let d = g.pillFace + 2 * g.pillRing
-        let width = g.pillPad * 2 + n * d + (n - 1) * g.pillPad
+        let box = FacesPill.size(faces.count, g, compact: compact)
+        let photo = compact ? 15 : g.pillFace
+        let ring = compact ? 1.5 : g.pillRing
+        let pad = compact ? 3 : g.pillPad
         ZStack(alignment: .leading) {
             Group {
                 if solid {
                     Capsule().fill(tint.pillSolid)
                 } else {
-                    Color.clear.glassEffect(.regular.tint(tint.pillTint.opacity(0.3)), in: Capsule())
+                    Color.clear.glassEffect(.regular.tint(tint.pillTint.opacity(compact ? 0.34 : 0.3)), in: Capsule())
                 }
             }
             .figmaShadow(Color(0x0B0D2E, 0.16), y: 8, blur: 24)
             .opacity(lifted ? 0 : 1)
-            HStack(spacing: g.pillPad) {
+            HStack(spacing: pad) {
                 ForEach(Array(faces.enumerated()), id: \.offset) { i, name in
-                    Face(name: name, size: g.pillFace, ring: g.pillRing, shadow: false)
+                    Face(name: name, size: photo, ring: ring, shadow: false)
                         .offset(y: lifted && !reduceMotion ? -10 * g.k : 0)
                         .opacity(lifted ? 0 : 1)
                         // Lia lets go 60 ms after Mom.
                         .animation(.easeOut(duration: 0.3).delay(Double(i) * 0.06), value: lifted)
                 }
             }
-            .padding(.leading, g.pillPad)
+            .padding(.leading, pad)
         }
-        .frame(width: width, height: g.pill.height)
+        .frame(width: box.width, height: box.height)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(faces.count > 1 ? "Mom and Lia are with you" : "Mom is with you")
+        .accessibilityLabel("\(FacesPill.names(faces)) can see you")
+    }
+
+    static func names(_ faces: [String]) -> String {
+        faces.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }.joined(separator: " and ")
     }
 }
 
@@ -446,11 +493,16 @@ struct HoldSlot: View {
     var label = "Hold for help"
     var holding = false
     var fraction: Double = 0
+    /// Always On (D24): an outlined capsule with a blush label.
+    var dimmed = false
 
     var body: some View {
-        let ink = holding ? Color.white : Color(0x5A0F1F)
+        let ink = holding ? Color.white : (dimmed ? Color(0xFFC2CC) : Color(0x5A0F1F))
         ZStack(alignment: .leading) {
-            if holding {
+            if dimmed && !holding {
+                Capsule().fill(Color(0xFFB3C0, 0.1))
+                Capsule().strokeBorder(Color(0xFFB3C0, 0.75), lineWidth: 1.5)
+            } else if holding {
                 Capsule().fill(Color(0x7A2E48))
                 Rectangle()
                     .fill(LinearGradient(colors: [Color(0xBE3349), Color(0xA72A40)], startPoint: .leading, endPoint: .trailing))
@@ -472,6 +524,6 @@ struct HoldSlot: View {
         }
         .frame(width: g.slot.width, height: g.slot.height)
         .clipShape(Capsule())
-        .figmaShadow(holding ? Color.clear : Color(0x10183F, 0.18), y: 2, blur: 6)
+        .figmaShadow(holding || dimmed ? Color.clear : Color(0x10183F, 0.18), y: 2, blur: 6)
     }
 }

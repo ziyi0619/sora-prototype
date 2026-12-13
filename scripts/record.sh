@@ -388,8 +388,16 @@ watch_pass() { # udid label still-suffix
   demo "$udid" "$WATCH_BUNDLE" arrival-rm "$prefix-arrival-rm" "10:42"
   demo "$udid" "$WATCH_BUNDLE" commute "$prefix-commute" "11:40"
   demo "$udid" "$WATCH_BUNDLE" night "$prefix-night" "10:34"
+  # Watch C with directions (D1 to D28): one demo per walk, then the board's edge cases.
+  demo "$udid" "$WATCH_BUNDLE" dir-nightwalk "$prefix-dir-nightwalk" "10:34"
+  demo "$udid" "$WATCH_BUNDLE" dir-corner "$prefix-dir-corner" "10:40"
+  demo "$udid" "$WATCH_BUNDLE" dir-commute "$prefix-dir-commute" "11:40"
+  demo "$udid" "$WATCH_BUNDLE" dir-nightout "$prefix-dir-nightout" "11:08"
+  demo "$udid" "$WATCH_BUNDLE" dir-tokyo "$prefix-dir-tokyo" "9:17"
+  demo "$udid" "$WATCH_BUNDLE" dir-midnight "$prefix-dir-midnight" "10:39"
+  demo "$udid" "$WATCH_BUNDLE" dir-edges "$prefix-dir-edges" "10:39"
 
-  # Larger Text (C14 to C16): the Simulator's own text size setting when simctl can set it on
+  # Larger Text (C14 to C16, and the turn card's D12, D13 and D27): the Simulator's own text size setting when simctl can set it on
   # watchOS, otherwise the same preferred size passed at launch. The method used is logged.
   if [ -z "$ONLY" ] || [[ " $ONLY " == *" watch-a11y "* ]]; then
     echo "== watch larger text ($label)"
@@ -403,7 +411,8 @@ watch_pass() { # udid label still-suffix
       echo "watch larger text: simctl could not set it on watchOS; passed UICTContentSizeCategoryAccessibilityL at launch" | tee "out/$prefix-a11y/method.txt"
     fi
     local spec name demo seek clock
-    for spec in "watch-larger-walking walking 1.3 10:34" "watch-larger-due checkin 2.4 10:35" "watch-larger-missed missed 1.3 10:36"; do
+    for spec in "watch-larger-walking walking 1.3 10:34" "watch-larger-due checkin 2.4 10:35" "watch-larger-missed missed 1.3 10:36" \
+                "watch-D12 dir-nightwalk 3.0 10:39" "watch-D13 dir-commute 3.0 11:43" "watch-D27 dir-edges 1.6 10:39"; do
       read -r name demo seek clock <<< "$spec"
       xcrun simctl terminate "$udid" "$WATCH_BUNDLE" > /dev/null 2>&1 || true
       mac_time "$clock"

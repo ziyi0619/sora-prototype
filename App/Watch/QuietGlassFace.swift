@@ -37,19 +37,39 @@ struct QuietGlassFace: View {
         case .missed, .alert: return .coral
         default:
             if model.theme.midnight { return .night }
-            return model.watchMode == .commute ? .commute : .nightwalk
+            if model.watchMode == .commute { return .commute }
+            switch stage.walk {
+            case .nightwalk: return .nightwalk
+            case .commute: return .commute
+            case .nightOut: return .nightOut
+            case .tokyo: return .tokyo
+            }
         }
     }
 
+    /// Wrist down (Always On), or the board's D24 and D25 stills.
+    private var alwaysOn: Bool { luminanceReduced || stage.forceAlwaysOn }
+    /// Reduce Transparency, or the board's opaque card for watchOS 10 and 11 (D26).
+    private var opaque: Bool { reduceTransparency || stage.forceOpaque }
+    /// The turn card takes the numeral's place: a turn within one block, or directions paused.
+    private var cardShown: Bool { (screen == .walking || screen == .checked) && stage.cardUp }
+    private var modeGlyph: IconName { model.watchMode == .commute ? .train : stage.walk.icon }
+
     /// Larger Text, walking: one scroll view with Hold for help pinned (C14).
-    private var scrollsWalking: Bool { g.ax && (screen == .walking || screen == .checked) }
+    private var scrollsWalking: Bool { g.ax && (screen == .walking || screen == .checked) && !stage.cardUp }
 
     var body: some View {
         let grid = g
         ZStack(alignment: .topLeading) {
-            QuietGround(tint: tint, g: grid)
-                .id(tint)
-                .transition(.opacity)
+            if alwaysOn {
+                (tint == .nightwalk || tint == .night ? Color(0x15153D) : tint.ground)
+                    .frame(width: grid.w, height: grid.h)
+                    .accessibilityHidden(true)
+            } else {
+                QuietGround(tint: tint, g: grid)
+                    .id(tint)
+                    .transition(.opacity)
+            }
             if screen == .alert {
                 // C4: a faint blush frost over the ground.
                 Color(0xF2A9BC, 0.12).accessibilityHidden(true)
@@ -70,6 +90,8 @@ struct QuietGlassFace: View {
         .onChange(of: screen) { old, new in
             // One tap on the wrist when an alert she raised is sent (demos play their own).
             if new == .alert && old != .alert && !model.director.isRunning { Haptic.tick() }
+            // After I'm OK the current turn comes back, and taps only if she is still inside 20 s.
+            if new == .walking || new == .checked { stage.considerTap(model) }
         }
     }
 
@@ -82,8 +104,8 @@ struct QuietGlassFace: View {
             } else {
                 numeralBlock(g, outline: outline(g))
                 facesPill(g)
-                    .offset(x: g.pill.minX, y: g.pill.minY)
             }
+            turnCard(g)
             lens(g)
             missedTitle(g)
             lineUnderLens(g)
@@ -99,42 +121,49 @@ struct QuietGlassFace: View {
         let digits = model.watchMinutes
         let first = NumeralOutline(digits, size: g.numeralSize, tracking: g.numeralTracking)
         // Two digits: the numeral shrinks to keep "min" and the arrival beside it.
-        let widest = 90 * g.k
+        let widest = 92 * g.k
         guard first.ink.width > widest else { return first }
         let size = g.numeralSize * widest / first.ink.width
         return NumeralOutline(digits, size: size, tracking: -0.04 * size)
     }
 
     private func inkRect(_ g: QGrid, _ o: NumeralOutline) -> CGRect {
-        CGRect(x: g.inkLeft, y: g.inkTop, width: o.ink.width, height: o.ink.height)
+        // Two digits (13 at 104 pt, D16) sit centred on the single digit's ink box.
+        let box = 0.75 * g.numeralSize
+        let y = model.watchMinutes.count > 1 ? g.inkTop + max(0, box - o.ink.height) / 2 : g.inkTop
+        return CGRect(x: g.inkLeft, y: y, width: o.ink.width, height: o.ink.height)
     }
 
     private var numeralOpacity: Double {
         switch screen {
-        case .walking, .checked: return 1
+        case .walking, .checked: return stage.cardUp ? 0 : 1
         case .home: return stage.homeStep >= 1 ? 0 : 1
         default: return 0
         }
     }
 
-    private var minutesLabel: String {
-        "\(model.watchMinutes) minutes home, \(model.watchHomeLine.replacingOccurrences(of: "home", with: "home at"))"
-    }
+    private var minutesLabel: String { "\(model.watchMinutes) minutes home" }
 
+    /// "next check-in in 1 minute" (VoiceOver, D28).
     private var checkInValue: String {
         let left = Int((model.countdown).rounded(.up))
-        return left >= 60 ? "Next check-in in \(left / 60) minutes \(left % 60) seconds" : "Next check-in in \(left) seconds"
+        if left >= 60 {
+            let minutes = left / 60
+            return "next check-in in \(minutes) minute\(minutes == 1 ? "" : "s")"
+        }
+        return "next check-in in \(left) seconds"
     }
 
     @ViewBuilder private func numeralBlock(_ g: QGrid, outline o: NumeralOutline) -> some View {
         let ink = inkRect(g, o)
-        let baseline = ink.minY + o.baseline
+        // "min" and the arrival hang from the numeral's baseline; two digits keep the single digit's.
+        let baseline = model.watchMinutes.count > 1 ? g.inkTop + 0.735 * g.numeralSize : ink.minY + o.baseline
         let unitX = ink.maxX + g.unitGap
         ZStack(alignment: .topLeading) {
             // The 8 is a target (about 70 x 105): a tap is I'm OK, as the ring is on the phone.
             Button { model.tapRing() } label: {
                 NumeralGlass(outline: o, level: model.watchLight, tint: tint,
-                             lightOpacity: holding ? 0.3 : 1, flat: luminanceReduced)
+                             lightOpacity: holding ? 0.3 : 1, flat: alwaysOn)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -148,19 +177,20 @@ struct QuietGlassFace: View {
             Text(model.watchMinutesUnit)
                 .font(QType.manrope(g.unitSize, extraBold: false))
                 .foregroundStyle(.white)
+                .opacity(alwaysOn ? 0.85 : 1)
                 .fixedSize()
                 .offset(x: unitX, y: baseline - g.unitAboveBaseline)
                 .accessibilityHidden(true)
             Text(model.watchHomeLine)
                 .font(QType.dm(g.homeSize, .medium))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(.white.opacity(alwaysOn ? 0.77 : 0.9))
                 .fixedSize()
                 .monospacedDigit()
                 .offset(x: g.ax ? g.inkLeft - 0.43 : unitX + 0.5 * g.k, y: baseline - g.homeAboveBaseline)
                 .accessibilityHidden(true)
         }
         .opacity(numeralOpacity)
-        .animation(.easeOut(duration: 0.25), value: numeralOpacity)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: numeralOpacity)
         .allowsHitTesting(numeralOpacity > 0.5)
         .accessibilityHidden(numeralOpacity < 0.5)
     }
@@ -176,11 +206,36 @@ struct QuietGlassFace: View {
     }
 
     private func facesPill(_ g: QGrid) -> some View {
-        FacesPill(faces: model.circle, tint: tint, g: g, solid: reduceTransparency,
-                  lifted: screen == .home && stage.homeStep >= 2, reduceMotion: reduceMotion)
-            .opacity(pillShown ? 1 : 0)
+        let compact = cardShown
+        let box = FacesPill.size(model.circle.count, g, compact: compact)
+        let origin = compact ? CGPoint(x: g.small ? 34 : 38, y: g.small ? 12 : 13)
+                             : CGPoint(x: g.pill.maxX - box.width, y: g.pill.minY)
+        return FacesPill(faces: model.circle, tint: tint, g: g, solid: opaque,
+                         lifted: screen == .home && stage.homeStep >= 2, reduceMotion: reduceMotion, compact: compact)
+            .offset(x: origin.x, y: origin.y)
+            .opacity(pillShown ? (alwaysOn ? 0.7 : 1) : 0)
             .animation(.easeOut(duration: 0.25), value: pillShown)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: compact)
             .accessibilityHidden(!pillShown)
+    }
+
+    // MARK: The turn card (D2 to D7, D10 to D15, D17 to D19, D21 to D23, D25 to D28)
+
+    private func cardSpec(_ g: QGrid) -> CardSpec {
+        CardSpec.pick(small: g.small, ax: g.ax, longName: (stage.turn?.street.count ?? 0) > 14)
+    }
+
+    @ViewBuilder private func turnCard(_ g: QGrid) -> some View {
+        let spec = cardSpec(g)
+        let shown = cardShown
+        // The numeral's glass becomes the card in 200 ms and folds back the same way; Reduce Motion
+        // swaps it at once. Hold for help never moves.
+        TurnCard(turn: stage.directionsPaused ? nil : stage.turn, lastShared: stage.lastShared, spec: spec, k: g.k,
+                 glow: tint.glow, opaque: opaque, opaqueFill: tint.opaqueCard, dimmed: alwaysOn)
+            .modifier(CardMorph(p: shown ? 1 : 0, from: inkRect(g, outline(g)), to: spec.frame))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: shown)
+            .allowsHitTesting(false)
+            .accessibilityHidden(!shown)
     }
 
     // MARK: Larger Text, walking (C14)
@@ -193,7 +248,7 @@ struct QuietGlassFace: View {
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     modeIcon(g)
-                    facesPill(g).offset(x: g.pill.minX, y: g.pill.minY)
+                    facesPill(g)
                     numeralBlock(g, outline: o)
                 }
                 .frame(width: g.w, height: contentHeight, alignment: .topLeading)
@@ -285,7 +340,7 @@ struct QuietGlassFace: View {
             switch model.missed {
             case .sound, .call: return "A sound is playing on your phone"
             case .sending: return "Sending an alert to \(model.circleNames)"
-            default: return "Alert sent. Sound on your phone in \(model.watchSoundTime)"
+            default: return "Alert sent. \(stage.walk == .nightOut ? "Vibration" : "Sound") on your phone in \(model.watchSoundTime)"
             }
         }
         return "Check-in due, \(model.watchDueTime) left"
@@ -299,7 +354,7 @@ struct QuietGlassFace: View {
                         .frame(height: rect.height)
                 } else {
                     okText(g.missedOK).offset(y: g.missedOKTop)
-                    Text("Sound \(model.watchSoundTime)")
+                    Text("\(stage.walk == .nightOut ? "Vibration" : "Sound") \(model.watchSoundTime)")
                         .font(QType.dm(g.lineSize, .semibold))
                         .foregroundStyle(.white.opacity(0.92))
                         .monospacedDigit()
@@ -469,7 +524,7 @@ struct QuietGlassFace: View {
     }
 
     private func modeIcon(_ g: QGrid) -> some View {
-        Icon(name: model.watchMode == .commute ? .train : .moon, size: g.icon.width, color: .white,
+        Icon(name: modeGlyph, size: g.icon.width, color: .white,
              cut: tint.ground, filled: true, lineWidth: 1.17 * g.icon.width / 16)
             .offset(x: g.icon.minX, y: g.icon.minY)
             .opacity(iconShown ? 1 : 0)
@@ -492,7 +547,7 @@ struct QuietGlassFace: View {
             .offset(x: g.slot.minX, y: g.slot.minY)
             .opacity(stage.homeStep >= 3 ? 1 : 0)
         } else {
-            HoldSlot(g: g, holding: holding, fraction: frost)
+            HoldSlot(g: g, holding: holding, fraction: frost, dimmed: alwaysOn)
                 .contentShape(Capsule())
                 .onLongPressGesture(minimumDuration: WalkModel.holdDuration + 0.3, maximumDistance: 12) {
                 } onPressingChanged: { pressing in
@@ -502,6 +557,11 @@ struct QuietGlassFace: View {
                 .accessibilityLabel("Hold for help")
                 .accessibilityHint("Touch and hold for 2 seconds to alert \(model.circleNames).")
                 .accessibilityAddTraits(.isButton)
+                // A named action too, so VoiceOver can send help without a hold.
+                .accessibilityAction(named: Text("Send help alert")) {
+                    model.beginHold()
+                    model.settle()
+                }
                 .offset(x: g.slot.minX, y: g.slot.minY)
                 .animation(.easeOut(duration: 0.2), value: holding)
         }

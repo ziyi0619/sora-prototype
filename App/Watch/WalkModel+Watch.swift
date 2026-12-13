@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import WatchKit
 
 /// What the watch shows before any hold for help frosts it. Direction C, "Quiet glass".
 enum WatchScreen: Equatable {
@@ -96,6 +97,57 @@ final class WatchStage {
     /// 3, Home safe! settles. 0 before her door.
     var homeStep = 0
     @ObservationIgnored private var homeToken = 0
+
+    // MARK: Directions (watch C with directions)
+
+    /// The walk's mode on the watch: its tint, glyph and units.
+    var walk: WatchWalk = .nightwalk
+    /// The next turn while she is within about one block of it; nil far from a turn (the numeral).
+    var turn: WatchTurn?
+    /// Her spot is uncertain: "Directions paused", no arrow and no tap.
+    var directionsPaused = false
+    var lastShared = "10:38"
+    /// The opt-in walking workout that keeps SORA running in the background, so turn taps arrive in
+    /// another app. Off by default; only modelled here (no HealthKit).
+    var tapsInBackground = false
+    /// SORA is the app in front (watchOS keeps it there for a while after she lowers her wrist).
+    var frontmost = true
+    /// Board stills for Always On (D24, D25) and the opaque card (D26), which a Simulator can't set.
+    var forceAlwaysOn = false
+    var forceOpaque = false
+    /// Turns that have tapped: one tap per turn, never replayed.
+    @ObservationIgnored private var tapped: Set<Int> = []
+
+    /// The card is up: a turn within one block, or directions paused.
+    var cardUp: Bool { turn != nil || directionsPaused }
+
+    /// Moves her along: a new turn or a new distance to it, then taps if this is the moment.
+    func show(_ next: WatchTurn?, _ m: WalkModel) {
+        turn = next
+        considerTap(m)
+    }
+
+    /// The one turn tap: about 20 s before the corner, once per turn, only while SORA is in front
+    /// (or during her opt-in walking workout), never while a check-in holds the screen or her spot
+    /// is uncertain. A turn whose moment passed is never tapped late.
+    func considerTap(_ m: WalkModel) {
+        guard let t = turn, t.kind != .home, t.inTapWindow, !directionsPaused, !tapped.contains(t.id) else { return }
+        guard frontmost || tapsInBackground else { return }
+        switch m.watchScreen {
+        case .walking, .checked: break
+        default: return
+        }
+        guard !m.watchHolding else { return }
+        tapped.insert(t.id)
+        WKInterfaceDevice.current().play(t.kind == .left ? .navigationLeftTurn : .navigationRightTurn)
+    }
+
+    /// A walk starts over (a new demo or a new walk): every turn may tap again.
+    func resetTurns() {
+        tapped.removeAll()
+        turn = nil
+        directionsPaused = false
+    }
 
     /// At her door: the number fades (0 ms), Mom and Lia lift off and fade (300 ms), then Home safe!
     /// settles (700 to 950 ms). Reduce Motion: one crossfade.

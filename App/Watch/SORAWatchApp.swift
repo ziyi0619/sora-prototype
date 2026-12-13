@@ -14,6 +14,7 @@ struct WatchRoot: View {
     @State private var model = WalkModel()
     @State private var stage = WatchStage()
     @State private var started = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -45,6 +46,8 @@ struct WatchRoot: View {
             model.director.run(WatchDemos.cues(Launch.demo, model, stage))
         }
         .simultaneousGesture(TapGesture().onEnded { model.takeOver() })
+        // Turn taps play only while SORA is the app in front (or in her opt-in walking workout).
+        .onChange(of: scenePhase) { _, phase in stage.frontmost = phase != .background }
     }
 }
 
@@ -147,6 +150,113 @@ enum WatchDemos {
             at(10.4) { m.eta = "1 min" }
             at(11.2) { m.arrival = .atDoor; Haptic.success() }
             at(15.0) { d.end() }
+        // Watch C with directions (Figma 805:11083). Stills are named after the board's frames.
+        case "dir-nightwalk":
+            // Nightwalk, 72 St to home, 10:29 to 10:42: one right turn onto W 84th St, then her door.
+            time(0, "10:34")
+            at(0) { stage.resetTurns(); stage.walk = .nightwalk }
+            shot(1.2, "D1")
+            time(2.4, "10:39")
+            at(2.6) { m.eta = "3 min"; m.setCountdown(205); stage.show(.right(1, "W 84th St", 300), m) }
+            shot(3.4, "D2")
+            time(4.6, "10:40")
+            // About 20 s out, once W 83rd St is behind her: the right-turn tap, once.
+            at(4.8) { stage.show(.right(1, "W 84th St", 80), m) }
+            shot(5.6, "D3")
+            at(6.8) { m.eta = "2 min"; m.setCountdown(216); stage.show(nil, m) }
+            shot(7.6, "D4")
+            time(8.8, "10:41")
+            at(9.0) { m.eta = "1 min"; stage.show(.home(2, 300), m) }
+            shot(9.8, "D7")
+            time(11.0, "10:42")
+            at(11.2) { stage.show(nil, m); m.arrival = .atDoor; Haptic.success() }
+            shot(12.8, "D8")
+            at(14.2) { d.end() }
+        case "dir-corner":
+            // The check-in falls due at the corner: I'm OK takes the screen and the turn waits.
+            time(0, "10:40")
+            at(0) { stage.resetTurns(); m.eta = "3 min"; m.setCountdown(70); stage.show(.right(1, "W 84th St", 120), m) }
+            at(0.8) { m.setCountdown(58); Haptic.tick() }
+            at(1.4) { stage.show(.right(1, "W 84th St", 70), m) }
+            shot(2.0, "D5")
+            at(3.0) { stage.show(.right(1, "W 84th St", 50), m) }
+            // I'm OK: the card returns with the turn she is at now, still inside 20 s, so it taps once.
+            at(3.2) { m.checkIn() }
+            shot(4.2, "D6")
+            at(5.6) { d.end() }
+        case "dir-commute":
+            // Commute from the W 74 St stop, 11:40 to 11:53, Mom only.
+            time(0, "11:40")
+            at(0) {
+                stage.resetTurns(); stage.walk = .commute; m.watchMode = .commute; m.circle = ["mom"]
+                m.eta = "13 min"; m.homeAt = "Home at 11:53"; m.setCountdown(214)
+            }
+            shot(1.2, "D16")
+            time(2.4, "11:43")
+            at(2.6) { m.eta = "10 min"; stage.show(.right(1, "Columbus Ave", 300), m) }
+            shot(3.4, "D17")
+            time(4.6, "11:51")
+            at(4.8) { m.eta = "2 min"; stage.show(.left(2, "W 84th St", 80), m) }
+            shot(5.6, "D18")
+            at(6.8) { stage.show(nil, m) }
+            at(8.0) { d.end() }
+        case "dir-nightout":
+            // Night out, 11:08 to 11:20, with Lia: inside one block at the start, so the card is up at once.
+            time(0, "11:08")
+            at(0) {
+                stage.resetTurns(); stage.walk = .nightOut; m.circle = ["lia"]
+                m.eta = "12 min"; m.homeAt = "Home at 11:20"; m.setCountdown(299)
+                stage.show(.left(1, "Broadway", 250), m)
+            }
+            shot(1.2, "D19")
+            time(2.4, "11:14")
+            // Missed at 11:14: the check-in takes the screen; the lens says Vibration, not Sound.
+            at(2.6) {
+                stage.show(.left(2, "W 84th St", 200), m)
+                m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59"); Haptic.warning()
+            }
+            shot(3.4, "D20")
+            // After I'm OK the current turn comes back; its tap waits for the corner.
+            at(4.6) { m.eta = "6 min"; m.imOK(fromUser: false) }
+            shot(5.6, "D21")
+            at(7.0) { d.end() }
+        case "dir-tokyo":
+            // Tokyo, 9:07 to 9:20, in metres: the card rises only once it really is the next corner.
+            time(0, "9:17")
+            at(0) {
+                stage.resetTurns(); stage.walk = .tokyo; m.circle = ["lia"]
+                m.eta = "3 min"; m.homeAt = "Home at 9:20"; m.setCountdown(240)
+                stage.show(.right(1, "next corner", 60, metric: true), m)
+            }
+            shot(1.2, "D22")
+            time(2.4, "9:18")
+            at(2.6) { stage.show(.right(1, "next corner", 25, metric: true), m) }
+            shot(3.4, "D23")
+            at(4.8) { d.end() }
+        case "dir-midnight":
+            time(0, "10:39")
+            at(0) { stage.resetTurns(); m.theme = .night; m.eta = "3 min"; stage.show(.right(1, "W 84th St", 300), m) }
+            shot(1.2, "D10")
+            at(2.6) { d.end() }
+        case "dir-edges":
+            // The board's edge cases: the longest name, directions paused, Always On, the opaque card,
+            // and the card VoiceOver reads.
+            time(0, "10:39")
+            at(0) { stage.resetTurns(); m.eta = "3 min"; stage.show(.right(1, "Frederick Douglass Blvd", 300), m) }
+            shot(1.2, "D14")
+            at(2.4) { stage.lastShared = "10:38"; stage.directionsPaused = true; stage.show(.right(1, "W 84th St", 300), m) }
+            shot(3.2, "D15")
+            time(4.2, "10:34")
+            at(4.4) { stage.directionsPaused = false; stage.show(nil, m); m.eta = "8 min"; m.setCountdown(217); stage.forceAlwaysOn = true }
+            shot(5.2, "D24")
+            time(6.2, "10:39")
+            at(6.4) { m.eta = "3 min"; stage.show(.right(1, "W 84th St", 300), m) }
+            shot(7.2, "D25")
+            at(8.4) { stage.forceAlwaysOn = false; stage.forceOpaque = true }
+            shot(9.2, "D26")
+            at(10.4) { stage.forceOpaque = false }
+            shot(11.2, "D28")
+            at(12.6) { d.end() }
         default:
             time(0, "10:34")
         }
