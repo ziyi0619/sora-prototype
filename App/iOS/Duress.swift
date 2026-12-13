@@ -72,11 +72,14 @@ struct PINPad: View {
                 .padding(.top, 10)
                 .animation(.easeOut(duration: 0.2), value: model.pinWrong)
                 keypad.padding(.top, 14)
-                Text("In this prototype, 1234 stops the alert and 0000 is your duress PIN.")
-                    .textStyle(.metaTight, Ink.body)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 18)
+                // For teammates trying it by hand; never in recorded stills or video.
+                if Launch.demo.isEmpty {
+                    Text("In this prototype, 1234 stops the alert and 0000 is your duress PIN.")
+                        .textStyle(.metaTight, Ink.body)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 18)
+                }
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 34)

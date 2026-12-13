@@ -28,6 +28,8 @@ struct TurnStatusCard: View {
     var sharingLine: String? = nil
     /// Tapping who can see her opens Who can see you (18.2); a chevron ends the line.
     var onTapStatus: (() -> Void)? = nil
+    /// After Stop sharing with everyone: who could see her ("Mom & Lia").
+    var stoppedFor: String? = nil
 
     private var night: Bool { theme.midnight }
 
@@ -141,7 +143,7 @@ struct TurnStatusCard: View {
         switch row {
         case .sharing, .removed:
             // After Stop sharing with everyone, only she can see herself; the walk carries on.
-            if circle.isEmpty { return "Only you can see you" }
+            if circle.isEmpty { return stoppedFor.map { "\($0) can't see you now" } ?? "Only you can see you" }
             return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
         case .opened(let who): return "\(name(who)) opened your walk"
         case .noSignal: return "No signal"

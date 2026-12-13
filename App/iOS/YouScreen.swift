@@ -155,8 +155,11 @@ struct YouScreen: View {
             section("Check-ins") { checkIns }
             section("Hold for help") { holdForHelp }
             card {
-                row(icon: .phone, tint: Color(0x5972C3, midnight ? 0.18 : 0.12), ink: p.link, title: "Call me away",
-                    lines: ["Pretend call from Lia in 5 seconds · Lia isn't called."], chevron: true)
+                Button(action: notBuilt) {
+                    row(icon: .phone, tint: Color(0x5972C3, midnight ? 0.18 : 0.12), ink: p.link, title: "Call me away",
+                        lines: ["Pretend call from Lia in 5 seconds · Lia isn't called."], chevron: true)
+                }
+                .buttonStyle(.plain)
             }
             section("Safety") { safetyCard }
             section("Apple Watch") {
@@ -191,13 +194,12 @@ struct YouScreen: View {
             }
             VStack(spacing: 12) {
                 card {
-                    Button { model.takeOver() } label: {
+                    Button(action: notBuilt) {
                         Text("Sign out").textStyle(.youSignOut, p.text).frame(maxWidth: .infinity, minHeight: 56)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Not in this prototype.")
-                }
+                                    }
                 Text("Version 2.4.1 (Build 492)").textStyle(.youDetail, p.secondary).frame(maxWidth: .infinity)
             }
         }
@@ -209,12 +211,11 @@ struct YouScreen: View {
                 Face(name: "mei", size: 79, ring: 4.3)
                     .shadow(color: .black.opacity(0.22), radius: 5, y: 3.5)
                 Text("Mei").textStyle(.youName, p.text).padding(.top, 12)
-                Button { model.takeOver() } label: {
+                Button(action: notBuilt) {
                     Text("Edit profile").textStyle(.youLink, p.link).padding(.horizontal, 16).frame(minHeight: 44)
                 }
                 .buttonStyle(Pressable())
-                .accessibilityHint("Not in this prototype.")
-            }
+                            }
             .frame(maxWidth: .infinity)
             card {
                 HStack(spacing: 12) {
@@ -242,27 +243,37 @@ struct YouScreen: View {
 
     private var modes: some View {
         VStack(spacing: 0) {
-            row(icon: .moon, tint: Color(0x8FA2FF, p.discAlpha), ink: Color(0x4558BF), filled: true, title: "Nightwalk",
-                lines: ["Mom & Lia walk with you"], chevron: true)
+            Button(action: notBuilt) {
+                row(icon: .moon, tint: Color(0x8FA2FF, p.discAlpha), ink: Color(0x4558BF), filled: true, title: "Nightwalk",
+                    lines: ["Mom & Lia walk with you"], chevron: true)
+            }.buttonStyle(.plain)
             ruleInset68
-            row(icon: .glass, tint: Color(0xF29BBB, p.discAlpha), ink: Color(0xB4477F), filled: true, title: "Night out",
-                lines: ["Lia walks with you · Call me away", "Vibrates instead of playing a sound"], chevron: true)
+            Button(action: notBuilt) {
+                row(icon: .glass, tint: Color(0xF29BBB, p.discAlpha), ink: Color(0xB4477F), filled: true, title: "Night out",
+                    lines: ["Lia walks with you · Call me away", "Vibrates instead of playing a sound"], chevron: true)
+            }.buttonStyle(.plain)
             ruleInset68
-            row(icon: .train, tint: Color(0x6FD3BC, p.discAlpha), ink: Color(0x146B52), filled: true, title: "Commute",
-                lines: ["Mom walks with you"], chevron: true)
+            Button(action: notBuilt) {
+                row(icon: .train, tint: Color(0x6FD3BC, p.discAlpha), ink: Color(0x146B52), filled: true, title: "Commute",
+                    lines: ["Mom walks with you"], chevron: true)
+            }.buttonStyle(.plain)
             ruleInset68
-            row(icon: .suitcase, tint: Color(0xBBA3F5, p.discAlpha), ink: Color(0x6A4BB8), filled: true, title: "Traveling",
-                lines: ["Lia walks with you"], chevron: true)
+            Button(action: notBuilt) {
+                row(icon: .suitcase, tint: Color(0xBBA3F5, p.discAlpha), ink: Color(0x6A4BB8), filled: true, title: "Traveling",
+                    lines: ["Lia walks with you"], chevron: true)
+            }.buttonStyle(.plain)
             ruleInset68
-            HStack(spacing: 12) {
-                disc(.plus, Color(0x5972C3, midnight ? 0.18 : 0.12), p.link, size: 20)
-                Text("New mode").textStyle(.youRow, p.link)
-                Spacer(minLength: 0)
+            Button(action: notBuilt) {
+                HStack(spacing: 12) {
+                    disc(.plus, Color(0x5972C3, midnight ? 0.18 : 0.12), p.link, size: 20)
+                    Text("New mode").textStyle(.youRow, p.link)
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 16).padding(.trailing, 14)
+                .frame(minHeight: 56)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, 16).padding(.trailing, 14)
-            .frame(minHeight: 56)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
+            .buttonStyle(.plain)
         }
     }
 
@@ -308,7 +319,10 @@ struct YouScreen: View {
             }
             .padding(16)
             rule
-            row(title: "Practice Hold for help", lines: ["A practice run. No one is notified."], chevron: true)
+            Button(action: notBuilt) {
+                row(title: "Practice Hold for help", lines: ["A practice run. No one is notified."], chevron: true)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -391,16 +405,23 @@ struct YouScreen: View {
     }
 
     private func plainRow(_ title: String) -> some View {
-        HStack(spacing: 12) {
-            Text(title).textStyle(.youRow, p.text)
-            Spacer(minLength: 0)
-            chevron
+        Button(action: notBuilt) {
+            HStack(spacing: 12) {
+                Text(title).textStyle(.youRow, p.text)
+                Spacer(minLength: 0)
+                chevron
+            }
+            .padding(.leading, 16).padding(.trailing, 14)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
         }
-        .padding(.leading, 16).padding(.trailing, 14)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .buttonStyle(.plain)
+    }
+
+    /// A row whose screen isn't on the boards yet says so for a moment.
+    private func notBuilt() {
+        model.takeOver()
+        PrototypeNote.show()
     }
 
     private func toggle(_ title: String, _ detail: String?, _ isOn: Binding<Bool>) -> some View {

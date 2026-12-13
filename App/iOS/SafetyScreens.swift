@@ -42,7 +42,7 @@ struct DuressPINSheet: View {
                     .accessibilityHint("Shows both phones. Preview only. No one is notified.")
                     Text("Preview only. No one is notified.").textStyle(.sheetSmall, Ink.body)
                         .multilineTextAlignment(.center)
-                    PrimaryButton(title: "Change PIN", hint: "Not in this prototype.") {}
+                    PrimaryButton(title: "Change PIN") { PrototypeNote.show() }
                         .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity)

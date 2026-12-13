@@ -101,6 +101,8 @@ final class WalkModel {
     var duress = false
     /// 18.2: who can see her on this walk, from the docked card's status line.
     var whoSheet = false
+    /// After Stop sharing with everyone: who could see her, for "Mom & Lia can't see you now".
+    var sharingStoppedFor: String?
     /// People who get her alerts but never her location (Ana on this walk).
     var alertsOnly: [String] = ["ana"]
     /// 18.3: Quick exit hid SORA behind a plain screen; reopening asks for Face ID.
@@ -469,6 +471,7 @@ final class WalkModel {
     /// Everyone stops seeing this walk at once. The walk carries on, and only she can see herself.
     func stopSharingWithEveryone(fromUser: Bool = true) {
         if fromUser { takeOver() }
+        sharingStoppedFor = circle.isEmpty ? nil : circleNames
         withAnimation(.easeOut(duration: 0.2)) { circle = []; alertsOnly = [] }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.closeWho(fromUser: false) }
     }
@@ -508,6 +511,7 @@ final class WalkModel {
     /// Safety reset: everyone is removed, so this walk stops sharing too; nobody is told why.
     func safetyReset(fromUser: Bool = true) {
         if fromUser { takeOver() }
+        sharingStoppedFor = circle.isEmpty ? nil : circleNames
         withAnimation(.easeOut(duration: 0.2)) { circle = []; alertsOnly = []; safetyDetail = .resetPartly }
     }
 

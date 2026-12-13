@@ -249,7 +249,8 @@ struct WalkerScreen: View {
         TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                        circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme,
                        sharingLine: model.dating ? "\(model.circleNames) walks with you" : nil,
-                       onTapStatus: model.screen == .walking && !model.isHelp && !model.isMissed ? { model.openWho() } : nil)
+                       onTapStatus: model.screen == .walking && !model.isHelp && !model.isMissed ? { model.openWho() } : nil,
+                       stoppedFor: model.sharingStoppedFor)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { cardBottom = $0 }
         .padding(.horizontal, 16)
         .padding(.top, 56)

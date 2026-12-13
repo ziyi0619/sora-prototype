@@ -203,7 +203,7 @@ struct CircleScreen: View {
     }
 
     private var addInPerson: some View {
-        Button {} label: {
+        Button { PrototypeNote.show() } label: {
             HStack(spacing: 6) {
                 Icon(name: .plus, size: 16, color: link, lineWidth: 1.17)
                 Text("Add in person").textStyle(.circleChip, link)
