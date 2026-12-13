@@ -170,16 +170,28 @@ struct WhoCanSeeYouSheet: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
+            // 18.2's scrim, 30 % navy; a tap on it closes the sheet.
             Color(0x1B2A5E, 0.30).ignoresSafeArea()
                 .onTapGesture { model.closeWho() }
                 .accessibilityHidden(true)
-            SoraSheet(sides: 20) {
+            // 18.2: the sheet runs the full width from y 71 to the bottom, glass at 82 %.
+            VStack(spacing: 0) {
+                Capsule().fill(Color(0x1B2A5E, 0.20)).frame(width: 36, height: 5)
+                    .padding(.top, 13)
+                    .accessibilityHidden(true)
                 ScrollView {
                     content.padding(.top, 10)
                 }
                 .scrollDisabled(!typeSize.isAccessibilitySize)
-                .frame(height: 719)
+                .environment(\.kitSurface, .inSheet)
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 36)
+            .frame(width: 402, height: 803, alignment: .top)
+            .glass(UnevenRoundedRectangle(topLeadingRadius: 32, bottomLeadingRadius: 55, bottomTrailingRadius: 55,
+                                          topTrailingRadius: 32, style: .continuous),
+                   fill: Color.white.opacity(0.82))
+            .accessibilityAddTraits(.isModal)
         }
         .ignoresSafeArea()
     }

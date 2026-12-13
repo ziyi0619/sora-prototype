@@ -45,7 +45,7 @@ extension WalkModel: MapDriving {
         switch tools {
         case .commuteBus: return (Route.start, CGPoint(x: 214.7, y: 404.1), Route.home, CGPoint(x: 242.6, y: 167))
         case .commuteOff: return (Route.offWay, CGPoint(x: 134, y: 442), Route.home, CGPoint(x: 269, y: 167))
-        case .commuteStop: return (Route.start, CGPoint(x: 233.7, y: 441), Route.home, CGPoint(x: 214.3, y: 214))
+        case .commuteStop: return (Route.start, CGPoint(x: 188.7, y: 422), Route.home, CGPoint(x: 214.3, y: 214))
         default: return nil
         }
     }

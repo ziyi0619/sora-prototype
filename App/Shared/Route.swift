@@ -66,6 +66,16 @@ enum Route {
 
     /// C1 at 11:31: on the bus, on Central Park West at W 69th St, before her stop.
     static let onBus = CLLocationCoordinate2D(latitude: 40.7743164, longitude: -73.9773718)
+    /// The bus route behind her, faded and dashed, as far as each frame draws it: on the bus (C1) it
+    /// runs on past her, 1.6 times the way still ahead to the stop; at the stop (C2, D4) it runs back
+    /// 1.6 times the stop-to-bus distance. Central Park West is straight here, so the line is too.
+    static var busBehindOnBus: CLLocationCoordinate2D { along(2.6) }
+    static var busBehindAtStop: CLLocationCoordinate2D { along(1.6) }
+    private static func along(_ k: Double) -> CLLocationCoordinate2D {
+        let s = commutePoints[0]
+        return .init(latitude: s.latitude + k * (onBus.latitude - s.latitude),
+                     longitude: s.longitude + k * (onBus.longitude - s.longitude))
+    }
     /// C1b, MC1b at 11:33: off her usual way, at Columbus Ave and W 70th St.
     static let offWay = CLLocationCoordinate2D(latitude: 40.7761500, longitude: -73.9797400)
     /// From there home: up Columbus to W 84th St, then left to her door (0.7 mi, 14 min).

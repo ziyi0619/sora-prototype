@@ -512,6 +512,12 @@ struct MapStage: UIViewRepresentable {
 
         /// Called whenever the model changes.
         var lastWashMode: SoraMode?
+
+        /// The stop chip: on the bus its badge (17 pt in) sits on the stop (C1); at the stop it moves
+        /// to her lower right so her pin and the label above it stay clear (C2, D4).
+        static func stopChipOffset(_ tools: WalkModel.Tools?) -> CGPoint {
+            tools == .commuteStop ? CGPoint(x: 80.5, y: 19) : CGPoint(x: 105 / 2 - 17, y: 0)
+        }
         var lastCommuteChrome: Bool?
 
         func sync() {
@@ -599,7 +605,7 @@ struct MapStage: UIViewRepresentable {
             if !wantStopName && hasStopName { map.removeAnnotation(stopName) }
             if let v = map.view(for: stopName) {
                 if chipStop {
-                    v.centerOffset = CGPoint(x: 105 / 2 - 17, y: 0)
+                    v.centerOffset = Self.stopChipOffset(walkTools)
                 } else if let o = model.stopLabel {
                     v.centerOffset = CGPoint(x: pinOffset.x + o.x, y: pinOffset.y + o.y)
                 }
@@ -791,16 +797,39 @@ struct MapStage: UIViewRepresentable {
                 // Routes draw above MapKit's street names, so no lettering crosses them.
                 map.addOverlays(aheadOverlays, level: .aboveLabels)
             }
-            let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute) \(model.routeQuiet) \(model.offWayLine) \(Route.walk)"
+            let ct = commuteTools
+            let commuteKey = commuteMap ? "\(ct) \(ct == WalkModel.Tools.commuteFoot ? String(format: "%.4f", model.progress) : "")" : ""
+            let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute) \(model.routeQuiet) \(model.offWayLine) \(Route.walk) \(commuteKey)"
             if key != lastStatic || force {
                 lastStatic = key
                 map.removeOverlays(staticOverlays)
                 var add: [MKPolyline] = []
                 if model.pickRoutes { add.append(line("alt", Route.alternative)) }
-                // On the bus, her usual way starts where she is: up Central Park West to the stop (C1).
-                if model.routeQuiet && Route.walk == .commute && !model.mapFolded { add.append(line("bus", [Route.onBus, Route.start])) }
-                // Off her usual way, the way home from Columbus and W 70th (C1b, MC1b).
-                if model.offWayLine && !model.mapFolded { add.append(line("offway", Route.offWayHome)) }
+                if commuteMap && !model.mapFolded {
+                    // Her commute as the frames draw it: the bus behind her faded and dashed, the bus
+                    // ahead solid transit blue (on the bus), her usual way faint (off it), and her walk
+                    // a dotted mint line to her door, drawn last so it sits on top.
+                    switch ct {
+                    case .commuteBus:
+                        add.append(line("cBusBehind", [Route.onBus, Route.busBehindOnBus]))
+                        add.append(line("cBusAhead", [Route.onBus, Route.start]))
+                        add.append(line("cWalk", Route.commutePoints))
+                    case .commuteOff:
+                        add.append(line("cUsual", [Route.onBus] + Route.commutePoints))
+                        add.append(line("cWalk", Route.offWayHome))
+                    case .commuteStop:
+                        add.append(line("cBusBehind", [Route.start, Route.busBehindAtStop]))
+                        add.append(line("cWalk", Route.commutePoints))
+                    default:
+                        // On foot (C3): from her to her door.
+                        add.append(line("cWalk", Route.slice(model.progress, 1)))
+                    }
+                } else {
+                    // On the bus, her usual way starts where she is: up Central Park West to the stop.
+                    if model.routeQuiet && Route.walk == .commute && !model.mapFolded { add.append(line("bus", [Route.onBus, Route.start])) }
+                    // Off her usual way, the way home from Columbus and W 70th (MC1b on Mom's map).
+                    if model.offWayLine && !model.mapFolded { add.append(line("offway", Route.offWayHome)) }
+                }
                 if model.mapFolded && model.showsRoute { add.append(line("past", Route.points)) }
                 staticOverlays = add
                 map.addOverlays(add, level: .aboveLabels)
@@ -859,8 +888,18 @@ struct MapStage: UIViewRepresentable {
             }
         }
 
+        /// The commute's own screens (C1, C1b, C2, C3 and D4) draw their own lines.
+        private var commuteTools: WalkModel.Tools {
+            guard let w = model as? WalkModel, w.commute else { return WalkModel.Tools.none }
+            return w.tools
+        }
+        private var commuteMap: Bool {
+            let t = commuteTools
+            return t == .commuteBus || t == .commuteOff || t == .commuteStop || t == .commuteFoot
+        }
+
         private func updateAhead() {
-            let on = model.showsRoute && !model.mapFolded
+            let on = model.showsRoute && !model.mapFolded && !commuteMap
             let p = model.progress
             let noSignal = model.noSignal
             for (name, r) in aheadRenderers {
@@ -967,6 +1006,19 @@ struct MapStage: UIViewRepresentable {
             let r = ScreenPolylineRenderer(polyline: l)
             r.pointsPerMapPoint = pointsPerMapPoint()
             switch name {
+            case "cWalk":
+                // Her walk: a dotted mint line, 5 pt dots 10 pt apart.
+                r.strokeColor = UIColor(night ? Color(0x5FD3A8) : Color(0x1F8A6A)); r.lineWidth = 5; r.lineDashPattern = [0.01, 10]
+            case "cBusAhead":
+                r.strokeColor = UIColor(night ? Color(0x8DB4FF) : Color(0x2F6FDB)); r.lineWidth = 6
+            case "cBusBehind":
+                r.strokeColor = UIColor(night ? Color(0x8DB4FF) : Color(0x2F6FDB)).withAlphaComponent(0.45); r.lineWidth = 5
+                r.lineDashPattern = [8, 8]
+            case "cUsual":
+                // Her usual way, faint, once she has left it (C1b): butt ends, mitred corners.
+                r.strokeColor = UIColor(Color(0x5972C3)).withAlphaComponent(0.35); r.lineWidth = 2.87
+                r.lineCap = .butt; r.lineJoin = .miter
+                return r
             case "bus":
                 // Her usual way, faint, like the route ahead on the bus.
                 r.strokeColor = accent.withAlphaComponent(0.35); r.lineWidth = 6; r.lineCap = .round; r.lineJoin = .round
@@ -1051,8 +1103,7 @@ struct MapStage: UIViewRepresentable {
                                content: onWalk ? AnyView(CommuteStopChip(name: "W 74 St", midnight: model.theme.midnight))
                                                : AnyView(StopNameChip(name: "W 74 St")))
                 if onWalk {
-                    // The chip's bus badge (17 pt in from its leading edge) sits on the stop.
-                    v.centerOffset = CGPoint(x: 105 / 2 - 17, y: 0)
+                    v.centerOffset = Self.stopChipOffset((model as? WalkModel)?.tools)
                     return v
                 }
                 let pin = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
