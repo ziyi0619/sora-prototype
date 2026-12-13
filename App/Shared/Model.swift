@@ -173,15 +173,16 @@ final class WalkModel {
     }
 
     /// An event in the card's status row. No toasts on a map: an event updates what's already there.
-    enum StatusEvent: Equatable { case opened(String), backOnline }
+    enum StatusEvent: Equatable { case opened(String), backOnline, removed(String) }
     /// What the card's status row says: who can see her, an event, or that the signal is gone.
-    enum StatusRow: Equatable { case sharing, opened(String), noSignal(lastShared: String), backOnline }
+    enum StatusRow: Equatable { case sharing, opened(String), noSignal(lastShared: String), backOnline, removed(String) }
 
     var statusRow: StatusRow {
         if signalLost || helpUnconfirmed { return .noSignal(lastShared: lastShared) }
         switch statusEvent {
         case .opened(let who)?: return .opened(who)
         case .backOnline?: return .backOnline
+        case .removed(let who)?: return .removed(who)
         case nil: return .sharing
         }
     }
@@ -564,6 +565,7 @@ final class WalkModel {
         switch e {
         case .opened(let who): text = "\(who == "mom" ? "Mom" : (who == "lia" ? "Lia" : who.capitalized)) opened your walk"
         case .backOnline: text = "Back online. Sharing resumed."
+        case .removed(let who): text = "\(who == "mom" ? "Mom" : (who == "lia" ? "Lia" : who.capitalized)) no longer has access"
         }
         UIAccessibility.post(notification: .announcement, argument: text)
         #endif

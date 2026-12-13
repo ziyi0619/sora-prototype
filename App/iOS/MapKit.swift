@@ -129,7 +129,7 @@ struct TurnStatusCard: View {
 
     private var primary: String {
         switch row {
-        case .sharing: return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
+        case .sharing, .removed: return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
         case .opened(let who): return "\(name(who)) opened your walk"
         case .noSignal: return "No signal"
         case .backOnline: return "Back online"
@@ -141,6 +141,8 @@ struct TurnStatusCard: View {
         case .sharing, .opened: return "Until you're home"
         case .noSignal(let t): return "Last shared at \(t)"
         case .backOnline: return "Sharing resumed"
+        // 11.4b: someone she removed mid-walk loses access at once; the line says so for 3 s.
+        case .removed(let who): return "\(name(who)) no longer has access"
         }
     }
 }
@@ -226,6 +228,7 @@ struct StatusPill: View {
 /// The status line: a coloured glyph and #4A5275 words.
 struct StatusLine: View {
     enum Kind { case walking, homeSafe, standingBy, takingBreak }
+
     var kind: Kind
     var text: String
     var size: CGFloat = 14

@@ -334,7 +334,7 @@ enum PhoneDemos {
             at(0) { walking1034(); m.words = .none }
             time(0, "10:34")
             at(1.4) { m.liaLeaving = true }
-            at(2.0) { withAnimation(.easeOut(duration: 0.25)) { m.circle = ["mom"] } }
+            at(2.0) { withAnimation(.easeOut(duration: 0.25)) { m.circle = ["mom"] }; m.flashStatus(.removed("lia")) }
             shot(3.0, "11.4b")
             at(5.0) { d.end() }
 
@@ -377,18 +377,22 @@ enum PhoneDemos {
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
         at(0) { d.time("10:44") }
         shot(1.2, "11.1")
-        at(2.4) { m.showAdd(true, fromUser: false) }
-        shot(3.0, "11.1b")
-        at(4.2) { m.showAdd(false, fromUser: false) }
-        at(5.0) { m.openLia(fromUser: false) }
-        shot(5.8, "11.2")
-        at(7.2) { m.askRemove(fromUser: false) }
-        shot(8.0, "11.3")
-        at(9.4) { m.remove(fromUser: false) }
-        shot(10.6, "11.4")
-        at(12.0) { m.showExplainer(true, fromUser: false) }
-        shot(12.8, "11.5")
-        at(14.6) { d.end() }
+        // 11.2 Lia's card, 11.3 Remove Lia?, 11.4 the list without her.
+        at(2.4) { m.open("lia", fromUser: false) }
+        shot(3.4, "11.2")
+        at(4.8) { m.askRemove("lia", fromUser: false) }
+        shot(5.6, "11.3")
+        at(7.0) { m.remove("lia", fromUser: false) }
+        shot(8.4, "11.4")
+        at(9.6) { withAnimation(.easeIn(duration: 0.25)) { m.toast = nil } }
+        // 11.5 How sharing works; then, with Lia back for the board's list, 11.6 Nia's card.
+        at(10.0) { m.showExplainer(true, fromUser: false) }
+        shot(10.8, "11.5")
+        at(11.6) { m.removed = [] }
+        at(12.0) { m.showExplainer(false, fromUser: false) }
+        at(12.8) { m.open("nia", fromUser: false) }
+        shot(13.8, "11.6")
+        at(15.2) { d.end() }
         return cues
     }
 
