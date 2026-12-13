@@ -50,6 +50,8 @@ struct TabCard: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
+            // Controls in a card: tint, sheen and rim, no shadow or blur.
+            .environment(\.kitSurface, .inSheet)
             .background {
                 if midnight {
                     shape.fill(Color.white.opacity(0.08))

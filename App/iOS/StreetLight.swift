@@ -158,6 +158,7 @@ struct StreetLightScreen: View {
             PrimaryButton(title: "Continue to NYC 311", height: 54, hint: "Copies the corner. Submit the report in 311.") {
                 continueTo311()
             }
+            .environment(\.kitSurface, .inSheet)
             .padding(.top, 16)
         }
         .padding(.horizontal, 16)

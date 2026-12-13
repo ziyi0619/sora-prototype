@@ -32,11 +32,13 @@ struct SoraSheet<Content: View>: View {
             content
                 .environment(\.kitSurface, .inSheet)
         }
-        .padding(.horizontal, sides)
-        .padding(.bottom, 34)
+        // The kit's sheet: inset 16 pt, 32 pt corners, glass at 82 %.
+        .padding(.horizontal, max(12, sides - 4))
+        .padding(.bottom, 20)
+        .frame(width: 370)
+        .glass(RoundedRectangle(cornerRadius: 32, style: .continuous), fill: Color.white.opacity(0.82))
+        .padding(.bottom, 16)
         .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 55, bl: 55).fill(Color.white.opacity(0.97)))
-        .figmaShadow(Color(0x1B2A5E, 0.10), y: -8, blur: 32)
         .accessibilityAddTraits(.isModal)
     }
 }

@@ -787,6 +787,7 @@ struct MissedCheckInScreen: View {
                         model.takeOver()
                         PrototypeNote.show("An example. Nothing is sent.")
                     }
+                    .environment(\.kitSurface, .inSheet)
                     .frame(width: 160)
                 }
                 .padding(16)
@@ -926,6 +927,7 @@ struct CallMeAwayScreen: View {
                 PrimaryButton(title: "Try a pretend call", height: 54, hint: "Lia isn't called.") {
                     model.tryPretendCall()
                 }
+                .environment(\.kitSurface, .inSheet)
             }
         }
     }
