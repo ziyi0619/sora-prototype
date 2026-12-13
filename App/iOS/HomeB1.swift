@@ -41,7 +41,7 @@ struct TonightStyle {
             return TonightStyle(name: "Traveling", glyph: .suitcase, gradient: [Color(0x7559C4), Color(0x5E45A8)], ink: Color(0x6A4FB8),
                                 tile: Color(0xF3F0FA),
                                 sky: sky(0x33236F, 0x5C46A8, 0xB9A4EE), wash: Color(0xECE6F8, 0.14),
-                                promise: "Local help, wherever you are", tools: "Local numbers · Help phrase · Offline map")
+                                promise: "Local help, wherever you are", tools: "Local numbers · Help phrase · Time zones for your circle")
         }
     }
 
@@ -269,7 +269,7 @@ struct HomeB1Overlay: View {
                         .textStyle(.b1From, midnight ? Color.white.opacity(0.72) : Ink.body)
                 }
                 Spacer(minLength: 0)
-                Button { model.takeOver(); PrototypeNote.show() } label: {
+                Button { model.showNewMode(true) } label: {
                     Text("+ New mode").textStyle(.b1NewMode, midnight ? Color(0xC9D2FF) : Color(0x4558BF))
                         .padding(.horizontal, 14)
                         .frame(minHeight: 32)

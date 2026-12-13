@@ -64,6 +64,12 @@ enum Route {
         .init(latitude: 40.7854342, longitude: -73.9737967), // home
     ]
 
+    /// C1b, MC1b at 11:33: where Mei is when she leaves her usual way, off the route to the stop.
+    static let offWay = CLLocationCoordinate2D(latitude: 40.7799200, longitude: -73.9793800)
+
+    /// T1 at 9:12: five minutes into the 13-minute walk to the hotel.
+    static let tokyo912 = 5.0 / 13.0
+
     /// Traveling (B1 · 4): from Ebisu Station in Tokyo to her hotel, about 13 minutes.
     static let tokyoPoints: [CLLocationCoordinate2D] = [
         .init(latitude: 35.6467000, longitude: 139.7101000), // Ebisu Sta., east exit
@@ -127,7 +133,12 @@ enum Route {
 
     /// Tokyo's Safety Station (a koban): help, not a place that's open late, so it never says "open".
     static let tokyoPlaces: [Place] = [
-        Place(id: "koban", name: "Safety Station", coordinate: .init(latitude: 35.6493000, longitude: 139.7129000), store: true),
+        Place(id: "koban", name: "Safety Station", coordinate: .init(latitude: 35.6504600, longitude: 139.7136500), store: true),
+    ]
+    /// Tokyo's other Safety Stations, marked without a label: one on the way, one behind her (T1).
+    static let tokyoKobans: [(coordinate: CLLocationCoordinate2D, behind: Bool)] = [
+        (.init(latitude: 35.6525800, longitude: 139.7157700), false),
+        (.init(latitude: 35.6476000, longitude: 139.7116000), true),
     ]
     /// Places that are help rather than open late carry no "· open".
     static func isHelpPoint(_ name: String) -> Bool { name == "Safety Station" }

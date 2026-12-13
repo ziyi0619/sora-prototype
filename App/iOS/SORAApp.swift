@@ -182,6 +182,12 @@ struct Root: View {
         case "circle":
             router.screen = .circle
             circle.director.run(PhoneDemos.circle(circle))
+        case "commute":
+            walk.director.run(PhoneDemos.commuteModes(walk, mom: mom, router: router))
+        case "newmode":
+            prepareWalk()
+            router.screen = .home
+            walk.director.run(PhoneDemos.newMode(walk))
         case "you", "you-midnight":
             router.screen = .you
             you.director.run(PhoneDemos.you(you, midnight: demo == "you-midnight"))

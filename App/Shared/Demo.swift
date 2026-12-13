@@ -13,9 +13,9 @@ enum Launch {
     /// Which walk a demo shows: Commute for flow 10 (and Mom's M10.3), Dating & Nights Out for flow 16.
     static var walk: Walk {
         switch demo {
-        case "commute", "mom-nosignal", "mom-privacy", "home-commute": return .commute
-        case "dating", "home-nightout": return .dating
-        case "home-traveling": return .tokyo
+        case "commute", "commute-10", "mom-nosignal", "mom-privacy", "home-commute", "mom-offroute": return .commute
+        case "dating", "home-nightout", "nightout": return .dating
+        case "home-traveling", "travel": return .tokyo
         default: return .nightwalk
         }
     }

@@ -6,7 +6,7 @@ import SwiftUI
 /// only she can see herself, and the open light map while her circle walks with her. The words
 /// always say who can see her.
 enum GlassMode: Equatable {
-    case nightwalk, midnight, dating, commute
+    case nightwalk, midnight, dating, commute, traveling
 
     var ground: [Gradient.Stop] {
         switch self {
@@ -16,6 +16,9 @@ enum GlassMode: Equatable {
         case .commute:
             return [.init(color: Color(0x1C2063), location: 0), .init(color: Color(0x262B79), location: 0.5),
                     .init(color: Color(0x2B3A86), location: 1)]
+        case .traveling:
+            return [.init(color: Color(0x1C2063), location: 0), .init(color: Color(0x29297C), location: 0.5),
+                    .init(color: Color(0x3A2F8E), location: 1)]
         case .nightwalk, .dating:
             return [.init(color: Color(0x1C2063), location: 0), .init(color: Color(0x262B79), location: 0.5),
                     .init(color: Color(0x33308A), location: 1)]
@@ -29,6 +32,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0x4F5FD8, 0.26)
         case .dating: return Color(0xE58BC0, 0.42)
         case .commute: return Color(0x5FD3A8, 0.30)
+        case .traveling: return Color(0xB79CFF, 0.42)
         }
     }
 
@@ -39,14 +43,16 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0x7A55B8, 0.10)
         case .dating: return Color(0x8E7BFF, 0.18)
         case .commute: return Color(0x7D8CFF, 0.16)
+        case .traveling: return Color(0xE3A6E8, 0.16)
         }
     }
 
     var name: String {
         switch self {
         case .nightwalk, .midnight: return "Nightwalk"
-        case .dating: return "Dating & Nights Out"
+        case .dating: return "Night out"
         case .commute: return "Commute"
+        case .traveling: return "Traveling"
         }
     }
 
@@ -55,6 +61,7 @@ enum GlassMode: Equatable {
         case .nightwalk, .midnight: return .moon
         case .dating: return .glass
         case .commute: return .train
+        case .traveling: return .suitcase
         }
     }
 
@@ -64,6 +71,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0xAFBDFF)
         case .dating: return Color(0xF6B3CC)
         case .commute: return Color(0x9FEBCB)
+        case .traveling: return Color(0xD3C2FF)
         }
     }
 
@@ -76,6 +84,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0xBFC8F4)
         case .dating: return Color(0xFFD6E6)
         case .commute: return Color(0xC9F5E4)
+        case .traveling: return Color(0xE6D9FF)
         }
     }
 
@@ -85,6 +94,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0x5B6BE0)
         case .dating: return Color(0xF29BBB)
         case .commute: return Color(0x6FD9B3)
+        case .traveling: return Color(0xB79CFF)
         }
     }
 
@@ -95,6 +105,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0xAFBDFF)
         case .dating: return Color(0xFFD6E5)
         case .commute: return Color(0xCFF5E6)
+        case .traveling: return Color(0xE4DAFF)
         }
     }
 
@@ -104,6 +115,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0x0D1220)
         case .dating: return Color(0x3A1640)
         case .commute: return Color(0x0E3A2C)
+        case .traveling: return Color(0x2A1A5A)
         }
     }
 
@@ -114,6 +126,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0xE8C9B4)
         case .dating: return Color(0xFFC9D9)
         case .commute: return Color(0xC9F5E4)
+        case .traveling: return Color(0xEBDDFF)
         }
     }
 
@@ -123,6 +136,7 @@ enum GlassMode: Equatable {
         case .midnight: return Color(0x8F7BC9)
         case .dating: return Color(0xE58BC0)
         case .commute: return Color(0x6FD9B3)
+        case .traveling: return Color(0xB79CFF)
         }
     }
 
@@ -136,6 +150,7 @@ extension WalkModel {
     var glassMode: GlassMode {
         if dating { return .dating }
         if commute { return .commute }
+        if traveling { return .traveling }
         return theme.midnight ? .midnight : .nightwalk
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 extension WalkModel: MapDriving {
     var mapPreset: MapPreset {
@@ -37,6 +38,17 @@ extension WalkModel: MapDriving {
     /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
     var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
+    var venueShown: Bool { tools == .nightBar }
+    var walkerOverride: CLLocationCoordinate2D? { tools == .commuteOff ? Route.offWay : nil }
+    /// Her usual way stays faint on the bus, and when she leaves it (C1, C1b).
+    var routeQuiet: Bool { tools == .commuteBus || tools == .commuteOff }
+    var startLift: CGFloat {
+        switch tools {
+        case .commuteBus, .commuteOff: return 70
+        case .commuteStop: return 150
+        default: return 0
+        }
+    }
     /// Home (B1) shows no route until she starts; then it draws from her dot.
     var showsRoute: Bool { !(screen == .pick && homeB1) }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
@@ -211,6 +223,13 @@ struct WalkerScreen: View {
             if model.safetyDetail != .none {
                 safetyLayer.zIndex(9)
             }
+            // New mode, from Home's + New mode.
+            if model.newModeShown {
+                NewModeScreen { model.showNewMode(false) }
+                    .transition(.move(edge: .bottom))
+                    .zIndex(15)
+            }
+
             // 18.3 Quick exit: a plain screen, swapped in a single frame.
             if model.quickExit {
                 QuickExitScreen(reopening: model.reopening) { model.reopenAfterQuickExit() }
@@ -277,8 +296,11 @@ struct WalkerScreen: View {
         TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                        circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme,
                        sharingLine: model.dating ? "\(model.circleNames) walks with you" : nil,
-                       onTapStatus: model.screen == .walking && !model.isHelp && !model.isMissed ? { model.openWho() } : nil,
-                       stoppedFor: model.sharingStoppedFor)
+                       onTapStatus: model.screen == .walking && !model.isHelp && !model.isMissed && model.dockedNote == nil
+                           ? { model.openWho() } : nil,
+                       stoppedFor: model.sharingStoppedFor,
+                       note: model.isHelp || model.isMissed ? nil : model.dockedNote,
+                       untilLine: model.untilLine, secondLine: model.statusSecondLine)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { cardBottom = $0 }
         .padding(.horizontal, 16)
         .padding(.top, 56)
@@ -330,8 +352,23 @@ struct WalkerScreen: View {
     /// The sheet's height in each state, as on the boards (bottom 16 pt above the screen edge).
     private var sheetHeight: CGFloat {
         // "Cancel the alert?" adds the row of two equal choices (4.5).
-        if model.helpSheetShown { return model.help == .cancelAsk || model.help == .faceID ? 352 : 288 }
+        if model.helpSheetShown {
+            if model.help == .cancelAsk || model.help == .faceID { return 352 }
+            // In Tokyo the alert sheet says Safety Stations are on her map, and Police · Call 110 (T4).
+            return model.traveling ? 328 : 288
+        }
         if model.isMissed { return model.missed == .call ? 288 : 216 }
+        // Each mode's tools sit in the middle of the sheet (5.5).
+        switch model.tools {
+        case .nightBar: return 404
+        case .nightHome: return 294
+        case .commuteBus, .commuteFoot: return 336
+        case .commuteOff: return 368
+        case .commuteStop: return 408
+        case .travel: return 438
+        case .travelPhrase: return 390
+        case .none: break
+        }
         // Dating & Nights Out adds the quiet Fake call row (16.1).
         return (showsMessage ? 357 : 188) + (model.dating ? 64 : 0)
     }
@@ -366,19 +403,36 @@ struct WalkerScreen: View {
         VStack(spacing: 0) {
             // At accessibility text sizes the middle scrolls; End walk and Hold for help stay at the bottom.
             if typeSize.isAccessibilitySize {
-                ScrollView { sheetMiddle }.frame(maxHeight: 400)
+                ScrollView { middleWithTools }.frame(maxHeight: 400)
             } else {
-                sheetMiddle
+                middleWithTools
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            if model.dating {
+            if model.dating && model.tools == .none {
                 fakeCallButton.padding(.top, 16)
             }
+            // Same frame, different tools: End night, End trip or End walk on the left, Hold for help in its slot.
             SheetActions(model: model, theme: theme) { stacked in
-                QuietButton(title: "End walk", height: stacked ? 64 : 56, theme: theme,
+                QuietButton(title: model.endLabel, height: stacked ? 64 : 56, theme: theme,
                             hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
             }
             .padding(.top, 16)
+        }
+    }
+
+    /// The ETA row, then the mode's tools. At the bar the tools carry their own check-in header
+    /// (N1), and the help phrase, shown large, fills the sheet (T2).
+    @ViewBuilder private var middleWithTools: some View {
+        switch model.tools {
+        case .nightBar, .travelPhrase:
+            ModeTools(model: model).transition(.opacity)
+        case .none:
+            sheetMiddle
+        default:
+            VStack(spacing: 0) {
+                sheetMiddle
+                ModeTools(model: model).padding(.top, 16)
+            }
         }
     }
 
@@ -404,12 +458,16 @@ struct WalkerScreen: View {
             HStack(alignment: .top) {
                 ETABlock(eta: model.eta, sub: model.etaNote ?? etaSub, theme: theme)
                 Spacer(minLength: 8)
-                Button { model.tapRing() } label: {
-                    CheckInRing(state: model.ring, palette: theme.midnight ? .night : .day)
+                // Quiet mode on the bus has no check-in ring (C1), and nor does leaving it (C1b).
+                if !model.quietMode && model.tools != .commuteOff {
+                    Button { model.tapRing() } label: {
+                        CheckInRing(state: model.ring, palette: theme.midnight ? .night : .day)
+                    }
+                    .buttonStyle(Pressable())
+                    .padding(.top, 3)
+                    .accessibilityHint("Tap to check in now.")
+                    .transition(.opacity)
                 }
-                .buttonStyle(Pressable())
-                .padding(.top, 3)
-                .accessibilityHint("Tap to check in now.")
             }
             if showsMessage {
                 // The sheet springs first; her message fades in 120 ms after it starts growing.
@@ -474,9 +532,18 @@ struct HelpContent: View {
                         .padding(.top, 16)
                         .transition(.opacity)
                 }
+                if model.traveling && model.help != .cancelAsk && model.help != .faceID {
+                    HStack(spacing: 10) {
+                        KobanMarker().scaleEffect(0.8).frame(width: 22, height: 22)
+                        Text("Safety Station stores are marked on your map").textStyle(.metaTight, Ink.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 16)
+                    .accessibilityElement(children: .combine)
+                }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 VStack(spacing: 16) {
-                    CallButton()
+                    CallButton(title: model.traveling ? "Police · Call 110" : "Call emergency services")
                     SheetActions(model: model) { stacked in
                         QuietButton(title: "I'm OK", height: stacked ? 64 : 52,
                                     hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
@@ -499,7 +566,13 @@ struct MissedContent: View {
         Group {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
-                    Text("Are you okay?").textStyle(.title, Ink.coralDeep).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Are you okay?").textStyle(.title, Ink.coralDeep).fixedSize(horizontal: false, vertical: true)
+                        if model.dating {
+                            Text("You missed your \(model.missedAt) check-in").textStyle(.body, Ink.coralDeep.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Spacer()
                     CheckInRing(state: model.ring, label: "Sound", vibrates: model.dating)
                 }
@@ -531,9 +604,12 @@ struct MissedContent: View {
 
     private var line: String {
         switch model.missed {
-        case .none, .sending: return "Sending alert to \(model.circleNames)"
-        case .alertSent: return "Alert sent to \(model.circleNames) at \(model.missedAt)"
-        case .sound, .call: return model.dating ? "Your phone vibrates" : "Playing a sound"
+        case .none, .sending:
+            return model.dating ? "Sending a quiet nudge to \(model.circleNames)" : "Sending alert to \(model.circleNames)"
+        case .alertSent:
+            return model.dating ? "\(model.circleNames) got a quiet nudge" : "Alert sent to \(model.circleNames) at \(model.missedAt)"
+        case .sound, .call:
+            return model.dating ? "Your phone vibrates · \(model.circleNames) got a quiet nudge" : "Playing a sound"
         }
     }
 }
@@ -544,12 +620,12 @@ struct ConfirmEndCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("End walk?").textStyle(.title, Ink.navy)
+            Text("\(model.endLabel)?").textStyle(.title, Ink.navy)
                 .padding(.top, 28)
             Text("\(model.circleNames) will stop seeing you.").textStyle(.body, Ink.body)
                 .padding(.top, 12)
             Button { model.endWalk() } label: {
-                Text("End walk").textStyle(.button, Ink.navy)
+                Text(model.endLabel).textStyle(.button, Ink.navy)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(Pressable())

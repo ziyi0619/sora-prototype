@@ -5,6 +5,7 @@ import SwiftUI
 extension TextStyle {
     static let pillTitle2 = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
     static let pillSub = TextStyle(manrope: false, weight: .regular, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+    static let noteTitle = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
     static let chipLabel = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
     static let statusLine = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
     static let personName = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: -0.2, relativeTo: .headline)
@@ -30,22 +31,63 @@ struct TurnStatusCard: View {
     var onTapStatus: (() -> Void)? = nil
     /// After Stop sharing with everyone: who could see her ("Mom & Lia").
     var stoppedFor: String? = nil
+    /// While there's no turn to give, one note in its place: "Lia is on standby" (N1), "Quiet mode" (C1).
+    var note: WalkModel.DockedNote? = nil
+    /// "Until you arrive" on a walk to a hotel (T1).
+    var untilLine: String? = nil
+    /// A second line under who can see her: "It's 7:12 AM for her" (T1).
+    var secondLine: String? = nil
 
     private var night: Bool { theme.midnight }
 
     var body: some View {
-        VStack(spacing: 0) {
-            turnRow
-            Rectangle().fill(night ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.08))
-                .frame(height: 1)
-                .padding(.horizontal, 16)
-                .accessibilityHidden(true)
-            statusRow
+        Group {
+            if let note {
+                noteRow(note)
+                    .frame(width: note.width, alignment: .leading)
+                    .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), fill: theme.glassFill,
+                           edgeTop: night ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
+                           edgeBottom: night ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    turnRow
+                    Rectangle().fill(night ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.08))
+                        .frame(height: 1)
+                        .padding(.horizontal, 16)
+                        .accessibilityHidden(true)
+                    statusRow
+                    if let secondLine {
+                        Text(secondLine).textStyle(.pillSub, night ? Ink.midMeta : Color(0x5A6180))
+                            .padding(.leading, 64).padding(.trailing, 16).padding(.bottom, 12).padding(.top, -6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(1)
+                .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), fill: theme.glassFill,
+                       edgeTop: night ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
+                       edgeBottom: night ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
+                .transition(.opacity)
+            }
         }
-        .padding(1)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous), fill: theme.glassFill,
-               edgeTop: night ? Color.white.opacity(0.1) : Color.white.opacity(0.7),
-               edgeBottom: night ? Color.white.opacity(0.1) : Color(0x1B2A5E, 0.06))
+        .animation(.easeInOut(duration: 0.2), value: note)
+    }
+
+    /// One row: their face, a title and a line (70 pt).
+    private func noteRow(_ note: WalkModel.DockedNote) -> some View {
+        HStack(spacing: 12) {
+            Face(name: note.face, size: 32, ring: 2, shadow: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(note.title).textStyle(.noteTitle, night ? Ink.midText : Ink.navy)
+                Text(note.line).textStyle(.pillSub, night ? Ink.midMeta : Color(0x5A6180))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(minHeight: 70)
+        .accessibilityElement(children: .combine)
     }
 
     // The turn: a 48 pt disc with the turn (or her home, on the last stretch), the distance and the street.
@@ -153,7 +195,7 @@ struct TurnStatusCard: View {
 
     private var secondary: String {
         switch row {
-        case .sharing, .opened: return circle.isEmpty ? "Sharing stopped" : "Until you're home"
+        case .sharing, .opened: return circle.isEmpty ? "Sharing stopped" : (untilLine ?? "Until you're home")
         case .noSignal(let t): return "Last shared at \(t)"
         case .backOnline: return "Sharing resumed"
         // 11.4b: someone she removed mid-walk loses access at once; the line says so for 3 s.
@@ -303,7 +345,8 @@ struct HomeMarkerKit: View {
         HStack(spacing: 6) {
             Circle().fill(.white).frame(width: 36, height: 36)
                 .overlay(Circle().fill(night ? Ink.midAccent : Ink.navy).frame(width: 32, height: 32))
-                .overlay(Icon(name: .house, size: 18, color: night ? Ink.midGround : .white, cut: night ? Ink.midAccent : Ink.navy, filled: true, lineWidth: 1.45))
+                .overlay(Icon(name: Route.walk == .tokyo ? .suitcase : .house, size: 18, color: night ? Ink.midGround : .white,
+                              cut: night ? Ink.midAccent : Ink.navy, filled: true, lineWidth: 1.45))
                 .markerShadow()
             if let label {
                 Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()

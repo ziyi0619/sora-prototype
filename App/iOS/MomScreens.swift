@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 /// Mom's phone: the invite on her Lock Screen, Mei's walk, the alerts, and Mei is home.
 @MainActor
@@ -7,7 +8,7 @@ final class MomModel: MapDriving {
     enum Screen: Equatable { case lockInvite, watching, home }
     /// The alert under the Viewer pill: help she raised (M4.1), a missed check-in (M6.1), and two
     /// minutes with no answer (M6.1b).
-    enum Card: Equatable { case none, help, missed, missedLong, duress }
+    enum Card: Equatable { case none, help, missed, missedLong, duress, offWay }
 
     var screen: Screen = .watching
     var mapPreset: MapPreset = .start
@@ -30,6 +31,8 @@ final class MomModel: MapDriving {
     var homePrivacy = false
     var nearHome: String?
     var homeArea: Bool { homePrivacy }
+    /// MC1b: Mei left her usual way, so her pin is where she is.
+    var walkerOverride: CLLocationCoordinate2D? { card == .offWay ? Route.offWay : nil }
     var pillTitle = "Mei · 13 min · home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
@@ -181,12 +184,15 @@ struct MomScreen: View {
                 .accessibilityLabel("Map of Mei's walk home")
 
             VStack(alignment: .leading, spacing: 20) {
+                // A stopped location says so first, with when it was last shared (M4.1c, C4).
                 StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName),
-                           note: model.locationStale
-                               ? (model.expectedHome != nil ? "Last shared at \(model.lastShared) · Location not updating" : "Last shared at \(model.lastShared)")
+                           note: model.locationStale ? "Last shared at \(model.lastShared)"
                                : (model.homePrivacy ? "Home privacy is on" : model.pillNote),
-                           titleOverride: model.locationStale && model.expectedHome == nil ? "Location not updating" : nil)
-                if model.card != .none {
+                           titleOverride: model.locationStale ? "Location not updating"
+                               : (model.card == .offWay ? "\(model.watchedName) is on her way home" : nil))
+                if model.card == .offWay {
+                    offWayCard.transition(.opacity)
+                } else if model.card != .none {
                     alertCard.transition(.opacity)
                 }
             }
@@ -297,7 +303,7 @@ struct MomScreen: View {
         // She may not be able to talk: Call 911 is the only button (M4.5d).
         case .duress: return .call911Only
         case .missed: return .callWatched
-        case .none: return .love
+        case .none, .offWay: return .love
         }
     }
 
@@ -329,6 +335,26 @@ struct MomScreen: View {
         case .duress: return "10:35"
         default: return "10:36"
         }
+    }
+
+    /// MC1b: a calm card, not an alert. Mei left her usual way, when, and where she is now; Call Mei
+    /// and Send love stay as they are, with no Call 911.
+    private var offWayCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(model.watchedName) left her usual way · 11:33").textStyle(.button, Ink.navy)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Updated 11:33").textStyle(.alertSpotLabel, Color(0x5A6180))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Columbus Ave at W 70th St").textStyle(.alertSpot, Ink.navy)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.92)))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(0x1B2A5E, 0.08), lineWidth: 1))
+        .floatShadow()
+        .accessibilityElement(children: .combine)
     }
 
     /// The alert card (M4.1, M6.1, M6.1b): what happened, when her spot last updated, and the spot in 24 pt bold.

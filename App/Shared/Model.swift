@@ -99,6 +99,158 @@ final class WalkModel {
     /// She stopped the alert with her duress PIN: her phone shows a normal cancel (4.5d), while
     /// Mom and Lia's alert stays on (M4.5d). Nothing on her screen differs.
     var duress = false
+    // MARK: Modes with their own tools (5.5)
+
+    /// Same frame, different tools: the docked card, the map and Hold for help stay; the middle of
+    /// the sheet carries the mode's tools.
+    enum Tools: Equatable {
+        case none
+        case nightBar, nightHome          // N1 at the bar; N3 on the way home
+        case commuteBus, commuteOff       // C1 quiet mode on the bus; C1b off her usual way
+        case commuteStop, commuteFoot     // C2 back online at W 74 St; C3 on foot
+        case travel, travelPhrase         // T1 in Tokyo; T2 the help phrase, shown large
+    }
+    var tools: Tools = .none
+
+    /// A card in place of the turn card while there's no turn to give: who's standing by (N1), or
+    /// quiet mode on the bus (C1).
+    struct DockedNote: Equatable {
+        var face: String
+        var title: String
+        var line: String
+        var width: Double
+    }
+    var dockedNote: DockedNote?
+    /// Under who can see her, the time where they are: "It's 7:12 AM for her" (T1).
+    var statusSecondLine: String?
+    /// "Until you arrive", on a walk to a hotel.
+    var untilLine: String?
+    /// "Checked in at 11:00 · Next check-in at 11:13" (N3).
+    var checkedInLine: String?
+    /// The ring's own check-in time at the bar (N1): "Check in at 11:00".
+    var checkInAt = "11:00"
+
+    /// Quiet mode on the bus: no check-in ring, no faces on her map, the route ahead faded (C1).
+    var quietMode: Bool { tools == .commuteBus }
+    var traveling: Bool { Route.walk == .tokyo }
+    /// End night, End trip or End walk, on the left of Hold for help.
+    var endLabel: String { dating ? "End night" : (commute ? "End trip" : "End walk") }
+
+    /// N1, at the bar at 10:40: Lia is on standby. She knows where Mei is and who she's with, but
+    /// not her live location; that starts when she heads home.
+    func nightOutAtBar() {
+        dating = true; commute = false; circle = ["lia"]
+        screen = .walking; chromeShown = true; startPreset = false; walkStarted = true
+        progress = Route.atStart; words = .none; arrival = .none
+        momFace = .away; liaFace = .away
+        tools = .nightBar
+        dockedNote = DockedNote(face: "lia", title: "Lia is on standby", line: "She knows where you are and who you're with", width: 358)
+        checkInAt = "11:00"
+        eta = "12 min"; homeAt = "Home at 11:20"; miles = "0.5 mi"
+        walkMinutes = "12 min"; homeSafeTime = "11:20 PM"
+        ring = .running(fraction: 1, time: "20:00")
+    }
+
+    /// N3, heading home at 11:08: live sharing starts, Lia's face lands beside her, and check-ins
+    /// come every 5 min.
+    func nightOutHeadingHome(land: Bool = true) {
+        dating = true; commute = false; circle = ["lia"]
+        tools = .nightHome
+        dockedNote = nil
+        progress = Route.atStart
+        eta = "12 min"; homeAt = "Home at 11:20"; miles = "0.5 mi"
+        turnDistance = "250 ft"; turnStreet = "Left on Broadway"; turnIsHome = false
+        checkedInLine = "Checked in at 11:00 · Next check-in at 11:13"
+        walkMinutes = "12 min"; homeSafeTime = "11:20 PM"
+        setCountdown(299)
+        if land { landFace(1) }
+    }
+
+    /// C1, on the bus at 11:31: quiet mode. SORA alerts Mom only if she leaves her usual way, so
+    /// Mom's face isn't on the map and there's no check-in ring.
+    func commuteOnBus() {
+        commute = true; dating = false; circle = ["mom"]
+        screen = .walking; chromeShown = true; walkStarted = true; arrival = .none
+        progress = Route.atStart; words = .none
+        momFace = .away; liaFace = .away
+        tools = .commuteBus
+        dockedNote = DockedNote(face: "mom", title: "Quiet mode", line: "SORA alerts Mom only if you leave your usual way", width: 342)
+        eta = "22 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"
+        etaNote = "Home at 11:53 · bus, then on foot"
+        fromLabel = "W 74 St stop"; walkMinutes = "13 min"; homeSafeTime = "11:53 PM"
+        turnDistance = "0.2 mi"; turnStreet = "Right on Columbus Ave"; turnIsHome = false
+    }
+
+    /// C1b, 11:33: she left her usual way. Quiet mode ends at once: Mom can see her now, and Mom's
+    /// face lands on her map.
+    func commuteOffWay() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            tools = .commuteOff
+            dockedNote = DockedNote(face: "mom", title: "Off your usual way", line: "Mom can see you now", width: 300)
+        }
+        setCountdown(299)
+        landFace(0)
+    }
+
+    /// C2, at W 74 St at 11:40: no signal on the bus for 6 min, and back online at the stop. Her
+    /// usual way resumes, with Mom walking with her.
+    func commuteAtStop() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            tools = .commuteStop
+            dockedNote = nil
+            etaNote = nil
+        }
+        eta = "13 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"
+        turnDistance = "0.2 mi"; turnStreet = "Right on Columbus Ave"; turnIsHome = false
+        setCountdown(299)
+        landFace(0)
+    }
+
+    /// C3, on foot at 11:44: Mom can see her until she's home.
+    func commuteOnFoot() {
+        withAnimation(.easeInOut(duration: 0.2)) { tools = .commuteFoot }
+        startPreset = false
+        progress = Route.commute1147
+        eta = "9 min"; homeAt = "Home at 11:53"; miles = "0.4 mi"
+        turnDistance = "0.4 mi"; turnStreet = "Left on W 84th St"; turnIsHome = false
+        setCountdown(299)
+    }
+
+    /// T1, walking to the hotel in Tokyo at 9:12: Lia can see her until she arrives (it's 7:12 AM for
+    /// Lia), Mom is on a break, and local help is in the sheet.
+    func travelWalking() {
+        dating = false; commute = false; circle = ["lia"]
+        screen = .walking; chromeShown = true; walkStarted = true; arrival = .none
+        words = .none
+        tools = .travel
+        dockedNote = nil
+        untilLine = "Until you arrive"
+        statusSecondLine = "It's 7:12 AM for her"
+        eta = "8 min"; homeAt = "Arrive at 9:20"; miles = "0.5 km"
+        etaNote = "Arrive at 9:20 · Your hotel"
+        turnDistance = "450 m"; turnStreet = "Right at the next corner"; turnIsHome = false
+        walkMinutes = "13 min"; homeSafeTime = "9:20 PM"
+        setCountdown(299)
+    }
+
+    func showPhrase(_ on: Bool, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { tools = on ? .travelPhrase : .travel }
+    }
+
+    /// New mode, over Home (from + New mode).
+    var newModeShown = false
+
+    func showNewMode(_ on: Bool, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(on ? Motion.sheet : .easeIn(duration: 0.3)) { newModeShown = on }
+    }
+
+    /// Back on the plain walk, for the flows that don't use a mode's tools.
+    func clearTools() {
+        tools = .none; dockedNote = nil; statusSecondLine = nil; untilLine = nil; checkedInLine = nil
+    }
+
     // MARK: Home, B1 "Choose tonight"
 
     /// Tonight's mode on Home: it sets who walks with her, the tint and the tools.
@@ -152,12 +304,34 @@ final class WalkModel {
         commute = tonight == .commute
         b1Back = false
         anaStrip = .none
+        // Each mode starts its own walk: Night out heading home from the bar (N3), Commute on the
+        // bus in quiet mode (C1), Traveling in Tokyo (T1).
+        let walk: Walk = {
+            switch self.tonight {
+            case .nightwalk: return .nightwalk
+            case .nightOut: return .dating
+            case .commute: return .commute
+            case .traveling: return .tokyo
+            }
+        }()
+        if Route.walk != walk { Route.walk = walk; progress = Route.atStart }
+        switch tonight {
+        case .nightwalk: clearTools()
+        case .nightOut: clearTools(); nightOutHeadingHome(land: false)
+        case .commute: clearTools(); commuteOnBus()
+        case .traveling: clearTools(); travelWalking(); progress = Route.atStart
+        }
         // M2: the route draws from her dot to her door in about 600 ms (the map does the drawing,
         // or crossfades it in with Reduce Motion) while the sheet becomes the walk sheet.
         b1Drawing = true
         startWalk(fromUser: fromUser)
-        // M3: Mom and Lia land beside her as the route reaches home.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.landFaces() }
+        // M3: the people walking with her land beside her as the route reaches home. In quiet mode
+        // on the bus nobody's face is on her map.
+        let quiet = quietMode
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            if quiet { self.momFace = .away; self.liaFace = .away } else { self.landFaces() }
+        }
         // M4: then the map eases into the walking zoom.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
             withAnimation(.easeInOut(duration: 0.35)) { self?.b1Drawing = false }

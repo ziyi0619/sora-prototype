@@ -16,6 +16,7 @@ enum MapPreset: Equatable {
     case homeB1     // Home, B1 "Choose tonight": the walk's own map, her dot and her door
     case homeB1Low  // the same with Ana's walk as a strip under the pill (B1 · 5): the map sits 22 pt lower
     case homeB1Back // back on Home after a walk, with Ana's small strip (B1 · 7): 12 pt lower
+    case offRoute   // MC1b: Mom's map when Mei leaves her usual way, her spot and her home
 
     /// Home's B1 framings: her dot lower left, her door upper right, as on the boards.
     var isB1: Bool { self == .homeB1 || self == .homeB1Low || self == .homeB1Back }
@@ -25,10 +26,17 @@ enum MapPreset: Equatable {
     /// Two points of the map and where the board puts them, in points of the frame the map fills.
     var anchors: Anchors {
         if isB1 { return b1Anchors }
+        if self == .offRoute { return (Route.offWay, CGPoint(x: 76, y: 424), Route.home, CGPoint(x: 208.6, y: 302.5)) }
         switch Route.walk {
         case .commute: return commuteAnchors
         case .dating: return datingAnchors
-        case .nightwalk, .tokyo: return nightAnchors
+        case .nightwalk: return nightAnchors
+        case .tokyo:
+            // T1 at 9:12: her pin lower left, the hotel up and to the right.
+            if self == .walking || self == .walkingLate {
+                return (Route.coordinate(at: Route.tokyo912), CGPoint(x: 112, y: 348), Route.home, CGPoint(x: 247.5, y: 237.5))
+            }
+            return nightAnchors
         }
     }
 
@@ -82,6 +90,7 @@ enum MapPreset: Equatable {
         // The arrival map's scale and turn, with home where the board puts her face at the door.
         case .door: return (Route.coordinate(at: Route.at1041), CGPoint(x: 97.3, y: 412.6), Route.home, CGPoint(x: 201, y: 470))
         case .homeB1, .homeB1Low, .homeB1Back: return b1Anchors
+        case .offRoute: return (Route.offWay, CGPoint(x: 76, y: 424), Route.home, CGPoint(x: 208.6, y: 302.5))
         }
     }
 }
@@ -108,6 +117,14 @@ protocol MapDriving: AnyObject {
     var haloRose: Bool { get }
     /// Home privacy on a viewer's map (18.4): an area, not her door.
     var homeArea: Bool { get }
+    /// N1: the bar she's at, under her pin.
+    var venueShown: Bool { get }
+    /// C1: quiet mode on the bus fades the route ahead to 35 %.
+    var routeQuiet: Bool { get }
+    /// C1, C2: the start framing raised above a taller sheet, in points.
+    var startLift: CGFloat { get }
+    /// C1b, MC1b: off her usual way, her pin is where she is, not on the route.
+    var walkerOverride: CLLocationCoordinate2D? { get }
     var showsBusStop: Bool { get }
     /// Who sits beside her face, in order.
     var circle: [String] { get }
@@ -136,13 +153,17 @@ extension MapDriving {
     var haloRose: Bool { false }
     /// Home privacy on a viewer's map (18.4): an approximate arrival area instead of her door.
     var homeArea: Bool { false }
+    var venueShown: Bool { false }
+    var routeQuiet: Bool { false }
+    var startLift: CGFloat { 0 }
+    var walkerOverride: CLLocationCoordinate2D? { nil }
 }
 
 
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
     var mapSignature: String {
-        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal)"
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal) \(venueShown) \(routeQuiet) \(startLift) \(Route.walk) \(walkerOverride != nil)"
     }
 }
 
@@ -201,6 +222,14 @@ struct MapStage: UIViewRepresentable {
         private let busStop = MKPointAnnotation()
         private let area = MKPointAnnotation()
         private let station = MKPointAnnotation()
+        private let venue = MKPointAnnotation()
+        private var kobans: [MKPointAnnotation] = []
+        /// The walk the map was built for; a new walk (a mode started from Home) rebuilds it.
+        private var walkShown: Walk = Route.walk
+        private var fittedLift: CGFloat = 0
+        private var lastOff = false
+        /// A draw asked for before the route's renderers exist starts as soon as they do.
+        private var pendingReveal = false
         /// Home's B1 look for the home pin and the place chips; a change remakes them.
         private var b1Style = false
         /// B1's start draws the route from her dot to her door.
@@ -266,6 +295,18 @@ struct MapStage: UIViewRepresentable {
             walker.title = model.isMomView ? "Mei" : "You"
             home.coordinate = Route.home
             station.coordinate = Route.tokyoStation; station.title = "Ebisu Sta."
+            venue.coordinate = Route.start; venue.title = "Dakota Bar"
+            kobans = Route.tokyoKobans.map { k in
+                let a = MKPointAnnotation(); a.coordinate = k.coordinate; a.title = k.behind ? "koban-behind" : "koban"; return a
+            }
+            walkShown = Route.walk
+            // Tokyo's map gets the same lavender wash.
+            let tokyoWash = MKPolygon(coordinates: [
+                .init(latitude: 35.68, longitude: 139.67), .init(latitude: 35.68, longitude: 139.75),
+                .init(latitude: 35.62, longitude: 139.75), .init(latitude: 35.62, longitude: 139.67),
+            ], count: 4)
+            tokyoWash.title = "wash"
+            map.addOverlay(tokyoWash, level: .aboveRoads)
             area.coordinate = ArrivalArea.center
             area.title = "Approximate arrival area"
             home.title = "Home"
@@ -336,6 +377,8 @@ struct MapStage: UIViewRepresentable {
             guard let map else { return }
             // B1's start (M2): the route ahead draws itself from her dot to her door in about
             // 600 ms on the sheet's spring, or crossfades in with Reduce Motion.
+            // A mode started from Home walks its own streets: the map rebuilds for them.
+            if Route.walk != walkShown { rebuildForWalk() }
             let routeOn = model.showsRoute
             if lastShowsRoute == false && routeOn && model.mapPreset.isB1 { drawRoute() }
             lastShowsRoute = routeOn
@@ -346,9 +389,11 @@ struct MapStage: UIViewRepresentable {
                 for o in map.overlays { (map.renderer(for: o) as? MKOverlayPathRenderer)?.setNeedsDisplay() }
                 rebuildLines(force: true)
             }
-            if model.progress != lastProgress {
+            let off = model.walkerOverride
+            if model.progress != lastProgress || (off != nil) != lastOff {
                 lastProgress = model.progress
-                walker.coordinate = Route.coordinate(at: model.progress)
+                lastOff = off != nil
+                walker.coordinate = off ?? Route.coordinate(at: model.progress)
                 // A chip she walks onto steps aside, and one she leaves comes back.
                 hideClippedChips()
             }
@@ -416,15 +461,26 @@ struct MapStage: UIViewRepresentable {
             let hasStation = map.annotations.contains { $0 === station }
             if wantStation && !hasStation { map.addAnnotation(station) }
             if !wantStation && hasStation { map.removeAnnotation(station) }
+            // Tokyo's other Safety Stations, on her own map while she walks.
+            let wantKobans = wantStation && !model.isMomView && !model.mapPreset.isB1
+            let hasKobans = kobans.first.map { k in map.annotations.contains { $0 === k } } ?? false
+            if wantKobans && !hasKobans { map.addAnnotations(kobans) }
+            if !wantKobans && hasKobans { map.removeAnnotations(kobans) }
+            // N1: the bar, under her pin.
+            let wantVenue = model.venueShown && !folded
+            let hasVenue = map.annotations.contains { $0 === venue }
+            if wantVenue && !hasVenue { map.addAnnotation(venue) }
+            if !wantVenue && hasVenue { map.removeAnnotation(venue) }
             let size = map.bounds.size
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
             // On the walking map her pin sits in the middle of the clear band between the top card
             // and the sheet; other framings keep the board's anchors.
             let clear = preset == .walking || preset == .walkingLate ? clearSpace : nil
-            if size.width > 10, preset != fittedPreset || size != fittedSize {
+            if size.width > 10, preset != fittedPreset || size != fittedSize || model.startLift != fittedLift {
                 let animate = fittedPreset != nil && fittedSize == size
                 fittedPreset = preset
                 fittedSize = size
+                fittedLift = model.startLift
                 fittedClear = clear
                 recentreWork?.cancel()
                 fit(preset, animated: animate)
@@ -453,6 +509,8 @@ struct MapStage: UIViewRepresentable {
             let anchors = preset.anchors
             let a = anchors.a, b = anchors.b
             var sA = anchors.sa, sB = anchors.sb
+            // C1, C2: the start framing rises with the taller sheet.
+            if preset == .start { sA.y -= model.startLift; sB.y -= model.startLift }
             let lift = shift(preset, fittedClear)
             appliedShift = lift
             sA.y += lift
@@ -569,13 +627,38 @@ struct MapStage: UIViewRepresentable {
 
         private var lastNoSignal = false
 
+        /// A mode started from Home walks its own streets (Night out on Broadway, Commute from the
+        /// W 74 St stop, Traveling in Tokyo): the route, the places, home and the pins move to them.
+        private func rebuildForWalk() {
+            guard let map else { return }
+            walkShown = Route.walk
+            reveal.stop()
+            map.removeOverlays(aheadOverlays + staticOverlays)
+            aheadOverlays = []; aheadRenderers = [:]; staticOverlays = []; lastStatic = ""
+            if placesShown { map.removeAnnotations(places); placesShown = false }
+            places = Route.places.map { p in
+                let a = MKPointAnnotation(); a.coordinate = p.coordinate; a.title = p.name; return a
+            }
+            home.coordinate = Route.home
+            startDot.coordinate = Route.start; doorDot.coordinate = Route.home
+            busStop.coordinate = Route.start; venue.coordinate = Route.start
+            area.coordinate = ArrivalArea.center
+            walker.coordinate = model.walkerOverride ?? Route.coordinate(at: model.progress)
+            lastProgress = model.progress
+            fittedPreset = nil
+            rebuildLines(force: true)
+        }
+
         private func drawRoute() {
             let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
             let renderers = Array(aheadRenderers.values)
+            guard !renderers.isEmpty else { pendingReveal = true; return }
+            pendingReveal = false
+            let full: CGFloat = model.routeQuiet ? 0.35 : 1
             if still {
                 for r in renderers { r.reveal = 1; r.alpha = 0; r.setNeedsDisplay() }
                 reveal.run(duration: 0.3, spring: false) { v in
-                    for r in renderers { r.alpha = CGFloat(v); r.setNeedsDisplay() }
+                    for r in renderers { r.alpha = CGFloat(v) * full; r.setNeedsDisplay() }
                 }
             } else {
                 for r in renderers { r.alpha = 1; r.reveal = 0; r.invalidatePath() }
@@ -600,6 +683,9 @@ struct MapStage: UIViewRepresentable {
             for (name, r) in aheadRenderers {
                 // The kit draws the route ahead as one solid line, the last stretch included.
                 let visible = on && name == "line"
+                // Quiet mode on the bus: the route ahead at 35 % (C1).
+                let alpha: CGFloat = model.routeQuiet ? 0.35 : 1
+                if name == "line" && r.alpha != alpha && !reveal.isRunning { r.alpha = alpha; r.setNeedsDisplay() }
                 if name == "line" && noSignal != lastNoSignal {
                     // No signal: the route ahead dashes 4/6 at 60 %.
                     let accent = UIColor(model.theme.midnight ? Ink.midAccent : Ink.periwinkle)
@@ -683,7 +769,12 @@ struct MapStage: UIViewRepresentable {
                 r.lineJoin = .round
                 aheadRenderers[name] = r
                 let on = model.showsRoute && !model.mapFolded
+                r.alpha = model.routeQuiet ? 0.35 : 1
                 r.set(from: model.progress, visible: on && name == "line")
+                if pendingReveal && aheadRenderers.count == 2 {
+                    r.reveal = 0
+                    DispatchQueue.main.async { [weak self] in self?.drawRoute() }
+                }
                 return r
             }
             let r = ScreenPolylineRenderer(polyline: l)
@@ -716,6 +807,19 @@ struct MapStage: UIViewRepresentable {
             if a === home && model.mapPreset.isB1 {
                 let v = Hosted(annotation: a, size: CGSize(width: 280, height: 280), label: model.homeLabel ?? "Home",
                                content: AnyView(B1HomeMarker(label: model.homeLabel ?? "Home", theme: model.theme)))
+                v.zPriority = .min
+                return v
+            }
+            if a === venue {
+                // Its card sits under her pin, centred 61 pt below it (N1).
+                let v = Hosted(annotation: a, size: CGSize(width: 260, height: 60), anchor: CGPoint(x: 0.5, y: -31.0 / 60),
+                               label: "Dakota Bar, you're here, open till 2 AM", content: AnyView(VenueChip()))
+                v.zPriority = .min
+                return v
+            }
+            if kobans.contains(where: { $0 === a }) {
+                let v = Hosted(annotation: a, size: CGSize(width: 28, height: 28), label: "Safety Station",
+                               content: AnyView(KobanMarker(behind: a.title == "koban-behind")))
                 v.zPriority = .min
                 return v
             }
@@ -903,8 +1007,11 @@ struct WalkerMarker: View {
     @ViewBuilder private func walkerBody(mom: Bool, idle: Bool, stages: [String: FaceStage], circle: [String],
                                          liaLeaving: Bool, still: Bool) -> some View {
         ZStack {
-            if model.haloMint || model.haloRose || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
-                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.56) : Ink.periwinkle.opacity(0.18))
+            // Each mode's halo: mint for Commute, rose for Night out, lilac in Tokyo.
+            let lilac = Route.walk == .tokyo && !mom
+            if model.haloMint || model.haloRose || lilac || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
+                let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.56)
+                    : (lilac ? Color(0x9B74C0, 0.42) : Ink.periwinkle.opacity(0.18)))
                 // Rose is wider: 136 pt at 56 % (16.1); the others are 112 pt.
                 let d: CGFloat = model.haloRose ? 136 : 112
                 Circle()
@@ -1110,7 +1217,8 @@ struct B1HomeMarker: View {
             VStack(spacing: 6) {
                 Circle().fill(.white).frame(width: 36, height: 36)
                     .overlay(Circle().fill(Ink.navy).frame(width: 32, height: 32))
-                    .overlay(Icon(name: .house, size: 18, color: .white, cut: Ink.navy, filled: true, lineWidth: 1.45))
+                    .overlay(Icon(name: Route.walk == .tokyo ? .suitcase : .house, size: 18, color: .white, cut: Ink.navy,
+                                  filled: true, lineWidth: 1.45))
                     .markerShadow()
                 // The porch light stays brightest at Midnight: home keeps its white label (B1 · 6).
                 Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
@@ -1190,6 +1298,8 @@ final class RouteReveal: NSObject {
         l.add(to: .main, forMode: .common)
         link = l
     }
+
+    var isRunning: Bool { link != nil }
 
     func stop() {
         link?.invalidate()

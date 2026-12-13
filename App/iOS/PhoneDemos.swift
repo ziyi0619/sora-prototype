@@ -172,8 +172,8 @@ enum PhoneDemos {
             at(13.0) { m.clearETANote() }
             at(13.8) { d.end() }
 
-        case "commute":
-            // Flow 10: the late-shift walk home from the bus stop on Central Park West at W 74th St, Mom
+        case "commute-10":
+            // Flow 10 (5.0, kept for before and after): the late-shift walk home from the bus stop on Central Park West at W 74th St, Mom
             // only, in Commute's mint. Every clock and ETA runs from 11:40 to 11:53.
             at(0) {
                 m.commute = true; m.circle = ["mom"]; m.pickedMom = true; m.pickedLia = false
@@ -226,6 +226,85 @@ enum PhoneDemos {
             at(16.9) { m.showHomeSafe() }
             shot(18.0, "10.4")
             at(19.8) { d.end() }
+
+        case "nightout":
+            // Night out (5.5): at the bar Lia is on standby (N1); Call me away rings like a real call
+            // (N2); heading home, Lia's face lands and check-ins come every 5 min (N3); a missed
+            // check-in vibrates, with a quiet nudge to Lia (N4); Home safe in rose (N5).
+            at(0) { m.nightOutAtBar() }
+            time(0, "10:40")
+            shot(1.4, "N1")
+            time(2.4, "10:52")
+            at(2.6) { m.showFakeCall(fromUser: false) }
+            shot(3.6, "N2")
+            at(4.8) { m.endFakeCall(fromUser: false) }
+            time(6.0, "11:08")
+            at(6.0) { m.nightOutHeadingHome(land: true) }
+            shot(7.6, "N3")
+            time(8.6, "11:13")
+            at(8.8) {
+                m.progress = Route.dating1114; m.eta = "6 min"; m.miles = "0.3 mi"
+                m.turnDistance = "200 ft"; m.turnStreet = "Left on W 84th St"
+                m.missCheckIn(at: "11:13")
+            }
+            at(9.4) { withAnimation(.easeOut(duration: 0.25)) { m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59") } }
+            time(10.6, "11:14")
+            at(10.8) { m.playSound() }
+            shot(11.6, "N4")
+            at(12.8) { m.imOK(fromUser: false) }
+            at(14.2) { m.clearETANote() }
+            time(14.6, "11:19")
+            at(14.6) {
+                m.stretchFrom = Route.dating1119
+                m.arrival = .oneMinute; m.progress = Route.dating1119
+                m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "200 ft"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
+                m.setCountdown(192)
+            }
+            time(16.3, "11:20")
+            at(16.0) { m.arriveAtDoor() }
+            at(16.2) { m.circleLetsGo() }
+            at(16.6) { m.foldIntoCard() }
+            at(16.9) { m.showHomeSafe() }
+            shot(18.4, "N5")
+            at(20.0) { d.end() }
+
+        case "travel":
+            // Traveling (5.5): in Tokyo, Lia can see her until she arrives; local help, the help phrase
+            // and Mom's break are in the sheet (T1). Show large (T2). If she holds for help, Lia gets the
+            // alert first and Police · Call 110 is right there (T4). Home safe at the hotel (T3).
+            at(0) {
+                m.travelWalking()
+                m.startPreset = false; m.progress = Route.tokyo912
+                m.landFaces()
+            }
+            time(0, "9:12")
+            shot(1.4, "T1")
+            time(2.4, "9:13")
+            at(2.6) { m.statusSecondLine = "It's 7:13 AM for her"; m.showPhrase(true, fromUser: false) }
+            shot(3.8, "T2")
+            at(5.0) { m.showPhrase(false, fromUser: false) }
+            at(6.0) {
+                m.statusSecondLine = nil
+                m.turnDistance = "380 m"
+                m.helpAt = "9:13"; m.helpRaised = true
+                withAnimation(Motion.sheet) { m.help = .sent }
+            }
+            shot(7.4, "T4")
+            at(8.6) { withAnimation(Motion.sheet) { m.help = .none } }
+            time(9.2, "9:19")
+            at(9.2) {
+                m.stretchFrom = 0.93
+                m.arrival = .oneMinute; m.progress = 0.93
+                m.eta = "1 min"; m.miles = "0.1 km"; m.turnDistance = "80 m"; m.turnStreet = "The hotel is on your left"; m.turnIsHome = true
+                m.setCountdown(192)
+            }
+            time(10.9, "9:20")
+            at(10.6) { m.arriveAtDoor() }
+            at(10.8) { m.circleLetsGo() }
+            at(11.2) { m.foldIntoCard() }
+            at(11.5) { m.showHomeSafe() }
+            shot(13.0, "T3")
+            at(14.6) { d.end() }
 
         case "report":
             // Flow 14: Home safe after a walk where she asked for help, then the report sheet.
@@ -575,6 +654,17 @@ enum PhoneDemos {
             shot(1.2, "18.4")
             at(3.0) { d.end() }
 
+        case "mom-offroute":
+            // MC1b: Mei left her usual way at 11:33. A calm card, not an alert: where she is now, her
+            // live pin, Call Mei and Send love. No Call 911.
+            at(0) {
+                m.screen = .watching; m.mapPreset = .offRoute; m.progress = Route.atStart
+                m.card = .offWay; m.locationStale = false; m.expectedHome = nil
+            }
+            time(0, "11:33")
+            shot(1.2, "MC1b")
+            at(3.0) { d.end() }
+
         case "mom-nosignal":
             // M10.3: on the late-shift walk Mei has no signal. Mom sees her last shared spot (11:46), the
             // route dashed to Mei's home, and no live minutes: "Expected home 11:53". Nothing animates.
@@ -623,6 +713,93 @@ enum PhoneDemos {
         default:
             at(0) { m.screen = .watching }
         }
+        return cues
+    }
+
+    // MARK: Commute (5.5), on both phones
+
+    /// C1 to C5: quiet mode on the bus; the branch where she leaves her usual way (C1b, and Mom's
+    /// MC1b); back online at W 74 St; on foot with Mom; Mom's phone when the signal drops (C4); and
+    /// Home safe in mint.
+    static func commuteModes(_ m: WalkModel, mom: MomModel, router: Router) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
+        at(0) {
+            router.screen = .walker
+            m.commuteOnBus()
+            m.startPreset = true
+        }
+        time(0, "11:31")
+        shot(1.4, "C1")
+        // The branch: at 11:33 she leaves her usual way. Quiet mode ends, Mom can see her now (C1b),
+        // and Mom's phone shows a calm card (MC1b).
+        time(2.4, "11:33")
+        at(2.6) {
+            m.commuteOffWay()
+            m.eta = "24 min"; m.homeAt = "Home at 11:57"; m.miles = "1.2 mi"; m.etaNote = nil
+        }
+        shot(4.0, "C1b")
+        at(5.0) {
+            mom.screen = .watching; mom.mapPreset = .offRoute; mom.progress = Route.atStart
+            mom.card = .offWay; mom.locationStale = false; mom.expectedHome = nil
+            router.screen = .watcher
+        }
+        shot(6.4, "MC1b")
+        // Back to the usual way: at W 74 St at 11:40 the bus had no signal for 6 min (C2).
+        at(7.4) { mom.card = .none; router.screen = .walker }
+        time(7.6, "11:40")
+        at(7.8) { m.commuteAtStop() }
+        shot(9.2, "C2")
+        time(10.4, "11:44")
+        at(10.6) { m.commuteOnFoot() }
+        shot(12.0, "C3")
+        // 11:47 on Mom's phone: Mei's location isn't updating; she's expected home at 11:53 (C4).
+        time(13.0, "11:47")
+        at(13.2) {
+            mom.screen = .watching; mom.mapPreset = .walking; mom.progress = Route.commute1146
+            mom.card = .none; mom.locationStale = true; mom.lastShared = "11:46"; mom.expectedHome = "11:53"
+            mom.eta = "6 min"; mom.homeAt = "Home at 11:53"; mom.miles = "0.4 mi"; mom.homeTime = "11:53 PM"
+            router.screen = .watcher
+        }
+        shot(14.6, "C4")
+        at(15.6) {
+            mom.locationStale = false; mom.expectedHome = nil
+            router.screen = .walker
+        }
+        time(15.8, "11:52")
+        at(15.8) {
+            m.stretchFrom = Route.commute1152
+            m.progress = Route.commute1152
+            m.arrival = .oneMinute; m.eta = "1 min"; m.miles = "0.1 mi"
+            m.turnDistance = "200 ft"; m.turnStreet = "Home is on your left"; m.turnIsHome = true
+        }
+        time(17.4, "11:53")
+        at(17.4) { m.arriveAtDoor() }
+        at(17.6) { m.circleLetsGo() }
+        at(18.0) { m.foldIntoCard() }
+        at(18.3) { m.showHomeSafe() }
+        shot(19.8, "C5")
+        at(21.4) { d.end() }
+        return cues
+    }
+
+    // MARK: New mode
+
+    /// New mode, from Home's + New mode.
+    static func newMode(_ m: WalkModel) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        at(0) { d.time("6:40") }
+        at(0.6) { m.showNewMode(true, fromUser: false) }
+        at(2.0) { d.shot("NM") }
+        at(3.4) { d.end() }
         return cues
     }
 
