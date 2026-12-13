@@ -99,6 +99,17 @@ final class WalkModel {
     /// She stopped the alert with her duress PIN: her phone shows a normal cancel (4.5d), while
     /// Mom and Lia's alert stays on (M4.5d). Nothing on her screen differs.
     var duress = false
+    /// 18.2: who can see her on this walk, from the docked card's status line.
+    var whoSheet = false
+    /// People who get her alerts but never her location (Ana on this walk).
+    var alertsOnly: [String] = ["ana"]
+    /// 18.3: Quick exit hid SORA behind a plain screen; reopening asks for Face ID.
+    var quickExit = false
+    var reopening = false
+    /// A safety screen opened from Who can see you: Duress PIN (17.3), See what happens, or Safety
+    /// reset (17.4, then 17.4b).
+    enum SafetyDetail: Equatable { case none, duress, preview, reset, resetPartly }
+    var safetyDetail: SafetyDetail = .none
     /// The prototype's PINs: one stops the alert, the other is her duress PIN.
     static let realPIN = "1234"
     static let duressPIN = "0000"
@@ -428,6 +439,76 @@ final class WalkModel {
         withAnimation(Motion.sheet) { help = .none; hold = .rest }
         Haptic.success()
         flashETANote("I'm OK sent to \(circleNames)")
+    }
+
+    // MARK: Who can see you (18.2 to 18.4)
+
+    func openWho(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.35)) { whoSheet = true }
+    }
+
+    func closeWho(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeIn(duration: 0.3)) { whoSheet = false }
+    }
+
+    /// Remove ends that person's access at once, even mid-walk; their row fades in 200 ms and the
+    /// docked card says so for 3 s. SORA doesn't notify them.
+    func removeFromWalk(_ who: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.2)) { circle.removeAll { $0 == who } }
+        flashStatus(.removed(who))
+    }
+
+    func removeAlertsOnly(_ who: String, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.2)) { alertsOnly.removeAll { $0 == who } }
+    }
+
+    /// Everyone stops seeing this walk at once. The walk carries on, and only she can see herself.
+    func stopSharingWithEveryone(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.2)) { circle = []; alertsOnly = [] }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.closeWho(fromUser: false) }
+    }
+
+    /// Quick exit: SORA hides at once behind a plain screen. No animation; sharing continues.
+    func quickExitNow(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { quickExit = true; whoSheet = false; safetyDetail = .none }
+    }
+
+    /// Reopening SORA after Quick exit asks for Face ID first.
+    func reopenAfterQuickExit(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        guard quickExit, !reopening else { return }
+        withAnimation(.easeOut(duration: 0.2)) { reopening = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            guard let self else { return }
+            Haptic.success()
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { self.quickExit = false; self.reopening = false }
+        }
+    }
+
+    func openSafety(_ d: SafetyDetail, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(d == .resetPartly ? .easeOut(duration: 0.2) : .easeOut(duration: 0.35)) { safetyDetail = d }
+    }
+
+    func closeSafety(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeIn(duration: 0.3)) { safetyDetail = .none }
+    }
+
+    /// Safety reset: everyone is removed, so this walk stops sharing too; nobody is told why.
+    func safetyReset(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.2)) { circle = []; alertsOnly = []; safetyDetail = .resetPartly }
     }
 
     // MARK: Her PIN (4.5) and the duress PIN (4.5d)

@@ -264,7 +264,7 @@ struct CircleScreen: View {
         case .card(let who) where who == "nia": NiaCard(model: model)
         case .card(let who): PersonCard(model: model, who: who)
         case .confirm(let who): RemoveConfirm(model: model, who: who)
-        case .explainer: SharingExplainer(model: model)
+        case .explainer: HowSharingWorksSheet { model.showExplainer(false) }
         case .none: EmptyView()
         }
     }
@@ -352,47 +352,13 @@ private struct CircleRow: View {
     }
 }
 
-/// The white sheet the cards and confirmations rise in.
-private struct CircleSheet<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Capsule().fill(Color(0x1B2A5E, 0.20)).frame(width: 36, height: 5)
-                .padding(.top, 10)
-                .accessibilityHidden(true)
-            content
-        }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 34)
-        .frame(width: 402)
-        .background(Corners(tl: 32, tr: 32, br: 55, bl: 55).fill(Color.white.opacity(0.97)))
-        .figmaShadow(Color(0x1B2A5E, 0.10), y: -8, blur: 32)
-        .accessibilityAddTraits(.isModal)
-    }
-}
-
-private struct CloseButton: View {
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Circle().fill(Color(0x112E63, 0.06)).frame(width: 30, height: 30)
-                .overlay(Icon(name: .xmark, size: 16, color: Ink.navy, lineWidth: 1.6))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable())
-        .accessibilityLabel("Close")
-    }
-}
-
 /// 11.2: Lia's card. Walks with you by default (for future walks), and Remove from circle.
 private struct PersonCard: View {
     var model: CircleModel
     var who: String
 
     var body: some View {
-        CircleSheet {
+        SoraSheet {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
                     Face(name: model.photo(who), size: 72, ring: 2.5).padding(.top, 18)
@@ -424,7 +390,7 @@ private struct PersonCard: View {
                     .padding(.top, 24)
                 }
                 .frame(maxWidth: .infinity)
-                CloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
+                SheetCloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
             }
         }
     }
@@ -444,7 +410,7 @@ private struct NiaCard: View {
     var model: CircleModel
 
     var body: some View {
-        CircleSheet {
+        SoraSheet {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
                     Face(name: "nia", size: 72, ring: 2.5).padding(.top, 18)
@@ -484,7 +450,7 @@ private struct NiaCard: View {
                     .padding(.top, 24)
                 }
                 .frame(maxWidth: .infinity)
-                CloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
+                SheetCloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
             }
         }
     }
@@ -496,7 +462,7 @@ private struct RemoveConfirm: View {
     var who: String
 
     var body: some View {
-        CircleSheet {
+        SoraSheet {
             VStack(spacing: 0) {
                 Face(name: model.photo(who), size: 56, ring: 2.5).padding(.top, 22)
                 Text("Remove \(model.name(who))?").textStyle(.title, Ink.navy)
@@ -519,37 +485,5 @@ private struct RemoveConfirm: View {
                     .padding(.top, 8)
             }
         }
-    }
-}
-
-/// 11.5: How sharing works, in five short lines.
-private struct SharingExplainer: View {
-    var model: CircleModel
-
-    var body: some View {
-        CircleSheet {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("How sharing works").textStyle(.title, Ink.navy).padding(.top, 22)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 16) {
-                    line(.lock, "Only you can start sharing.")
-                    line(.people, "Only the people you choose can follow your walk.")
-                    line(.shield, "No one can request your location in SORA.")
-                    line(.eyeoff, "Between walks, SORA doesn't share your location.")
-                    line(.house, "When you end the walk or reach your door, sharing ends, and your circle's map disappears.")
-                }
-                .padding(.top, 18)
-                PrimaryButton(title: "Done") { model.showExplainer(false) }
-                    .padding(.top, 28)
-            }
-        }
-    }
-
-    private func line(_ icon: IconName, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Icon(name: icon, size: 24, color: Ink.body, lineWidth: 1.6)
-            Text(text).textStyle(.body, Ink.body).fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

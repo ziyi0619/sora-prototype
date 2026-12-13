@@ -25,6 +25,11 @@ final class MomModel: MapDriving {
     /// M10.3: with no live minutes, the sheet says when she's expected home ("Expected home 11:53"),
     /// and the pill keeps "Mei is walking home" with the stale spot in its subtitle.
     var expectedHome: String?
+    /// 18.4: Home privacy is on. Mom sees an approximate arrival area, never the door, and the sheet
+    /// says roughly when Mei will be near home: "Near home around 11:53".
+    var homePrivacy = false
+    var nearHome: String?
+    var homeArea: Bool { homePrivacy }
     var pillTitle = "Mei · 13 min · home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
@@ -179,7 +184,7 @@ struct MomScreen: View {
                 StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName),
                            note: model.locationStale
                                ? (model.expectedHome != nil ? "Last shared at \(model.lastShared) · Location not updating" : "Last shared at \(model.lastShared)")
-                               : model.pillNote,
+                               : (model.homePrivacy ? "Home privacy is on" : model.pillNote),
                            titleOverride: model.locationStale && model.expectedHome == nil ? "Location not updating" : nil)
                 if model.card != .none {
                     alertCard.transition(.opacity)
@@ -204,11 +209,16 @@ struct MomScreen: View {
                 Spacer()
                 // Once an alert has reached her, or while her location isn't updating, the sheet holds
                 // only the calls: no minutes that could look live.
-                FloatingSheet(grabber: false, topPadding: 21, height: model.expectedHome != nil ? 134 : (quietSheet ? 96 : 182)) {
+                FloatingSheet(grabber: false, topPadding: 21,
+                              height: model.expectedHome != nil || model.nearHome != nil ? 134 : (quietSheet ? 96 : 182)) {
                     VStack(alignment: .leading, spacing: 0) {
                         if let expected = model.expectedHome {
                             // M10.3: no live minutes or distance, just when she's expected, and nothing animated.
                             Text("Expected home \(expected)").textStyle(.expectedHome, Ink.body)
+                                .padding(.bottom, 16)
+                        } else if let near = model.nearHome {
+                            // 18.4: with Home privacy on, roughly when she'll be near home, never her door.
+                            Text("Near home around \(near)").textStyle(.expectedHome, Ink.body)
                                 .padding(.bottom, 16)
                         } else if !quietSheet {
                             ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")

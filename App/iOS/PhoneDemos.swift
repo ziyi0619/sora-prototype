@@ -329,6 +329,19 @@ enum PhoneDemos {
             shot(4.0, "4.4")
             at(5.4) { d.end() }
 
+        case "who":
+            // Board 18: at 10:34 the docked card says who can see her (18.1); tapping that line opens
+            // Who can see you (18.2); Quick exit hides SORA behind a plain screen at once (18.3).
+            at(0) { walking1034(); m.words = .none }
+            time(0, "10:34")
+            shot(1.2, "18.1")
+            at(2.2) { m.openWho(fromUser: false) }
+            shot(3.2, "18.2")
+            at(4.4) { m.quickExitNow(fromUser: false) }
+            shot(5.0, "18.3")
+            at(6.2) { m.reopenAfterQuickExit(fromUser: false) }
+            at(7.8) { d.end() }
+
         case "circle-walk":
             // 11.4b: she takes Lia out during a walk. Lia's view ends at once.
             at(0) { walking1034(); m.words = .none }
@@ -518,6 +531,17 @@ enum PhoneDemos {
             at(1.8) { m.duressAlert() }
             shot(2.8, "M4.5d")
             at(4.4) { d.end() }
+
+        case "mom-privacy":
+            // 18.4: another night, Home privacy on. Mom sees an approximate arrival area, not the door.
+            at(0) {
+                m.screen = .watching; m.mapPreset = .walking; m.progress = Route.commute1146
+                m.homePrivacy = true; m.nearHome = "11:53"; m.card = .none
+                m.eta = "6 min"; m.homeAt = "Home at 11:53"; m.miles = "0.4 mi"; m.homeTime = "11:53 PM"
+            }
+            time(0, "11:47")
+            shot(1.2, "18.4")
+            at(3.0) { d.end() }
 
         case "mom-nosignal":
             // M10.3: on the late-shift walk Mei has no signal. Mom sees her last shared spot (11:46), the

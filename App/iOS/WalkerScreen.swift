@@ -174,6 +174,21 @@ struct WalkerScreen: View {
                     .zIndex(7)
             }
 
+            // 18.2 Who can see you, and the safety screens it opens (17.3, 17.4).
+            if model.whoSheet {
+                WhoCanSeeYouSheet(model: model)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(8)
+            }
+            if model.safetyDetail != .none {
+                safetyLayer.zIndex(9)
+            }
+            // 18.3 Quick exit: a plain screen, swapped in a single frame.
+            if model.quickExit {
+                QuickExitScreen(reopening: model.reopening) { model.reopenAfterQuickExit() }
+                    .zIndex(20)
+            }
+
             // Flow 14, over Home safe.
             if model.report != .none {
                 ReportSheet(model: model)
@@ -198,6 +213,31 @@ struct WalkerScreen: View {
         }
     }
 
+    @ViewBuilder private var safetyLayer: some View {
+        switch model.safetyDetail {
+        case .preview:
+            DuressPreview { model.openSafety(.duress) }.transition(.opacity)
+        case .duress, .reset, .resetPartly:
+            ZStack(alignment: .bottom) {
+                Color(0x1B2A5E, 0.30).ignoresSafeArea()
+                    .onTapGesture { model.closeSafety() }
+                    .accessibilityHidden(true)
+                if model.safetyDetail == .duress {
+                    DuressPINSheet(onSeeWhatHappens: { model.openSafety(.preview) }, onClose: { model.closeSafety() })
+                } else {
+                    SafetyResetSheet(partlyDone: model.safetyDetail == .resetPartly,
+                                     onCancel: { model.closeSafety() },
+                                     onReset: { model.safetyReset() },
+                                     onDone: { model.closeSafety() })
+                }
+            }
+            .ignoresSafeArea()
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        case .none:
+            EmptyView()
+        }
+    }
+
     // MARK: Walking
 
     private var atDoor: Bool { model.companionsLeft }
@@ -208,7 +248,8 @@ struct WalkerScreen: View {
         // and at her door it slides away.
         TurnStatusCard(distance: model.turnDistance, street: model.turnStreet, home: model.turnIsHome,
                        circle: model.circle, leaving: model.liaLeaving ? "lia" : nil, row: model.statusRow, theme: theme,
-                       sharingLine: model.dating ? "\(model.circleNames) walks with you" : nil)
+                       sharingLine: model.dating ? "\(model.circleNames) walks with you" : nil,
+                       onTapStatus: model.screen == .walking && !model.isHelp && !model.isMissed ? { model.openWho() } : nil)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { cardBottom = $0 }
         .padding(.horizontal, 16)
         .padding(.top, 56)

@@ -85,6 +85,8 @@ protocol MapDriving: AnyObject {
     var haloMint: Bool { get }
     /// Dating & Nights Out: a rose glow behind her face (16.3).
     var haloRose: Bool { get }
+    /// Home privacy on a viewer's map (18.4): an area, not her door.
+    var homeArea: Bool { get }
     var showsBusStop: Bool { get }
     /// Who sits beside her face, in order.
     var circle: [String] { get }
@@ -111,6 +113,8 @@ extension MapDriving {
     func faceLands(_ index: Int) {}
     var chipKeepOut: [CGRect] { [] }
     var haloRose: Bool { false }
+    /// Home privacy on a viewer's map (18.4): an approximate arrival area instead of her door.
+    var homeArea: Bool { false }
 }
 
 
@@ -174,6 +178,7 @@ struct MapStage: UIViewRepresentable {
         private let startDot = MKPointAnnotation()
         private let doorDot = MKPointAnnotation()
         private let busStop = MKPointAnnotation()
+        private let area = MKPointAnnotation()
 
         private var lines: [String: MKPolyline] = [:]
         private var renderers: [String: MKPolylineRenderer] = [:]
@@ -233,6 +238,8 @@ struct MapStage: UIViewRepresentable {
             walker.coordinate = Route.coordinate(at: model.progress)
             walker.title = model.isMomView ? "Mei" : "You"
             home.coordinate = Route.home
+            area.coordinate = ArrivalArea.center
+            area.title = "Approximate arrival area"
             home.title = "Home"
             places = Route.places.map { p in
                 let a = MKPointAnnotation(); a.coordinate = p.coordinate; a.title = p.name; return a
@@ -348,7 +355,12 @@ struct MapStage: UIViewRepresentable {
             }
             // At her door her own face marks home, so the house pin steps aside.
             let atDoor = model.lastStretch && model.progress >= 0.999
-            let wantHome = model.mapPreset != .homeCard && model.mapPreset != .homeC && !folded && !atDoor
+            // With Home privacy on, a viewer sees an area, not her door (18.4).
+            let wantArea = model.homeArea && !folded
+            let hasArea = map.annotations.contains { $0 === area }
+            if wantArea && !hasArea { map.addAnnotation(area) }
+            if !wantArea && hasArea { map.removeAnnotation(area) }
+            let wantHome = model.mapPreset != .homeCard && model.mapPreset != .homeC && !folded && !atDoor && !model.homeArea
             let hasHome = map.annotations.contains { $0 === home }
             if wantHome && !hasHome { map.addAnnotation(home) }
             if !wantHome && hasHome { map.removeAnnotation(home) }
@@ -643,6 +655,12 @@ struct MapStage: UIViewRepresentable {
             if a === home {
                 return Hosted(annotation: a, size: CGSize(width: 160, height: 40), anchor: CGPoint(x: 20 / 160, y: 0.5),
                               label: model.homeLabel ?? "Home", content: AnyView(HomeMarkerHost(model: model).padding(.leading, 2).frame(width: 160, height: 40, alignment: .leading)))
+            }
+            if a === area {
+                let v = Hosted(annotation: a, size: ArrivalArea.size, anchor: ArrivalArea.anchor,
+                               label: "Approximate arrival area", content: AnyView(ArrivalArea()))
+                v.zPriority = .min
+                return v
             }
             if a === callout13 || a === callout12 {
                 let busy = a === callout13

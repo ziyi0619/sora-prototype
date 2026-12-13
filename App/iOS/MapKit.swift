@@ -26,6 +26,8 @@ struct TurnStatusCard: View {
     var theme: Theme = .day
     /// Dating & Nights Out says who walks with her instead: "Lia walks with you" (16.1).
     var sharingLine: String? = nil
+    /// Tapping who can see her opens Who can see you (18.2); a chevron ends the line.
+    var onTapStatus: (() -> Void)? = nil
 
     private var night: Bool { theme.midnight }
 
@@ -86,13 +88,21 @@ struct TurnStatusCard: View {
                 line.id(primary + secondary).transition(.opacity)
             }
             Spacer(minLength: 0)
+            if onTapStatus != nil {
+                Icon(name: .chevron, size: 16, color: night ? Ink.midMeta : Ink.meta, lineWidth: 1.17)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .onTapGesture { onTapStatus?() }
         .animation(.easeOut(duration: 0.2), value: row)
         .animation(.easeOut(duration: 0.2), value: circle)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(primary). \(secondary)")
+        .accessibilityAddTraits(onTapStatus != nil ? .isButton : [])
+        .accessibilityHint(onTapStatus != nil ? "Opens Who can see you." : "")
     }
 
     private var faces: some View {
@@ -129,7 +139,10 @@ struct TurnStatusCard: View {
 
     private var primary: String {
         switch row {
-        case .sharing, .removed: return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
+        case .sharing, .removed:
+            // After Stop sharing with everyone, only she can see herself; the walk carries on.
+            if circle.isEmpty { return "Only you can see you" }
+            return sharingLine ?? "\(circle.map { name($0) }.joined(separator: " & ")) can see you"
         case .opened(let who): return "\(name(who)) opened your walk"
         case .noSignal: return "No signal"
         case .backOnline: return "Back online"
@@ -138,7 +151,7 @@ struct TurnStatusCard: View {
 
     private var secondary: String {
         switch row {
-        case .sharing, .opened: return "Until you're home"
+        case .sharing, .opened: return circle.isEmpty ? "Sharing stopped" : "Until you're home"
         case .noSignal(let t): return "Last shared at \(t)"
         case .backOnline: return "Sharing resumed"
         // 11.4b: someone she removed mid-walk loses access at once; the line says so for 3 s.
