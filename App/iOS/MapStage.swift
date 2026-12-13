@@ -1020,7 +1020,7 @@ struct MapStage: UIViewRepresentable {
                 v.zPriority = .min
                 return v
             }
-            if a === home, let walk = model as? WalkModel, walk.commute, walk.tools != .none {
+            if a === home, let walk = model as? WalkModel, walk.commute, walk.tools != WalkModel.Tools.none {
                 // The commute's home is a mint glass pill (C1 to C3). The house sits away from her route:
                 // leading on the bus and at the stop, trailing off the bus and on foot.
                 let leading = walk.tools == .commuteBus || walk.tools == .commuteStop
@@ -1045,7 +1045,7 @@ struct MapStage: UIViewRepresentable {
                               content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Fewer open places", selected: busy)))
             }
             if a === stopName {
-                let onWalk = (model as? WalkModel).map { $0.commute && $0.tools != .none } ?? false
+                let onWalk = (model as? WalkModel).map { $0.commute && $0.tools != WalkModel.Tools.none } ?? false
                 let v = Hosted(annotation: a, size: CGSize(width: onWalk ? 105 : 90, height: onWalk ? 34 : 26), label: "W 74 St",
                                content: onWalk ? AnyView(CommuteStopChip(name: "W 74 St", midnight: model.theme.midnight))
                                                : AnyView(StopNameChip(name: "W 74 St")))
