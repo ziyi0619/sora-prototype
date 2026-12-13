@@ -405,7 +405,7 @@ private struct ProtectPage: View {
         VStack(alignment: .leading, spacing: 16) {
             Button { model.push(.missedCheckIn) } label: {
                 HStack(spacing: 16) {
-                    CheckInRing(minutes: safety.checkInMinutes, midnight: midnight)
+                    ProtectCheckInRing(minutes: safety.checkInMinutes, midnight: midnight)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Check-ins").textStyle(.section, p.text)
                         Text("Every \(safety.checkInMinutes) minutes on a walk").textStyle(.cardLine, p.secondary)
@@ -606,7 +606,7 @@ struct HoldRings: View {
 }
 
 /// The check-in ring: a 64 pt track with the time in the middle.
-private struct CheckInRing: View {
+private struct ProtectCheckInRing: View {
     var minutes: Int
     var midnight: Bool
 
