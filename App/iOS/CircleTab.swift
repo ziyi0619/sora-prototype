@@ -267,7 +267,6 @@ private struct PlacesMap: View {
             }
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll, showsTraffic: false))
-        .annotationTitles(.hidden)
         .overlay(Color(0xEEF0F8, midnight ? 0 : 0.28).allowsHitTesting(false))
         .allowsHitTesting(false)
         .accessibilityElement()

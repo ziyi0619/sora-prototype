@@ -101,6 +101,9 @@ enum MapPreset: Equatable {
 /// What the map shows. Mei's phone and Mom's phone both drive it.
 @MainActor
 protocol MapDriving: AnyObject {
+    /// Tonight's mode, for the map's wash (Mom's map has none).
+    var soraMode: SoraMode { get }
+    var modeWash: UIColor? { get }
     var mapPreset: MapPreset { get }
     var progress: Double { get }
     var theme: Theme { get }
@@ -1563,4 +1566,9 @@ private extension TextStyle {
     static let homeLabelTitle = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
     static let homeLabelMinutes = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
     static let stopName = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
+}
+
+extension MapDriving {
+    var soraMode: SoraMode { .nightwalk }
+    var modeWash: UIColor? { nil }
 }

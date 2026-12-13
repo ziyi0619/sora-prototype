@@ -29,7 +29,6 @@ struct StreetLightScreen: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-                .annotationTitles(.hidden)
                 .onMapCameraChange(frequency: .continuous) { _ in
                     // The spot under the pin's tip decides the nearest corner.
                     if let spot = proxy.convert(Self.pinTip, from: .local) {
