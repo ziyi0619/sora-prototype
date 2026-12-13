@@ -172,3 +172,29 @@ struct SheetCover<Content: View>: View {
     t.disablesAnimations = true
     withTransaction(t, body)
 }
+
+/// A control inside a sheet or a card (kit Surface = In sheet): the kit's tint, its top sheen and a
+/// 1 pt rim, with no shadow and no backdrop blur. Floating controls keep full Liquid Glass.
+struct InSheetGlass<S: InsettableShape>: ViewModifier {
+    var shape: S
+    var fill: Color
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                ZStack {
+                    shape.fill(fill)
+                    shape.fill(LinearGradient(stops: [.init(color: Color.white.opacity(0.08), location: 0),
+                                                      .init(color: Color.white.opacity(0), location: 0.45)],
+                                              startPoint: .top, endPoint: .bottom))
+                    shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0.08)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
+            }
+            .contrastEdge(shape)
+    }
+}
+
+extension View {
+    func inSheetGlass<S: InsettableShape>(_ shape: S, fill: Color) -> some View { modifier(InSheetGlass(shape: shape, fill: fill)) }
+}

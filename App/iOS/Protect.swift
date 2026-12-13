@@ -191,6 +191,14 @@ final class ProtectModel {
     }
 }
 
+private extension TextStyle {
+    /// Practice under the disc: DM Sans SemiBold 17/24 in the link color.
+    static let practiceLink = TextStyle(manrope: false, weight: .semibold, size: 17, lineHeight: 24, tracking: 0, relativeTo: .body)
+    /// 19.5's Caller row: DM Sans Medium 17/24, and Lia in Regular.
+    static let callerRow = TextStyle(manrope: false, weight: .medium, size: 17, lineHeight: 24, tracking: 0, relativeTo: .body)
+    static let callerValue = TextStyle(manrope: false, size: 17, lineHeight: 24, tracking: 0, relativeTo: .body)
+}
+
 // MARK: - The tab
 
 struct ProtectTab: View {
@@ -311,9 +319,9 @@ private struct ProtectPage: View {
             // The page fades out above the floating tab bar.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                LinearGradient(stops: [.init(color: p.scrollEdge.opacity(0), location: 0), .init(color: p.scrollEdge.opacity(0.9), location: 0.12),
+                LinearGradient(stops: [.init(color: p.scrollEdge.opacity(0), location: 0), .init(color: p.scrollEdge, location: 0.19),
                                        .init(color: p.scrollEdge, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 100)
+                    .frame(height: 124)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -328,25 +336,17 @@ private struct ProtectPage: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
-            header
+            Text("Protect").textStyle(.tabTitle, p.text)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
             walksWithYou
             holdCard
             checkInsCard
+            missedCard
             tools
             numbers
             reports.id("reports")
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Text("Protect").textStyle(.tabTitle, p.text)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            QuietButton(title: "New York", height: 44, theme: p.theme) { notBuilt() }
-                .frame(width: 114)
-        }
-        .frame(minHeight: 44)
     }
 
     // Who walks with her tonight.
@@ -374,33 +374,44 @@ private struct ProtectPage: View {
         .accessibilityHint("Shows how sharing works.")
     }
 
-    // The big hold-to-help visual, with a practice run beside the real control.
+    // The big hold-to-help visual is the one target: she holds the disc. Practice sits under it.
     private var holdCard: some View {
         VStack(spacing: 16) {
             HoldRings(fraction: model.cardHold == .rest ? 0.675 : model.cardFraction, midnight: midnight, size: .card)
+                .contentShape(Circle())
+                .onLongPressGesture(minimumDuration: ProtectModel.holdDuration, maximumDistance: 12) {
+                } onPressingChanged: { pressing in
+                    pressing ? model.beginHold(practice: false) : model.endHold()
+                }
                 .frame(maxWidth: .infinity)
+                .accessibilityElement()
+                .accessibilityLabel("Hold for help")
+                .accessibilityHint("Touch and hold for 2 seconds to alert Mom & Lia.")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(named: "Send help") { model.beginHold(practice: false) }
             VStack(spacing: 4) {
                 Text("Hold for help").textStyle(.title.sized(22, 28), p.text)
                 Text("Hold 2 seconds to alert Mom & Lia").textStyle(.cardLine, p.secondary)
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            HStack(spacing: 12) {
-                QuietButton(title: "Practice", height: 54, theme: p.theme, hint: "A practice run. Nothing is sent.") {
-                    model.open(.practice)
-                }
-                .frame(width: 141)
-                HoldCapsule(state: model.cardHold, fraction: model.cardFraction, midnight: midnight,
-                            onPress: { pressing in pressing ? model.beginHold(practice: false) : model.endHold() })
-                    .frame(width: 161)
+            .accessibilityHidden(true)
+            Button { model.open(.practice) } label: {
+                Text("Practice").textStyle(.practiceLink, p.link)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(Pressable())
+            .accessibilityHint("A practice run. Nothing is sent.")
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
         .tabCard(midnight, radius: 28)
     }
 
-    // Check-ins, and what follows a missed one.
+    // Check-ins: the ring, how often, and the three choices.
     private var checkInsCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             Button { model.push(.missedCheckIn) } label: {
@@ -419,22 +430,28 @@ private struct ProtectPage: View {
             .accessibilityHint("Shows what happens if you miss a check-in.")
             BoardSegments(options: [(5, "5 min"), (10, "10 min"), (20, "20 min")], selection: $safety.checkInMinutes,
                           midnight: midnight) { model.takeOver() }
-            Button { model.push(.missedCheckIn) } label: {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("If you miss one").textStyle(.smallHeading, p.text)
-                    HStack(spacing: 0) {
-                        ladderStep(.bell, p.discBlue, p.link, "Alert", "At once")
-                        ladderStep(.sound, p.discBlue, p.link, "Sound", "1 min")
-                        ladderStep(.phone, p.discCoral, p.coralGlyph, "Call button", "2 min")
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows what happens if you miss a check-in.")
         }
         .padding(20)
         .tabCard(midnight)
+    }
+
+    // What follows a missed one, on its own card. It opens 19.4.
+    private var missedCard: some View {
+        Button { model.push(.missedCheckIn) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("If you miss one").textStyle(.smallHeading, p.text)
+                HStack(spacing: 0) {
+                    ladderStep(.bell, p.discBlue, p.link, "Alert", "At once")
+                    ladderStep(.sound, p.discBlue, p.link, "Sound", "1 min")
+                    ladderStep(.phone, p.discCoral, p.coralGlyph, "Call button", "2 min")
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .tabCard(midnight)
+        }
+        .buttonStyle(Pressable())
+        .accessibilityHint("Shows what happens if you miss a check-in.")
     }
 
     private func ladderStep(_ icon: IconName, _ fill: Color, _ ink: Color, _ title: String, _ when: String) -> some View {
@@ -568,10 +585,6 @@ private struct ProtectPage: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private func notBuilt() {
-        model.takeOver()
-        PrototypeNote.show()
-    }
 }
 
 // MARK: - The rings and the capsule
@@ -651,7 +664,7 @@ struct HoldCapsule: View {
                 .clipShape(Capsule())
                 .allowsHitTesting(false)
             }
-            .glassEffect(.regular.tint(midnight ? Ink.coral.opacity(0.88) : Color(0xFBE0E5, 0.92)).interactive(), in: Capsule())
+            .inSheetGlass(Capsule(), fill: midnight ? Ink.coral.opacity(0.88) : Color(0xFBE0E5, 0.92))
             .padding(2)
             .overlay {
                 if state == .rest {
@@ -744,7 +757,7 @@ struct PracticeHoldScreen: View {
 struct MissedCheckInScreen: View {
     var model: ProtectModel
     var midnight: Bool
-    private var safety = SafetySettings.shared
+    @Bindable private var safety = SafetySettings.shared
 
     init(model: ProtectModel, midnight: Bool) {
         self.model = model
@@ -755,10 +768,15 @@ struct MissedCheckInScreen: View {
 
     var body: some View {
         PushedPage(midnight: midnight, onBack: { model.pop() }) {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 Text("If you miss a check-in").textStyle(.pushedTitle, p.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Check in every").textStyle(.cardTitle, p.text)
+                    BoardSegments(options: [(5, "5 min"), (10, "10 min"), (20, "20 min")], selection: $safety.checkInMinutes,
+                                  midnight: midnight) { model.takeOver() }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Example check-in").textStyle(.cardTitle, p.text)
@@ -775,12 +793,15 @@ struct MissedCheckInScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .tabCard(midnight)
                 VStack(alignment: .leading, spacing: 0) {
+                    Text("After you miss a check-in").textStyle(.cardLineStrong, p.secondary)
+                        .padding(.bottom, 12)
                     step(.bell, Color(0x5972C3, midnight ? 0.24 : 0.14), p.link, "0:00", midnight ? Color(0xC9D2FF) : Color(0x4558BF),
-                         "Silent alert", "Mom & Lia get your live location", line: true)
+                         "Silent alert", "Mom & Lia get your live location", faces: ["mom", "lia"], line: true)
                     step(.sound, Color(0xF2C46B, 0.28), midnight ? Color(0xF2C46B) : Color(0x8A5A00), "1:00",
-                         midnight ? Color(0xF2C46B) : Color(0x8A5A00), "Your phone sounds", "Or vibrates on a night out", line: true)
+                         midnight ? Color(0xF2C46B) : Color(0x8A5A00), "A sound", "On your phone. In Night out, it vibrates.",
+                         faces: ["mei"], line: true)
                     step(.phone, Color(0xE0455F, midnight ? 0.24 : 0.14), p.coralGlyph, "2:00", midnight ? Color(0xFFB3C0) : Color(0xB22E44),
-                         "You can tap Call 911", "Mom & Lia get the button too", line: false)
+                         "Call 911 button", "You, Mom & Lia can tap it", faces: ["mei", "mom", "lia"], line: false)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -799,7 +820,7 @@ struct MissedCheckInScreen: View {
     }
 
     private func step(_ icon: IconName, _ fill: Color, _ ink: Color, _ time: String, _ timeInk: Color,
-                      _ title: String, _ detail: String, line: Bool) -> some View {
+                      _ title: String, _ detail: String, faces: [String], line: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 0) {
                 GlyphDisc(icon: icon, fill: fill, ink: ink)
@@ -814,7 +835,16 @@ struct MissedCheckInScreen: View {
                 }
                 Text(detail).textStyle(.cardLine, p.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Who gets this step: her own face for the sound, Mom & Lia for the alert, all three for 911.
+            ZStack(alignment: .leading) {
+                ForEach(Array(faces.enumerated()), id: \.offset) { i, who in
+                    Face(name: who, size: 21.5, ring: 1.25).offset(x: CGFloat(i) * 14)
+                }
+            }
+            .frame(width: CGFloat(24 + 14 * (faces.count - 1)), height: 24, alignment: .leading)
+            .padding(.top, 2)
+            .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -824,6 +854,8 @@ struct MissedCheckInScreen: View {
 /// 116 pt down, clear of the floating tab bar.
 struct PushedPage<Content: View>: View {
     var midnight: Bool
+    /// Where the content starts: 116 pt (19.4), 104 pt (19.5).
+    var top: CGFloat = 116
     var onBack: () -> Void
     @ViewBuilder var content: Content
 
@@ -833,7 +865,7 @@ struct PushedPage<Content: View>: View {
             ScrollView {
                 content
                     .padding(.horizontal, 24)
-                    .padding(.top, 116)
+                    .padding(.top, top)
                     .padding(.bottom, 120)
             }
             .scrollIndicators(.hidden)
@@ -860,13 +892,27 @@ struct CallMeAwayScreen: View {
     private var p: TabPalette { TabPalette(midnight: midnight) }
 
     var body: some View {
-        PushedPage(midnight: midnight, onBack: { model.pop() }) {
-            VStack(alignment: .leading, spacing: 20) {
+        PushedPage(midnight: midnight, top: 104, onBack: { model.pop() }) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Call me away").textStyle(.pushedTitle, p.text).accessibilityAddTraits(.isHeader)
                 Text("Pretend call preview").textStyle(.cardLineStrong, p.secondary)
                 callerPreview
                 Text("Lia isn't called.").textStyle(.cardLine, p.secondary)
                     .frame(maxWidth: .infinity)
+                Button { model.takeOver(); PrototypeNote.show() } label: {
+                    HStack(spacing: 12) {
+                        Text("Caller").textStyle(.callerRow, p.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Lia").textStyle(.callerValue, p.secondary)
+                        Icon(name: .chevron, size: 16, color: p.chevron, lineWidth: 1.17)
+                    }
+                    .padding(.leading, 16).padding(.trailing, 12)
+                    .frame(minHeight: 56)
+                    .tabCard(midnight)
+                }
+                .buttonStyle(Pressable())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Rings after").textStyle(.cardTitle, p.text)
                     BoardSegments(options: [(5, "5 s"), (30, "30 s"), (60, "1 min")], selection: $model.ringsAfter,
@@ -886,20 +932,20 @@ struct CallMeAwayScreen: View {
 
     private var callerPreview: some View {
         VStack(spacing: 8) {
-            Face(name: "lia", size: 64.7, ring: 3.65)
+            Face(name: "lia", size: 50.5, ring: 2.75)
             Text("Lia").font(.system(size: 28)).foregroundStyle(.white)
                 .frame(height: 34)
             Text("mobile").font(.system(size: 17)).foregroundStyle(Color.white.opacity(0.72))
                 .frame(height: 22)
             HStack(spacing: 96) {
-                Circle().fill(Color(0xEB4E3D)).frame(width: 64, height: 64)
-                    .overlay(Icon(name: .phone, size: 30, color: .white, lineWidth: 2).rotationEffect(.degrees(135)))
-                Circle().fill(Color(0x34C759)).frame(width: 64, height: 64)
+                Circle().fill(Color(0xEB4E3D)).frame(width: 56, height: 56)
+                    .overlay(Icon(name: .phone, size: 28, color: .white, lineWidth: 2).rotationEffect(.degrees(135)))
+                Circle().fill(Color(0x34C759)).frame(width: 56, height: 56)
                     .overlay(Icon(name: .phone, size: 28, color: .white, lineWidth: 2))
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, minHeight: 248)
+        .frame(maxWidth: .infinity, minHeight: 224)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous)
             .fill(LinearGradient(colors: [Color(0x2B2F4A), Color(0x121422)], startPoint: .top, endPoint: .bottom)))
         .accessibilityElement()

@@ -270,24 +270,26 @@ private struct SpotPin: View {
     }
 }
 
-/// The street light glyph drawn for flow 14 on the 24 pt grid: a post, its arm and the lamp,
-/// 1.75 pt outline with round caps and joins.
+/// The kit's street light glyph ("Icon / lamp", 20 pt grid): a post with its arm and the lamp,
+/// 1.6 pt outline with round caps and joins, drawn from the kit's own path.
 struct StreetLampGlyph: View {
     var color: Color
     var size: CGFloat = 20
 
     var body: some View {
-        let k = size / 24
+        let k = size / 20
         Path { p in
-            p.move(to: CGPoint(x: 6, y: 21)); p.addLine(to: CGPoint(x: 12, y: 21))
-            p.move(to: CGPoint(x: 9, y: 21)); p.addLine(to: CGPoint(x: 9, y: 7))
-            p.addQuadCurve(to: CGPoint(x: 12, y: 4), control: CGPoint(x: 9, y: 4))
-            p.addLine(to: CGPoint(x: 16, y: 4))
-            p.move(to: CGPoint(x: 14.5, y: 4)); p.addLine(to: CGPoint(x: 17.5, y: 4))
-            p.addLine(to: CGPoint(x: 19.5, y: 8)); p.addLine(to: CGPoint(x: 12.5, y: 8)); p.closeSubpath()
+            let o = CGPoint(x: 3.5417, y: 3.5417)
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: o.x + x, y: o.y + y) }
+            p.move(to: pt(2.0833, 12.9167)); p.addLine(to: pt(2.0833, 2.9167))
+            p.addCurve(to: pt(5.0, 0), control1: pt(2.0833, 1.3058), control2: pt(3.3892, 0))
+            p.addLine(to: pt(6.6667, 0))
+            p.move(to: pt(6.6667, 0)); p.addLine(to: pt(10.8333, 0)); p.addLine(to: pt(12.9167, 2.9167))
+            p.addLine(to: pt(4.5833, 2.9167)); p.addLine(to: pt(6.6667, 0)); p.closeSubpath()
+            p.move(to: pt(0, 12.9167)); p.addLine(to: pt(4.1667, 12.9167))
         }
         .applying(CGAffineTransform(scaleX: k, y: k))
-        .stroke(color, style: StrokeStyle(lineWidth: 1.75 * k, lineCap: .round, lineJoin: .round))
+        .stroke(color, style: StrokeStyle(lineWidth: 1.6 * k, lineCap: .round, lineJoin: .round))
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
