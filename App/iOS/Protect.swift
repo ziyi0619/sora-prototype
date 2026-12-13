@@ -222,8 +222,11 @@ struct ProtectTab: View {
 private struct ProtectStreetLight: View {
     var model: ProtectModel
     var body: some View {
-        // Flow 14's street light screens come in their own file.
-        Color.clear.onAppear { model.pop(fromUser: false); PrototypeNote.show() }
+        StreetLightScreen(onBack: { model.pop() }, onDone: {
+            model.pop(fromUser: false)
+            StreetLightToast.show()
+        })
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 
@@ -567,17 +570,6 @@ private struct ProtectPage: View {
     private func notBuilt() {
         model.takeOver()
         PrototypeNote.show()
-    }
-}
-
-/// The street lamp glyph (board icon "lamp"), drawn here rather than added to the shared icon set.
-struct StreetLampGlyph: View {
-    var color: Color
-    var body: some View {
-        Image(systemName: "lamp.floor")
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(color)
-            .accessibilityHidden(true)
     }
 }
 
