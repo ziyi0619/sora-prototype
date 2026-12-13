@@ -46,32 +46,27 @@ struct LoginScreen: View {
                     .padding(.top, 18)
                     .padding(.horizontal, 24)
                 Spacer(minLength: 24)
+                // Floating kit buttons: Sign in on light glass with a dark label, then the dark glass.
                 VStack(spacing: 12) {
                     Button(action: onSignIn) {
                         Text("Sign in")
-                            .textStyle(.button, midnight ? Color(0x141A3C) : Color(0x2E3A8C))
-                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .textStyle(.button, Ink.navy)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .glass(Capsule(), fill: Color(0xEEF0FB, 0.92), interactive: true)
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(Color.white.opacity(midnight ? 0.94 : 0.97)).interactive(), in: Capsule())
-                    .figmaShadow(Color(0x10183F, midnight ? 0.40 : 0.22), y: 10, blur: 26)
+                    .buttonStyle(KitPress())
                     Button { PrototypeNote.show() } label: {
                         Text("I don't have an account")
-                            .textStyle(.button, .white)
-                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .textStyle(.button, Color(0xF2F4FF))
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .glass(Capsule(), fill: Color(0x2A3354, 0.90), interactive: true)
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(Color(0x141A3C, midnight ? 0.55 : 0.24)).interactive(), in: Capsule())
-                    .overlay(
-                        Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)],
-                                                              startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                            .allowsHitTesting(false)
-                    )
+                    .buttonStyle(KitPress())
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 34)
+                .padding(.bottom, 38)
             }
             .frame(width: 402, height: 874)
         }

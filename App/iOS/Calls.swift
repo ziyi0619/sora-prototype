@@ -2,6 +2,11 @@ import SwiftUI
 
 // MARK: - Call me away, as iOS draws it (N2 and P7 on page 5.5)
 
+/// Her contact poster, full length ("lia-poster"), where the app has one; else her face photo.
+func posterName(_ face: String) -> String {
+    UIImage(named: face + "-poster") != nil ? face + "-poster" : face
+}
+
 /// N2: Lia calls, drawn as iOS draws an incoming call: her photo full bleed, "mobile" over her name,
 /// Remind Me and Message, then Decline and Accept. Lia isn't really calling.
 struct IncomingCallScreen: View {
@@ -14,7 +19,7 @@ struct IncomingCallScreen: View {
         ZStack(alignment: .top) {
             LinearGradient(stops: [.init(color: Color(0x9C4470), location: 0), .init(color: Color(0x4A1A3C), location: 0.55),
                                    .init(color: Color(0x1C0B19), location: 1)], startPoint: .top, endPoint: .bottom)
-            Image(face).resizable().scaledToFill()
+            Image(posterName(face)).resizable().scaledToFill()
                 .frame(width: 402, height: 874)
                 .clipped()
                 .accessibilityHidden(true)
@@ -95,7 +100,7 @@ struct InCallScreen: View {
         ZStack(alignment: .top) {
             LinearGradient(stops: [.init(color: Color(0x6A2A52), location: 0), .init(color: Color(0x2E1029), location: 0.6),
                                    .init(color: Color(0x160912), location: 1)], startPoint: .top, endPoint: .bottom)
-            Image(face).resizable().scaledToFill()
+            Image(posterName(face)).resizable().scaledToFill()
                 .frame(width: 402, height: 874)
                 .blur(radius: 20)
                 .clipped()

@@ -140,11 +140,12 @@ struct StreetLightScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
             HStack(alignment: .top, spacing: 8) {
-                CornerRing(halo: false).frame(width: 20, height: 20)
+                CornerRing(halo: false).frame(width: 20, height: 20).padding(.top, 21)
                 VStack(alignment: .leading, spacing: 2) {
+                    Text("Continue copies only this corner").textStyle(.spotLabel, Ink.meta)
                     Text(StreetCorners.all[nearest].name).textStyle(.rowTitle, Ink.navy)
                         .contentTransition(.opacity)
-                    Text("Continue copies it. Submit in 311.").textStyle(.metaTight, Ink.meta)
+                    Text("Paste it in 311 and say which light.").textStyle(.metaTight, Ink.meta)
                 }
                 Spacer(minLength: 0)
             }
@@ -189,6 +190,7 @@ struct StreetLightScreen: View {
 }
 
 private extension TextStyle {
+    static let spotLabel = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
     static let cardLineMedium = TextStyle(manrope: false, weight: .medium, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
     static let toastStrong = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
 }
@@ -247,7 +249,7 @@ private struct CornerRing: View {
                     .figmaShadow(Color(0x0B0D2E, 0.18), y: 2, blur: 6)
             }
             Circle().fill(.white).frame(width: halo ? 18 : 14, height: halo ? 18 : 14)
-                .overlay(Circle().strokeBorder(Ink.navy, lineWidth: halo ? 3.5 : 3))
+                .overlay(Circle().strokeBorder(Ink.navy, lineWidth: halo ? 4 : 3))
         }
         .accessibilityHidden(true)
     }
