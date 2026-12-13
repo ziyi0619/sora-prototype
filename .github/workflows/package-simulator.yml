@@ -1,0 +1,75 @@
+name: Package the iPhone app for Appetize
+
+# The iPhone app on its own, built for the iPhone Simulator so it can run in a browser on
+# Appetize. No watch app, no stills, no recording: just the app, zipped, as an artifact.
+on:
+  push:
+    branches: [ui-5.0]
+  workflow_dispatch:
+
+concurrency:
+  group: package-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      # A Release build for both Apple silicon and Intel simulators. Launched with no arguments,
+      # the app opens on Home, so a tester starts from the beginning.
+      - name: Build SORA for the iPhone Simulator (Release, universal)
+        run: |
+          mkdir -p out
+          xcodebuild -project SORA.xcodeproj -scheme SORA -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build \
+            > out/build-simulator.log 2>&1 \
+            || { grep -E "error: " out/build-simulator.log | sort -u | head -50; tail -20 out/build-simulator.log; exit 1; }
+          tail -3 out/build-simulator.log
+
+      # Sign to run locally (ad hoc), check that both architectures are in, then zip the .app the
+      # way Appetize expects, keeping its permissions.
+      - name: Sign, check and zip SORA.app
+        run: |
+          set -euo pipefail
+          cd build/dd/Build/Products/Release-iphonesimulator
+          for ext in SORA.app/PlugIns/*.appex; do codesign --force --sign - --timestamp=none "$ext"; done
+          codesign --force --sign - --timestamp=none SORA.app
+          codesign --verify --deep --strict SORA.app
+          archs=$(lipo -archs SORA.app/SORA)
+          echo "SORA.app architectures: $archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+          ditto -c -k --sequesterRsrc --keepParent SORA.app "$GITHUB_WORKSPACE/SORA-simulator.zip"
+          ls -la "$GITHUB_WORKSPACE/SORA-simulator.zip"
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SORA-simulator-app
+          path: SORA-simulator.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Upload the build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-simulator-log-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 7
