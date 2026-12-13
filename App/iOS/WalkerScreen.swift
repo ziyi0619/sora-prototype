@@ -289,7 +289,8 @@ struct WalkerScreen: View {
             }
             // New mode, from Home's + New mode.
             if model.newModeShown {
-                NewModeScreen { model.showNewMode(false) }
+                NewModeSheet(onClose: { model.showNewMode(false) },
+                             onSave: { PrototypeNote.show("Saved"); model.showNewMode(false, fromUser: false) })
                     .transition(.move(edge: .bottom))
                     .zIndex(15)
             }
