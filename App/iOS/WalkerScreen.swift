@@ -40,6 +40,8 @@ extension WalkModel: MapDriving {
     var walkerPhoto: String { "mei" }
     var venueShown: Bool { tools == .nightBar }
     var walkerOverride: CLLocationCoordinate2D? {
+        // Back on Home she's home: her dot sits beside the house (B1 · 7).
+        if screen == .pick && homeB1 && b1Back { return Route.home }
         switch tools {
         case .commuteBus: return Route.onBus
         case .commuteOff: return Route.offWay
@@ -90,6 +92,9 @@ struct WalkerScreen: View {
     /// The docked card's bottom edge and, at accessibility sizes, the sheet's top edge, as laid out.
     @State private var cardBottom: CGFloat = 173
     @State private var measuredSheetTop: CGFloat = 670
+    /// Home's header bottom (with Ana's strip) and sheet top, as laid out.
+    @State private var b1HeaderBottom: CGFloat = 208
+    @State private var b1SheetTop: CGFloat = 492
 
     /// From her door on, deep glass over the light map: only she can see herself now (1.2).
     private var glassUp: Bool { model.screen == .homeSafe || (model.arrival != .none && model.arrival != .oneMinute) }
@@ -181,10 +186,10 @@ struct WalkerScreen: View {
             if model.screen == .pick {
                 if model.homeB1 {
                     // M2: the offer fades, and the sheet goes down as the walk sheet comes up.
-                    HomeB1Overlay(model: model, part: .header)
+                    HomeB1Overlay(model: model, part: .header, onHeaderBottom: { b1HeaderBottom = $0 })
                         .transition(.opacity)
                         .zIndex(3)
-                    HomeB1Overlay(model: model, part: .sheet)
+                    HomeB1Overlay(model: model, part: .sheet, onSheetTop: { b1SheetTop = $0 })
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .zIndex(3)
                 } else {
@@ -353,6 +358,10 @@ struct WalkerScreen: View {
     /// when an edge would cover her. The sheet's edge is its target height, so a move starts once,
     /// with the sheet's spring; at accessibility sizes the sheet sizes itself, so its laid-out edge is used.
     private var clearSpace: ClosedRange<CGFloat>? {
+        // Home: between the header (with Ana's strip) and the sheet.
+        if model.screen == .pick && model.homeB1 {
+            return b1SheetTop > b1HeaderBottom + 40 ? b1HeaderBottom...b1SheetTop : nil
+        }
         guard model.chromeShown, model.screen == .walking else { return nil }
         let top = cardBottom
         let bottom = typeSize.isAccessibilitySize ? measuredSheetTop : 874 - 16 - sheetHeight

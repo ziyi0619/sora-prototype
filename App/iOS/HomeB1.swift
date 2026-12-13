@@ -81,6 +81,9 @@ struct HomeB1Overlay: View {
 
     @Bindable var model: WalkModel
     var part: Part
+    /// The header's bottom edge (with Ana's strip) and the sheet's top edge, for the map's clear band.
+    var onHeaderBottom: (CGFloat) -> Void = { _ in }
+    var onSheetTop: (CGFloat) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var style: TonightStyle { .of(model.tonight) }
@@ -160,6 +163,7 @@ struct HomeB1Overlay: View {
         }
         .padding(.horizontal, 24)
         .frame(width: 402, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { onHeaderBottom($0) }
     }
 
     private var offer: String {
@@ -246,6 +250,7 @@ struct HomeB1Overlay: View {
             }
         }
         .frame(width: 402)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { onSheetTop($0) }
         .background {
             let shape = Corners(tl: 32, tr: 32, br: 55, bl: 55)
             if midnight {

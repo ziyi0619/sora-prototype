@@ -238,6 +238,12 @@ struct MapStage: UIViewRepresentable {
         private var pendingReveal = false
         /// Home's B1 look for the home pin and the place chips; a change remakes them.
         private var b1Style = false
+        /// Home's label placement: which side of the house its label sits, which side of its place
+        /// each chip opens, and the chips with no room.
+        private var b1HomeSide: B1Side = .below
+        private var b1HomeKey = ""
+        private var b1ChipSide: [String: B1Side] = [:]
+        private var b1Hidden: Set<String> = []
         /// B1's start draws the route from her dot to her door.
         private let reveal = RouteReveal()
         private var lastShowsRoute: Bool?
@@ -264,6 +270,17 @@ struct MapStage: UIViewRepresentable {
         /// framing stays (no shift); otherwise her pin moves to the middle of the band.
         private func shift(_ preset: MapPreset, _ clear: ClosedRange<CGFloat>?) -> CGFloat {
             guard let clear else { return 0 }
+            // Home: the house and her dot stay at least 12 pt clear of the header (and Ana's strip)
+            // and of the sheet; the board's framing stays when they already are.
+            if preset.isB1 {
+                let a = preset.anchors
+                let dotY = preset == .homeB1Back ? a.sb.y + 8 : a.sa.y
+                let top = min(dotY - 20, a.sb.y - 22), bottom = max(dotY + 20, a.sb.y + 22)
+                let lo = clear.lowerBound + 12, hi = clear.upperBound - 12
+                if top >= lo && bottom <= hi { return 0 }
+                if bottom - top > hi - lo { return (lo + hi) / 2 - (top + bottom) / 2 }
+                return top < lo ? lo - top : hi - bottom
+            }
             let pinY = preset.anchors.sa.y
             let top = pinY - 45.3      // the faces' 28 pt stack, centred 31.3 pt above her pin
             let bottom = pinY + 24     // her 48 pt pin
@@ -335,6 +352,7 @@ struct MapStage: UIViewRepresentable {
         /// Hides any chip that would leave the map's edge, or sit under her pin and the faces beside it.
         func hideClippedChips() {
             guard let map else { return }
+            if model.mapPreset.isB1 { layoutB1Labels(); return }
             // Her 48 pt pin and the 28 pt faces stack above-left of it, with a little room.
             let her = map.convert(walker.coordinate, toPointTo: map)
             let marker = CGRect(x: her.x - 72, y: her.y - 52, width: 102, height: 82)
@@ -352,6 +370,93 @@ struct MapStage: UIViewRepresentable {
                 v.isHidden = !(inside && clear)
             }
         }
+        static func labelWidth(_ s: String) -> CGFloat {
+            let base = UIFont(name: "DMSans-SemiBold", size: 13) ?? .systemFont(ofSize: 13, weight: .semibold)
+            let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: base)
+            return ceil((s as NSString).size(withAttributes: [.font: font]).width)
+        }
+
+        /// Home (B1): the home label and the open places' chips never overlap one another, her dot,
+        /// the house, the header (with Ana's strip) or the sheet. The home label tries below, right,
+        /// left, then above; each chip opens right or left of its place. Of every way that fits, the
+        /// one that shows the most chips wins; a chip with no room steps aside.
+        private func layoutB1Labels() {
+            guard let map else { return }
+            let h = map.convert(home.coordinate, toPointTo: map)
+            var d = map.convert(walker.coordinate, toPointTo: map)
+            if model.mapPreset == .homeB1Back { d.x -= 40; d.y += 8 }
+            var fixed = [CGRect(x: h.x - 18, y: h.y - 18, width: 36, height: 36),
+                         CGRect(x: d.x - 16, y: d.y - 16, width: 32, height: 32)]
+            if let c = clearSpace {
+                fixed.append(CGRect(x: -2000, y: -2000, width: 5000, height: c.lowerBound + 2000))
+                fixed.append(CGRect(x: -2000, y: c.upperBound, width: 5000, height: 5000))
+            }
+            for a in [busStop, station] where map.annotations.contains(where: { $0 === a }) {
+                if let v = map.view(for: a) { fixed.append(map.convert(v.bounds, from: v)) }
+            }
+            let room = map.bounds.insetBy(dx: 6, dy: 6)
+            func fits(_ r: CGRect, _ taken: [CGRect]) -> Bool {
+                room.contains(r) && !taken.contains { $0.insetBy(dx: -3, dy: -3).intersects(r) }
+            }
+            let text = model.homeLabel ?? "Home"
+            let hw = Self.labelWidth(text) + 24
+            let homeOptions: [(B1Side, CGRect)] = [
+                (.below, CGRect(x: h.x - hw / 2, y: h.y + 24, width: hw, height: 28)),
+                (.right, CGRect(x: h.x + 24, y: h.y - 14, width: hw, height: 28)),
+                (.left, CGRect(x: h.x - 24 - hw, y: h.y - 14, width: hw, height: 28)),
+                (.above, CGRect(x: h.x - hw / 2, y: h.y - 52, width: hw, height: 28)),
+            ]
+            var usable = Array(homeOptions.enumerated().filter { fits($0.element.1, fixed) })
+            if usable.isEmpty { usable = [(offset: 0, element: homeOptions[0])] }
+            let chips: [(name: String, p: CGPoint, w: CGFloat)] = places.map { a in
+                let name = (a.title ?? nil) ?? ""
+                let label = Route.isHelpPoint(name) ? name : "\(name) · open"
+                return (name, map.convert(a.coordinate, toPointTo: map), Self.labelWidth(label) + 42)
+            }
+            func chipRect(_ i: Int, _ left: Bool) -> CGRect {
+                let c = chips[i]
+                return CGRect(x: left ? c.p.x + 14 - c.w : c.p.x - 14, y: c.p.y - 14, width: c.w, height: 28)
+            }
+            var best: (score: Int, home: B1Side, sides: [B1Side?]) = (Int.min, .below, Array(repeating: nil, count: chips.count))
+            for (k, option) in usable {
+                var sides = [B1Side?](repeating: nil, count: chips.count)
+                func place(_ i: Int, _ taken: [CGRect], _ shown: Int, _ lefts: Int) {
+                    if i == chips.count {
+                        let score = shown * 100 - k * 10 - lefts
+                        if score > best.score { best = (score, option.0, sides) }
+                        return
+                    }
+                    for left in [false, true] {
+                        let r = chipRect(i, left)
+                        if fits(r, taken) {
+                            sides[i] = left ? .left : .right
+                            place(i + 1, taken + [r], shown + 1, lefts + (left ? 1 : 0))
+                        }
+                    }
+                    sides[i] = nil
+                    place(i + 1, taken, shown, lefts)
+                }
+                place(0, fixed + [option.1], 0, 0)
+            }
+            b1HomeSide = best.home
+            let key = "\(text)|\(best.home)"
+            if key != b1HomeKey {
+                b1HomeKey = key
+                if map.annotations.contains(where: { $0 === home }) { map.removeAnnotation(home); map.addAnnotation(home) }
+            }
+            for (i, a) in places.enumerated() {
+                let name = chips[i].name
+                let side = best.sides[i]
+                if side == nil { b1Hidden.insert(name) } else { b1Hidden.remove(name) }
+                if let s = side, (b1ChipSide[name] ?? .right) != s {
+                    b1ChipSide[name] = s
+                    if placesShown { map.removeAnnotation(a); map.addAnnotation(a) }
+                } else if let v = map.view(for: a) {
+                    v.isHidden = side == nil
+                }
+            }
+        }
+
         /// Place chips fade in and out over 200 ms rather than popping.
         private func setPlaces(visible: Bool) {
             guard let map, visible != placesShown else { return }
@@ -481,7 +586,7 @@ struct MapStage: UIViewRepresentable {
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
             // On the walking map her pin sits in the middle of the clear band between the top card
             // and the sheet; other framings keep the board's anchors.
-            let clear = preset == .walking || preset == .walkingLate ? clearSpace : nil
+            let clear = preset == .walking || preset == .walkingLate || preset.isB1 ? clearSpace : nil
             if size.width > 10, preset != fittedPreset || size != fittedSize || model.startShift != fittedLift {
                 let animate = fittedPreset != nil && fittedSize == size
                 fittedPreset = preset
@@ -824,7 +929,7 @@ struct MapStage: UIViewRepresentable {
             }
             if a === home && model.mapPreset.isB1 {
                 let v = Hosted(annotation: a, size: CGSize(width: 280, height: 280), label: model.homeLabel ?? "Home",
-                               content: AnyView(B1HomeMarker(label: model.homeLabel ?? "Home", theme: model.theme)))
+                               content: AnyView(B1HomeMarker(label: model.homeLabel ?? "Home", theme: model.theme, side: b1HomeSide)))
                 v.zPriority = .min
                 return v
             }
@@ -880,10 +985,13 @@ struct MapStage: UIViewRepresentable {
             if model.mapPreset.isB1 {
                 // B1: only open places, each lit warm, the chip opening to the right of its place.
                 let label = Route.isHelpPoint(name) ? name : "\(name) · open"
-                return Hosted(annotation: a, size: CGSize(width: 240, height: 96), anchor: CGPoint(x: 48 / 240, y: 0.5),
-                              label: Route.isHelpPoint(name) ? name : "\(name), open now",
-                              content: AnyView(B1PlaceChip(label: label, store: Route.places.first { $0.name == name }?.store ?? false,
-                                                           theme: model.theme)))
+                let left = b1ChipSide[name] == .left
+                let v = Hosted(annotation: a, size: CGSize(width: 240, height: 96), anchor: CGPoint(x: (left ? 192 : 48) / 240, y: 0.5),
+                               label: Route.isHelpPoint(name) ? name : "\(name), open now",
+                               content: AnyView(B1PlaceChip(label: label, store: Route.places.first { $0.name == name }?.store ?? false,
+                                                            theme: model.theme, left: left)))
+                v.isHidden = b1Hidden.contains(name)
+                return v
             }
             if model.mapPreset == .arrival {
                 // The final approach runs near the left edge: chips open to the right of their place.
@@ -1014,6 +1122,7 @@ struct WalkerMarker: View {
                 .opacity(model.mapPreset.isB1 && dot ? 0 : 1)
             if model.mapPreset.isB1 {
                 B1Dot(midnight: model.theme.midnight)
+                    .offset(x: model.mapPreset == .homeB1Back ? -40 : 0, y: model.mapPreset == .homeB1Back ? 8 : 0)
                     .opacity(dot ? 1 : 0)
                     .scaleEffect(dot || still ? 1 : 0.7)
             }
@@ -1219,6 +1328,7 @@ struct B1Dot: View {
 struct B1HomeMarker: View {
     var label: String
     var theme: Theme = .day
+    var side: B1Side = .below
 
     var body: some View {
         let night = theme.midnight
@@ -1233,20 +1343,20 @@ struct B1HomeMarker: View {
                 .fill(RadialGradient(colors: [Color(0xFFF4E4, 0.95), Color(0xFFF1DC, 0)], center: .center, startRadius: 0, endRadius: 42))
                 .frame(width: 84, height: 84)
                 .offset(y: -6)
-            VStack(spacing: 6) {
-                Circle().fill(.white).frame(width: 36, height: 36)
-                    .overlay(Circle().fill(Ink.navy).frame(width: 32, height: 32))
-                    .overlay(Icon(name: Route.walk == .tokyo ? .suitcase : .house, size: 18, color: .white, cut: Ink.navy,
-                                  filled: true, lineWidth: 1.45))
-                    .markerShadow()
-                // The porch light stays brightest at Midnight: home keeps its white label (B1 · 6).
-                Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
-                    .background(Capsule().fill(Color.white.opacity(0.8)))
-                    .floatShadow()
-            }
-            .offset(y: 17)
+            Circle().fill(.white).frame(width: 36, height: 36)
+                .overlay(Circle().fill(Ink.navy).frame(width: 32, height: 32))
+                .overlay(Icon(name: Route.walk == .tokyo ? .suitcase : .house, size: 18, color: .white, cut: Ink.navy,
+                              filled: true, lineWidth: 1.45))
+                .markerShadow()
+            // The porch light stays brightest at Midnight: home keeps its white label (B1 · 6). The
+            // label sits 6 pt off the house, on whichever side the map has room for.
+            Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(Capsule().fill(Color.white.opacity(0.8)))
+                .floatShadow()
+                .padding(side.edge, 164)
+                .frame(width: 280, height: 280, alignment: side.alignment)
         }
         .frame(width: 280, height: 280)
         .accessibilityHidden(true)
@@ -1258,26 +1368,29 @@ struct B1PlaceChip: View {
     var label: String
     var store = false
     var theme: Theme = .day
+    /// The chip opens to the left of its place when the right has no room.
+    var left = false
 
     var body: some View {
         let night = theme.midnight
-        ZStack(alignment: .leading) {
+        let disc = Circle().fill(Color(0xFFC98A)).frame(width: 20, height: 20)
+            .overlay(Icon(name: store ? .store : .fork, size: 12, color: Color(0x5A3410), lineWidth: 1.3))
+        let text = Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+        ZStack(alignment: left ? .trailing : .leading) {
             Circle()
                 .fill(RadialGradient(colors: [Color(0xFFD9A8, night ? 0.35 : 0.50), Color(0xFFD9A8, 0)], center: .center,
                                      startRadius: 0, endRadius: 48))
                 .frame(width: 96, height: 96)
             HStack(spacing: 6) {
-                Circle().fill(Color(0xFFC98A)).frame(width: 20, height: 20)
-                    .overlay(Icon(name: store ? .store : .fork, size: 12, color: Color(0x5A3410), lineWidth: 1.3))
-                Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+                if left { text; disc } else { disc; text }
             }
-            .padding(.leading, 4).padding(.trailing, 12)
+            .padding(.leading, left ? 12 : 4).padding(.trailing, left ? 4 : 12)
             .frame(height: 28)
             .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
             .floatShadow()
-            .offset(x: 34)
+            .offset(x: left ? -34 : 34)
         }
-        .frame(width: 240, height: 96, alignment: .leading)
+        .frame(width: 240, height: 96, alignment: left ? .trailing : .leading)
         .accessibilityHidden(true)
     }
 }
@@ -1340,5 +1453,28 @@ final class RouteReveal: NSObject {
         let wd = w * (1 - zeta * zeta).squareRoot()
         let x = 1 - exp(-zeta * w * t) * (cos(wd * t) + zeta * w / wd * sin(wd * t))
         return min(1, max(0, x))
+    }
+}
+
+/// Where a label sits beside its marker on Home.
+enum B1Side: Equatable {
+    case below, right, left, above
+
+    var edge: Edge.Set {
+        switch self {
+        case .below: return .top
+        case .right: return .leading
+        case .left: return .trailing
+        case .above: return .bottom
+        }
+    }
+
+    var alignment: Alignment {
+        switch self {
+        case .below: return .top
+        case .right: return .leading
+        case .left: return .trailing
+        case .above: return .bottom
+        }
     }
 }
