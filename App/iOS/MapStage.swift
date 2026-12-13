@@ -689,7 +689,8 @@ struct MapStage: UIViewRepresentable {
                 let m = model.startShift
                 sA.x += m.x; sA.y += m.y; sB.x += m.x; sB.y += m.y
             }
-            let lift = shift(preset, fittedClear)
+            // C3 keeps her pin low, where its frame puts it, rather than in the middle of the clear band.
+            let lift = (model as? WalkModel).map { $0.commute && $0.tools == WalkModel.Tools.commuteFoot } == true ? 0 : shift(preset, fittedClear)
             appliedShift = lift
             sA.y += lift
             sB.y += lift
