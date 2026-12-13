@@ -35,6 +35,7 @@ struct Root: View {
     @State private var you = YouModel()
     @State private var login = LoginModel()
     @State private var protect = ProtectModel()
+    @State private var streetLight = StreetLightModel()
     @State private var started = false
     private let demo = Launch.demo
 
@@ -46,6 +47,9 @@ struct Root: View {
                     .simultaneousGesture(TapGesture().onEnded { mom.takeOver() })
             case .stage:
                 StageScreen(model: stage)
+            case .streetlight:
+                // The street light demo: Home safe, then 14.2, 14.5 and the 14.6 toast.
+                StreetLightDemoHost(model: streetLight)
             case .login:
                 // Sign in goes to Home.
                 LoginRoot(model: login) {
@@ -66,6 +70,8 @@ struct Root: View {
         }
         // "Not in this prototype yet", over every screen.
         .overlay(alignment: .top) { PrototypeNoteToast().ignoresSafeArea() }
+        // 14.6: the street light report's toast, from Protect or the report sheet.
+        .overlay { StreetLightToastHost() }
         .transition(.opacity)
         .animation(.easeOut(duration: 0.35), value: router.screen)
         // White status bar on the deep glass (Home, her door and Home safe, the fake call).
@@ -206,6 +212,9 @@ struct Root: View {
         case "protect":
             router.screen = .protect
             protect.director.run(PhoneDemos.protect(protect))
+        case "streetlight":
+            router.screen = .streetlight
+            streetLight.director.run(PhoneDemos.streetlight(streetLight))
         case "commute":
             walk.director.run(PhoneDemos.commuteModes(walk, mom: mom, router: router))
         case "newmode":

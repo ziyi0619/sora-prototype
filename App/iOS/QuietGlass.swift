@@ -489,6 +489,8 @@ struct LoveRising: View {
 /// Nothing is sent unless she chooses; "Something felt unsafe" goes no further in the prototype.
 struct ReportSheet: View {
     var model: WalkModel
+    /// A street light was out (14.5): the map slides in from the right, over the sheet.
+    @State private var streetLight = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -517,6 +519,16 @@ struct ReportSheet: View {
             .background(Corners(tl: 32, tr: 32, br: 55, bl: 55).fill(Color.white.opacity(0.97)))
             .figmaShadow(Color(0x1B2A5E, 0.10), y: -8, blur: 32)
             .accessibilityAddTraits(.isModal)
+            if streetLight {
+                StreetLightScreen(onBack: { withAnimation(.easeOut(duration: 0.3)) { streetLight = false } },
+                                  onDone: {
+                                      streetLight = false
+                                      model.closeReport(fromUser: false)
+                                      StreetLightToast.show()
+                                  })
+                    .transition(.move(edge: .trailing))
+                    .zIndex(2)
+            }
         }
         .ignoresSafeArea()
     }
@@ -538,6 +550,28 @@ struct ReportSheet: View {
                 row("Something felt unsafe", nil) { model.chooseReason("Something felt unsafe") }
             }
             .padding(.top, 18)
+            // One about her street: a street light that was out (14.5).
+            group {
+                Button {
+                    model.takeOver()
+                    withAnimation(.easeOut(duration: 0.3)) { streetLight = true }
+                } label: {
+                    HStack(spacing: 12) {
+                        Circle().fill(Color(0xE9EBF7)).frame(width: 32, height: 32)
+                            .overlay(StreetLampGlyph(color: Color(0x4558BF), size: 20))
+                        Text("A street light was out").textStyle(.reportChoice, Ink.navy)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Icon(name: .chevron, size: 16, color: Ink.meta, lineWidth: 1.17)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Pressable())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Opens a map to mark where the light was out.")
+            }
+            .padding(.top, 12)
             footer
         }
     }

@@ -279,6 +279,7 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival arrival "10:41"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
 # Flow 14: report what happened, after a walk where she asked for help; flow 16: Dating & Nights Out
 demo "$PHONE_UDID" "$PHONE_BUNDLE" report report "10:44"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" streetlight streetlight "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" nightout nightout "10:40"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" travel travel "9:12"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" newmode newmode "6:40"
