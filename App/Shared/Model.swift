@@ -144,7 +144,7 @@ final class WalkModel {
         progress = Route.atStart; words = .none; arrival = .none
         momFace = .away; liaFace = .away
         tools = .nightBar
-        dockedNote = DockedNote(face: "lia", title: "Lia is on standby", line: "You told her where you are and who you're with", width: 358)
+        dockedNote = DockedNote(face: "lia", title: "Lia is on standby", line: "", width: 358)
         checkInAt = "11:00"
         eta = "12 min"; homeAt = "Home at 11:20"; miles = "0.5 mi"
         walkMinutes = "12 min"; homeSafeTime = "11:20 PM"

@@ -268,6 +268,22 @@ enum PhoneDemos {
             shot(18.4, "N5")
             at(20.0) { d.end() }
 
+        case "nightout-midnight":
+            // D3: heading home with Lia, at Midnight.
+            at(0) { m.nightOutAtBar() }
+            time(0, "11:08")
+            at(0.2) { m.nightOutHeadingHome(land: true) }
+            shot(2.0, "D3")
+            at(3.2) { d.end() }
+
+        case "commute-midnight":
+            // D4: at W 74 St, back online, at Midnight.
+            at(0) { m.commuteOnBus(); m.startPreset = true }
+            time(0, "11:40")
+            at(0.2) { m.commuteAtStop() }
+            shot(2.0, "D4")
+            at(3.2) { d.end() }
+
         case "travel":
             // Traveling (5.5): in Tokyo, Lia can see her until she arrives; local help, the help phrase
             // and Mom's break are in the sheet (T1). Show large (T2). If she holds for help, Lia gets the

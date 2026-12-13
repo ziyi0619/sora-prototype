@@ -5,6 +5,7 @@ enum Launch {
     static var demo: String { UserDefaults.standard.string(forKey: "demo") ?? "" }
     static var midnight: Bool {
         UserDefaults.standard.string(forKey: "theme") == "midnight" || demo == "midnight" || demo == "home-midnight"
+            || demo == "nightout-midnight" || demo == "commute-midnight"
     }
     /// Wait for the recorder's go signal before the timeline starts.
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
@@ -13,7 +14,7 @@ enum Launch {
     /// Which walk a demo shows: Commute for flow 10 (and Mom's M10.3), Dating & Nights Out for flow 16.
     static var walk: Walk {
         switch demo {
-        case "commute", "commute-10", "mom-nosignal", "mom-privacy", "home-commute", "mom-offroute": return .commute
+        case "commute", "commute-10", "mom-nosignal", "mom-privacy", "home-commute", "mom-offroute", "commute-midnight": return .commute
         case "dating", "home-nightout", "nightout": return .dating
         case "home-traveling", "travel": return .tokyo
         default: return .nightwalk

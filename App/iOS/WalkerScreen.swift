@@ -363,6 +363,16 @@ struct WalkerScreen: View {
         .animation(.easeOut(duration: 0.3), value: atDoor)
         .animation(Motion.text, value: model.chromeShown)
 
+        if let pill = model.modePill, !atDoor && model.chromeShown && cardBottom > 0 {
+            ModePill(mode: model.soraMode, name: pill.name, timer: pill.timer, theme: theme)
+                .padding(.leading, 16)
+                .padding(.top, cardBottom + 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea()
+                .transition(.opacity)
+                .animation(.easeOut(duration: 0.3), value: cardBottom)
+        }
+
         if !atDoor && model.chromeShown && !model.startPreset && !typeSize.isAccessibilitySize {
             LocateButton(theme: theme)
                 .position(x: 338 + 24, y: sheetTop - 16 - 24)

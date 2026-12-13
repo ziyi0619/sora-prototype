@@ -281,6 +281,8 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" arrival-rm arrival-rm "10:41"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" report report "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" streetlight streetlight "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" nightout nightout "10:40"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" nightout-midnight nightout-midnight "11:08"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" commute-midnight commute-midnight "11:40"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" travel travel "9:12"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" newmode newmode "6:40"
 # Flows 9 to 11 (Sustainability)

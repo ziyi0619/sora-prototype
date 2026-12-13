@@ -74,19 +74,21 @@ struct TurnStatusCard: View {
         .animation(.easeInOut(duration: 0.2), value: note)
     }
 
-    /// One row: their face, a title and a line (70 pt).
+    /// One row: their face, a title and, when there is one, a line (68 pt, or 72 with the line).
     private func noteRow(_ note: WalkModel.DockedNote) -> some View {
         HStack(spacing: 12) {
-            Face(name: note.face, size: 32, ring: 2, shadow: false)
+            Face(name: note.face, size: 36, ring: 2, shadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.title).textStyle(.noteTitle, night ? Ink.midText : Ink.navy)
-                Text(note.line).textStyle(.pillSub, night ? Ink.midMeta : Color(0x5A6180))
-                    .fixedSize(horizontal: false, vertical: true)
+                if !note.line.isEmpty {
+                    Text(note.line).textStyle(.pillSub, night ? Ink.midMeta : Color(0x5A6180))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(minHeight: 70)
+        .padding(.horizontal, 16).padding(.vertical, note.line.isEmpty ? 16 : 14)
+        .frame(minHeight: note.line.isEmpty ? 68 : 72)
         .accessibilityElement(children: .combine)
     }
 

@@ -186,3 +186,33 @@ extension WalkModel {
         return .nightwalk
     }
 }
+
+extension WalkModel {
+    /// The mode pill under the docked card: the mode, and how long it has been on ("1:12", night out
+    /// since 9:28; "0:03", the bus at 11:28), or the trip's day in Tokyo. Nightwalk has none.
+    var modePill: (name: String, timer: String)? {
+        guard screen == .walking else { return nil }
+        func since(_ h: Int, _ m: Int) -> String {
+            let parts = clock.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { return "0:00" }
+            let mins = max(0, (parts[0] % 12) * 60 + parts[1] - ((h % 12) * 60 + m))
+            return "\(mins / 60):" + String(format: "%02d", mins % 60)
+        }
+        switch soraMode {
+        case .nightwalk: return nil
+        case .nightOut: return ("Night out", since(9, 28))
+        case .commute: return ("Commute", since(11, 28))
+        case .traveling: return ("Tokyo", "Day 2")
+        }
+    }
+
+    /// The map's wash in the mode's hue (10 %), under the lavender wash. Nightwalk has none.
+    var modeWash: UIColor? {
+        switch soraMode {
+        case .nightwalk: return nil
+        case .nightOut: return UIColor(red: 0xB4 / 255, green: 0x47 / 255, blue: 0x7F / 255, alpha: 0.10)
+        case .commute: return UIColor(red: 0x1F / 255, green: 0x8A / 255, blue: 0x6A / 255, alpha: 0.10)
+        case .traveling: return UIColor(red: 0x5B / 255, green: 0x3F / 255, blue: 0xB5 / 255, alpha: 0.10)
+        }
+    }
+}

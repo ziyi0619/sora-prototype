@@ -313,6 +313,13 @@ struct MapStage: UIViewRepresentable {
                 .init(latitude: 40.75, longitude: -73.94), .init(latitude: 40.75, longitude: -74.02),
             ], count: 4)
             wash.title = "wash"
+            // The mode's wash goes under the lavender one.
+            let modeWash = MKPolygon(coordinates: [
+                .init(latitude: 40.80, longitude: -74.02), .init(latitude: 40.80, longitude: -73.94),
+                .init(latitude: 40.75, longitude: -73.94), .init(latitude: 40.75, longitude: -74.02),
+            ], count: 4)
+            modeWash.title = "modewash"
+            map.addOverlay(modeWash, level: .aboveRoads)
             map.addOverlay(wash, level: .aboveRoads)
             // The museum block: MapKit draws it as a coloured 3D model even with buildings off.
             let museum = MKPolygon(coordinates: [
@@ -338,6 +345,12 @@ struct MapStage: UIViewRepresentable {
                 .init(latitude: 35.62, longitude: 139.75), .init(latitude: 35.62, longitude: 139.67),
             ], count: 4)
             tokyoWash.title = "wash"
+            let tokyoModeWash = MKPolygon(coordinates: [
+                .init(latitude: 35.68, longitude: 139.67), .init(latitude: 35.68, longitude: 139.75),
+                .init(latitude: 35.62, longitude: 139.75), .init(latitude: 35.62, longitude: 139.67),
+            ], count: 4)
+            tokyoModeWash.title = "modewash"
+            map.addOverlay(tokyoModeWash, level: .aboveRoads)
             map.addOverlay(tokyoWash, level: .aboveRoads)
             area.coordinate = ArrivalArea.center
             area.title = "Approximate arrival area"
@@ -495,6 +508,8 @@ struct MapStage: UIViewRepresentable {
         }
 
         /// Called whenever the model changes.
+        var lastWashMode: SoraMode?
+
         func sync() {
             guard let map else { return }
             // B1's start (M2): the route ahead draws itself from her dot to her door in about
@@ -504,6 +519,17 @@ struct MapStage: UIViewRepresentable {
             let routeOn = model.showsRoute
             if lastShowsRoute == false && routeOn && model.mapPreset.isB1 { drawRoute() }
             lastShowsRoute = routeOn
+            // The mode's wash follows the mode.
+            let washMode = model.soraMode
+            if lastWashMode != washMode {
+                lastWashMode = washMode
+                for o in map.overlays where (o as? MKPolygon)?.title == "modewash" {
+                    if let r = map.renderer(for: o) as? MKPolygonRenderer {
+                        r.fillColor = model.modeWash ?? .clear
+                        r.setNeedsDisplay()
+                    }
+                }
+            }
             let theme = model.theme
             if lastTheme != theme {
                 lastTheme = theme
@@ -878,6 +904,10 @@ struct MapStage: UIViewRepresentable {
             let night = model.theme.midnight
             if let poly = overlay as? MKPolygon {
                 let r = MKPolygonRenderer(polygon: poly)
+                if poly.title == "modewash" {
+                    r.fillColor = model.modeWash ?? .clear
+                    return r
+                }
                 if poly.title == "wash" {
                     r.fillColor = night ? UIColor(Ink.midGround).withAlphaComponent(0.18) : UIColor(red: 0xEE / 255, green: 0xF0 / 255, blue: 0xF8 / 255, alpha: 0.42)
                 } else {
