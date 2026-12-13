@@ -130,6 +130,11 @@ protocol MapDriving: AnyObject {
     var offWayLine: Bool { get }
     /// C1b, MC1b: off her usual way, her pin is where she is, not on the route.
     var walkerOverride: CLLocationCoordinate2D? { get }
+    /// C1, C1b, C2: the stop's name beside the bus pin, offset from the pin's centre.
+    var stopLabel: CGPoint? { get }
+    /// Where the bus pin sits from the stop: on it while she's away from the stop (C1, C1b), up and
+    /// to the right of her at the stop (C2). Nil keeps flow 10's placement beside her face.
+    var busPinOffset: CGPoint? { get }
     var showsBusStop: Bool { get }
     /// Who sits beside her face, in order.
     var circle: [String] { get }
@@ -163,13 +168,15 @@ extension MapDriving {
     var startShift: CGPoint { .zero }
     var offWayLine: Bool { false }
     var walkerOverride: CLLocationCoordinate2D? { nil }
+    var stopLabel: CGPoint? { nil }
+    var busPinOffset: CGPoint? { nil }
 }
 
 
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
     var mapSignature: String {
-        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal) \(venueShown) \(routeQuiet) \(startShift.x),\(startShift.y) \(Route.walk) \(walkerOverride.map { "\($0.latitude)" } ?? "")"
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal) \(venueShown) \(routeQuiet) \(startShift.x),\(startShift.y) \(Route.walk) \(walkerOverride.map { "\($0.latitude)" } ?? "") \(stopLabel.map { "\($0.x),\($0.y)" } ?? "") \(busPinOffset.map { "\($0.x),\($0.y)" } ?? "")"
     }
 }
 
@@ -229,6 +236,7 @@ struct MapStage: UIViewRepresentable {
         private let area = MKPointAnnotation()
         private let station = MKPointAnnotation()
         private let venue = MKPointAnnotation()
+        private let stopName = MKPointAnnotation()
         private var kobans: [MKPointAnnotation] = []
         /// The walk the map was built for; a new walk (a mode started from Home) rebuilds it.
         private var walkShown: Walk = Route.walk
@@ -319,6 +327,7 @@ struct MapStage: UIViewRepresentable {
             home.coordinate = Route.home
             station.coordinate = Route.tokyoStation; station.title = "Ebisu Sta."
             venue.coordinate = Route.start; venue.title = "Dakota Bar"
+            stopName.coordinate = Route.start; stopName.title = "W 74 St"
             kobans = Route.tokyoKobans.map { k in
                 let a = MKPointAnnotation(); a.coordinate = k.coordinate; a.title = k.behind ? "koban-behind" : "koban"; return a
             }
@@ -426,7 +435,7 @@ struct MapStage: UIViewRepresentable {
                         if score > best.score { best = (score, option.0, sides) }
                         return
                     }
-                    for left in [false, true] {
+                    for left in [false, true] where shown < 2 {
                         let r = chipRect(i, left)
                         if fits(r, taken) {
                             sides[i] = left ? .left : .right
@@ -537,10 +546,17 @@ struct MapStage: UIViewRepresentable {
             // On Home's small card the chips are drawn over the map where the board puts them.
             // Commute's walk sheet map shows only the two ways home (10.1).
             let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard && model.mapPreset != .homeC
-                && !(Route.walk == .commute && model.mapPreset == .pick)
+                && !(Route.walk == .commute && model.mapPreset == .pick) && !model.venueShown
             setPlaces(visible: wantPlaces)
-            if let pin = map.view(for: busStop) {
-                pin.centerOffset = model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35)
+            let pinOffset = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
+            if let pin = map.view(for: busStop) { pin.centerOffset = pinOffset }
+            // The stop's name beside its pin (C1, C1b, C2).
+            let wantStopName = wantBus && model.stopLabel != nil
+            let hasStopName = map.annotations.contains { $0 === stopName }
+            if wantStopName && !hasStopName { map.addAnnotation(stopName) }
+            if !wantStopName && hasStopName { map.removeAnnotation(stopName) }
+            if let v = map.view(for: stopName), let o = model.stopLabel {
+                v.centerOffset = CGPoint(x: pinOffset.x + o.x, y: pinOffset.y + o.y)
             }
             // At her door her own face marks home, so the house pin steps aside.
             let atDoor = model.lastStretch && model.progress >= 0.999
@@ -759,7 +775,7 @@ struct MapStage: UIViewRepresentable {
             }
             home.coordinate = Route.home
             startDot.coordinate = Route.start; doorDot.coordinate = Route.home
-            busStop.coordinate = Route.start; venue.coordinate = Route.start
+            busStop.coordinate = Route.start; venue.coordinate = Route.start; stopName.coordinate = Route.start
             area.coordinate = ArrivalArea.center
             walker.coordinate = model.walkerOverride ?? Route.coordinate(at: model.progress)
             lastProgress = model.progress
@@ -968,10 +984,18 @@ struct MapStage: UIViewRepresentable {
                 return Hosted(annotation: a, size: CGSize(width: 140, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
                               content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Fewer open places", selected: busy)))
             }
+            if a === stopName {
+                let v = Hosted(annotation: a, size: CGSize(width: 90, height: 26), label: "W 74 St",
+                               content: AnyView(StopNameChip(name: "W 74 St")))
+                let pin = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
+                let o = model.stopLabel ?? .zero
+                v.centerOffset = CGPoint(x: pin.x + o.x, y: pin.y + o.y)
+                return v
+            }
             if a === busStop {
                 let v = Hosted(annotation: a, size: CGSize(width: 40, height: 40), label: "Bus stop", content: AnyView(BusStopPin()))
-                // Beside her face, so nothing clips her ring (10.1, 10.2).
-                v.centerOffset = model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35)
+                // Beside her face, so nothing clips her ring (10.1, 10.2); the modes place it themselves.
+                v.centerOffset = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
                 return v
             }
             if a === startDot || a === doorDot {
@@ -1477,4 +1501,20 @@ enum B1Side: Equatable {
         case .above: return .bottom
         }
     }
+}
+
+/// A stop's name beside its bus pin: "W 74 St" (C1, C1b, C2).
+struct StopNameChip: View {
+    var name: String
+    var body: some View {
+        Text(name).textStyle(.stopName, Ink.navy).fixedSize()
+            .padding(.horizontal, 11).frame(height: 26)
+            .background(Capsule().fill(Color.white.opacity(0.9)))
+            .frame(width: 90, height: 26)
+            .accessibilityHidden(true)
+    }
+}
+
+private extension TextStyle {
+    static let stopName = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
 }

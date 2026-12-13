@@ -36,7 +36,7 @@ extension WalkModel: MapDriving {
     var haloMint: Bool { commute }
     var haloRose: Bool { dating }
     /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
-    var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
+    var showsBusStop: Bool { commute && ((screen == .pick && !homeB1) || startPreset) }
     var walkerPhoto: String { "mei" }
     var venueShown: Bool { tools == .nightBar }
     var walkerOverride: CLLocationCoordinate2D? {
@@ -49,6 +49,21 @@ extension WalkModel: MapDriving {
         }
     }
     var offWayLine: Bool { tools == .commuteOff }
+    var busPinOffset: CGPoint? {
+        switch tools {
+        case .commuteBus, .commuteOff: return .zero
+        case .commuteStop: return CGPoint(x: 51, y: -33)
+        default: return nil
+        }
+    }
+    /// The stop's name: left of the bus pin on the bus and off her way, above it at the stop (C2).
+    var stopLabel: CGPoint? {
+        switch tools {
+        case .commuteBus, .commuteOff: return CGPoint(x: -56, y: 1)
+        case .commuteStop: return CGPoint(x: 0, y: -36)
+        default: return nil
+        }
+    }
     /// Her usual way stays faint on the bus, and when she leaves it (C1, C1b).
     var routeQuiet: Bool { tools == .commuteBus || tools == .commuteOff }
     /// C1 on the bus (the stop up the screen, her pin below it), C1b off her way, C2 at the stop.
