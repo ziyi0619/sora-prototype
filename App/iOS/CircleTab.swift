@@ -69,18 +69,13 @@ private struct CirclePage: View {
             .scrollIndicators(.hidden)
             .ignoresSafeArea()
             .accessibilityHidden(model.sheet != .none)
-            // The page fades out above the floating tab bar.
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                LinearGradient(stops: [.init(color: p.scrollEdge.opacity(0), location: 0), .init(color: p.scrollEdge.opacity(0.9), location: 0.12),
-                                       .init(color: p.scrollEdge, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 100)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            // The status bar band, with Add in person floating at the top right.
+            // The status bar band (#FAF7FF at 72 % over a 20 pt blur), with Add in person floating at the
+            // top right. 11.7 has no fade above the tab bar.
             ZStack(alignment: .topTrailing) {
-                p.topBar.frame(height: 54).frame(maxWidth: .infinity).accessibilityHidden(true)
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay(midnight ? p.topBar : Color(0xFAF7FF, 0.72))
+                    .frame(height: 54).frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
                 QuietButton(title: "Add in person", height: 44, theme: p.theme,
                             hint: "Adds someone when you're together, face to face.") { model.takeOver(); PrototypeNote.show() }
                     .frame(width: 150)
@@ -88,8 +83,8 @@ private struct CirclePage: View {
                     .padding(.top, 56)
             }
             if let note = model.toast {
-                ToastView(toast: .init(text: note))
-                    .position(x: 201, y: 750)
+                CircleToast(text: note)
+                    .position(x: 201, y: 752)
                     .transition(.opacity)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -178,10 +173,10 @@ private struct CirclePage: View {
         Button { model.seeAll() } label: {
             HStack(spacing: 12) {
                 ZStack(alignment: .leading) {
+                    // 32 pt faces with complete rings, 22 pt apart; each sits over the one before, as drawn.
                     ForEach(Array(["lia", "mom", "dad", "nia"].enumerated()), id: \.offset) { i, face in
-                        Face(name: face, size: 32, ring: 2, shadow: false)
+                        Face(name: face, size: 28.7, ring: 1.65)
                             .offset(x: CGFloat(i) * 22)
-                            .zIndex(Double(4 - i))
                     }
                 }
                 .frame(width: 98, height: 32, alignment: .leading)
