@@ -289,7 +289,7 @@ struct TurnCard: View {
                     .minimumScaleFactor(0.85)
                     .frame(width: spec.frame.width - 2 * spec.lead.x, alignment: .leading)
                     .offset(x: spec.lead.x, y: spec.lead.y)
-                street(turn.street, y: spec.street.y)
+                street(turn.street, y: spec.street.y + streetLift(turn))
             }
         } else {
             // D15: no arrow and no tap until her spot is sure again.
@@ -309,6 +309,15 @@ struct TurnCard: View {
                 .frame(width: min(150 * k, spec.frame.width - 28 * k), alignment: .leading)
                 .offset(x: 14.49 * k, y: 70.28 * k)
         }
+    }
+
+    /// Where the board sets the street a little higher (on the cards with the mode header): left
+    /// turns 3.8 pt (D18, D19, D21: y 75.6 against 79.4), "next corner" in Tokyo 1 pt (D22, D23).
+    private func streetLift(_ turn: WatchTurn) -> CGFloat {
+        guard spec.mode != nil else { return 0 }
+        if turn.kind == .left { return -3.8 * k }
+        if turn.metric { return -1 * k }
+        return 0
     }
 
     private func arrow(_ turn: WatchTurn) -> some View {
