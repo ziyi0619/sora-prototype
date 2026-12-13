@@ -585,6 +585,8 @@ struct MapStage: UIViewRepresentable {
             // Commute's walk sheet map shows only the two ways home (10.1).
             let wantPlaces = !folded && !doorNow && !model.isMomView && model.mapPreset != .homeCard && model.mapPreset != .homeC
                 && !(Route.walk == .commute && model.mapPreset == .pick) && !model.venueShown
+                // The commute's own screens (C1 to C3) show no open places, as their frames don't.
+                && !commuteMap
             setPlaces(visible: wantPlaces)
             let pinOffset = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
             if let pin = map.view(for: busStop) { pin.centerOffset = pinOffset }
