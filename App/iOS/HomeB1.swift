@@ -203,6 +203,17 @@ struct HomeB1Overlay: View {
             }
         }
         .scrollPosition($position)
+        // Pulled up (B1 9), tonight's sky runs on under the sheet in place of the map.
+        .background(alignment: .top) {
+            LinearGradient(colors: [style.skyMid.opacity(0.90), midnight ? Color(0x0D1220) : Color(0x6A78C4)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(width: 402, height: 674)
+                .offset(y: 200)
+                .opacity(pulledUp ? 1 : 0)
+                .animation(.easeInOut(duration: 0.3), value: pulledUp)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             scrolled = y
         }
@@ -303,6 +314,7 @@ struct HomeB1Overlay: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.kitSurface, .inSheet)
         .background {
             let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
             ZStack {
@@ -437,11 +449,11 @@ struct HomeB1Overlay: View {
             Text("Recent walks").textStyle(.b1Section, text).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 walkRow(icon: .moon, disc: Color(0xECEFFF), ink: Color(0x4D61B4), title: "Home safe",
-                        when: "Last night at 11:42 PM", faces: ["mom", "lia"])
+                        when: "Last night, with Mom & Lia", faces: ["mom", "lia"])
                 Rectangle().fill(midnight ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.07)).frame(height: 1)
                     .padding(.leading, 64)
-                walkRow(icon: .train, disc: Color(0xE4F5EF), ink: Color(0x1F7A6B), title: "Arrived",
-                        when: "Today at 8:15 AM", faces: ["mom"])
+                walkRow(icon: .train, disc: Color(0xE4F5EF), ink: Color(0x1F7A6B), title: "Commute",
+                        when: "This morning, with Mom", faces: ["mom"])
             }
             .padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(cardFill))
@@ -517,6 +529,7 @@ struct ChooseTonightSheet: View {
         }
         .padding(.horizontal, 8)
         .frame(width: 370, height: 800)
+        .environment(\.kitSurface, .inSheet)
         .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.white))
         .figmaShadow(Color(0x0B0D2E, 0.18), y: 6, blur: 18)
         .accessibilityAddTraits(.isModal)

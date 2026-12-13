@@ -58,8 +58,8 @@ enum GlassMode: Equatable {
         }
     }
 
-    /// Send love back: solid on Nightwalk and Midnight, glass at 70 % in the other modes.
-    var primaryIsGlass: Bool { self == .dating || self == .commute || self == .traveling }
+    /// Send love back: light Liquid Glass at 70 % in the mode's hue, a floating control.
+    var primaryIsGlass: Bool { true }
 
     var name: String {
         switch self {
@@ -663,7 +663,7 @@ struct ReportSheet: View {
             group {
                 row("Your NYPD precinct", "Police, not urgent") { model.chooseService("Your NYPD precinct", site: "nyc.gov/nypd") }
                 hairline
-                row("NYC 311", "Non-emergency city line") { model.chooseService("NYC 311", site: "portal.311.nyc.gov") }
+                row("NYC 311", "City services, like street lights and noise") { model.chooseService("NYC 311", site: "portal.311.nyc.gov") }
                 if reason == "Harassment" {
                     hairline
                     row("Stop AAPI Hate", "Anti-Asian hate, victim or witness") { model.chooseService("Stop AAPI Hate", site: "stopaapihate.org") }

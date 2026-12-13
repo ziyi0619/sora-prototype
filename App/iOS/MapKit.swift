@@ -113,8 +113,9 @@ struct TurnStatusCard: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.leading, 11).padding(.trailing, 20).padding(.vertical, 11)
-        .frame(minHeight: 70)
+        // The turn row is 72 tall: with the hairline and the 44 pt status row the card is 119.
+        .padding(.leading, 12).padding(.trailing, 20).padding(.vertical, 12)
+        .frame(minHeight: 72)
         .accessibilityElement(children: .combine)
     }
 

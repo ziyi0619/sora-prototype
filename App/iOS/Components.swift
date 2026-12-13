@@ -370,6 +370,8 @@ struct FloatingSheet<Content: View>: View {
                 .padding(.horizontal, 21)
                 .padding(.top, grabber ? topPadding - 13 : topPadding)
                 .padding(.bottom, 21)
+                // Controls in the sheet: tint, sheen and rim, no shadow or blur.
+                .environment(\.kitSurface, .inSheet)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height, alignment: .top)

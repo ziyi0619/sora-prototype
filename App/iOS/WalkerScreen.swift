@@ -491,7 +491,7 @@ struct WalkerScreen: View {
             }
             // Same frame, different tools: End night, End trip or End walk on the left, Hold for help in its slot.
             SheetActions(model: model, theme: theme) { stacked in
-                QuietButton(title: model.endLabel, height: stacked ? 64 : 56, theme: theme,
+                QuietButton(title: model.endLabel, height: stacked ? 64 : 52, theme: theme,
                             hint: "Asks first. Ending stops sharing with your circle.") { model.askEndWalk() }
             }
             .padding(.top, 16)

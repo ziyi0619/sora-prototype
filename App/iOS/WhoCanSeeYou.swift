@@ -30,6 +30,7 @@ struct SoraSheet<Content: View>: View {
                 .padding(.top, 10)
                 .accessibilityHidden(true)
             content
+                .environment(\.kitSurface, .inSheet)
         }
         .padding(.horizontal, sides)
         .padding(.bottom, 34)
@@ -291,14 +292,9 @@ struct WhoCanSeeYouSheet: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            Button(action: remove) {
-                Text("Remove").textStyle(.sheetAction, Ink.coralInk)
-                    .padding(.horizontal, 10)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(Pressable())
-            .accessibilityLabel("Remove \(name(who))")
+            QuietButton(title: "Remove", height: 44, destructive: true, action: remove)
+                .frame(width: 100)
+                .accessibilityLabel("Remove \(name(who))")
             .accessibilityHint("Their access ends at once. SORA won't notify them.")
         }
         .padding(.leading, 12).padding(.trailing, 8)

@@ -104,6 +104,8 @@ struct KitIconButton: View {
             }
             .frame(width: 44, height: 44)
             .glass(Circle(), fill: Kit.float(midnight: theme.midnight), interactive: true)
+            // Icon buttons keep full glass wherever they sit.
+            .environment(\.kitSurface, .floating)
             .contentShape(Circle())
         }
         .buttonStyle(KitPress())

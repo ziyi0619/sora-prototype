@@ -210,6 +210,19 @@ extension View {
 /// How floating chrome is made. `.liquid`, the default, is Apple's Liquid Glass tinted from the
 /// kit; `.board` follows the older Figma recipe (white over a 20 pt blur with an edge light), kept
 /// for comparisons (launch with `-glass board`).
+/// Where a kit control sits (the kit's Surface property). In a sheet or a card, controls have no
+/// shadow or backdrop blur: tint, sheen and rim only. Floating controls keep full Liquid Glass.
+enum KitSurface { case floating, inSheet }
+
+private struct KitSurfaceKey: EnvironmentKey { static let defaultValue = KitSurface.floating }
+
+extension EnvironmentValues {
+    var kitSurface: KitSurface {
+        get { self[KitSurfaceKey.self] }
+        set { self[KitSurfaceKey.self] = newValue }
+    }
+}
+
 enum GlassKind {
     case board, liquid
     static var current: GlassKind { UserDefaults.standard.string(forKey: "glass") == "board" ? .board : .liquid }
@@ -254,6 +267,7 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
     var interactive = false
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.kitSurface) private var surface
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
 
@@ -283,9 +297,20 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
                         }
                     }
             case .liquid:
-                // Liquid Glass draws its own rim light and lift, so no edge or shadow is added.
-                content
-                    .glassEffect(interactive ? Glass.regular.tint(fill).interactive() : Glass.regular.tint(fill), in: shape)
+                if interactive && surface == .inSheet {
+                    // A control in a sheet or card: the tint, a top sheen and the rim, nothing behind.
+                    content
+                        .background(shape.fill(fill))
+                        .overlay(shape.fill(LinearGradient(stops: [.init(color: Color.white.opacity(0.08), location: 0),
+                                                                   .init(color: Color.white.opacity(0), location: 0.45)],
+                                                           startPoint: .top, endPoint: .bottom)).allowsHitTesting(false))
+                        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0.08)],
+                                                                   startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
+                } else {
+                    // Liquid Glass draws its own rim light and lift, so no edge or shadow is added.
+                    content
+                        .glassEffect(interactive ? Glass.regular.tint(fill).interactive() : Glass.regular.tint(fill), in: shape)
+                }
             }
             }
         }
