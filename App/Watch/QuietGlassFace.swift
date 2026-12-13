@@ -561,18 +561,21 @@ struct QuietGlassFace: View {
             .offset(x: spec.frame.minX, y: spec.frame.minY)
     }
 
-    /// Mom's words under a headline, and one reply in the kit primary at the foot of the main area.
+    /// Mom's words beside her face, and one reply in the kit primary at the foot of the main area
+    /// (8.3, in C's materials: her 20 pt face at 15, 52; the words at 45, 50; the reply at 15, 118).
     private func wordsPage(_ g: QGrid) -> some View {
         let reply = CGRect(x: g.main.minX, y: g.main.maxY - g.slot.height, width: g.main.width, height: g.slot.height)
         return ZStack(alignment: .topLeading) {
-            pageHeadline(g, "Mom")
+            Face(name: "mom", size: 20 * g.k, ring: 1.5 * g.k, shadow: false)
+                .offset(x: g.margin, y: 52 * g.k)
+                .accessibilityHidden(true)
             Text("I'm with you 💜")
-                .font(QType.dm(g.ax ? g.lineSize : 17, .medium))
+                .font(QType.dm(g.ax ? g.lineSize : 15, .medium))
                 .foregroundStyle(.white)
-                .lineLimit(2)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(width: g.main.width, alignment: .leading)
-                .offset(x: g.margin, y: g.lens.minY)
+                .frame(width: g.w - 45 * g.k - g.margin, alignment: .leading)
+                .offset(x: 45 * g.k, y: 50 * g.k)
                 .accessibilityLabel("Mom: I'm with you.")
             Button { model.sendReply() } label: {
                 Text(model.replySent ? "Sent" : "Almost home")
@@ -588,41 +591,34 @@ struct QuietGlassFace: View {
         }
     }
 
-    /// Replies to Mom: the two quick ones side by side, then Almost home, in the main area.
+    /// Today's three replies to Mom (8.3b, in C's materials): three 40 pt rows from y 44 filling the
+    /// main area, 6 pt in from the margin, with hairlines between them.
     private func repliesPage(_ g: QGrid) -> some View {
-        let gap = 8 * g.k
-        let rowH = 44 * g.k
-        let half = (g.main.width - gap) / 2
-        let top = g.lens.minY
-        let rows: [(String, CGRect)] = [
-            ("💜", CGRect(x: g.main.minX, y: top, width: half, height: rowH)),
-            ("👋", CGRect(x: g.main.minX + half + gap, y: top, width: half, height: rowH)),
-            ("Almost home", CGRect(x: g.main.minX, y: top + rowH + gap, width: g.main.width, height: rowH)),
-        ]
+        let rows = ["💜", "👋", "Almost home"]
+        let rowH = 40 * g.k
         return ZStack(alignment: .topLeading) {
-            pageHeadline(g, "Reply to Mom")
-            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                Button { model.sendReply(row.0) } label: {
-                    Text(row.0)
-                        .font(i < 2 ? Font.system(size: 20) : QType.rounded(g.slotLabel, .semibold))
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, label in
+                let top = (44 + CGFloat(i) * 41) * g.k
+                Button { model.sendReply(label) } label: {
+                    Text(label)
+                        .font(i < 2 ? QType.dm(20, .medium) : QType.dm(g.ax ? g.lineSize : 16, .medium))
                         .foregroundStyle(.white)
-                        .frame(width: row.1.width, height: row.1.height)
-                        .background { replyGlass(Capsule(), primary: false) }
-                        .contentShape(Capsule())
+                        .lineLimit(1)
+                        .padding(.leading, 6 * g.k)
+                        .frame(width: g.main.width, height: rowH, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .offset(x: row.1.minX, y: row.1.minY)
+                .offset(x: g.main.minX, y: top)
+                .accessibilityLabel("Reply to Mom: \(i == 0 ? "heart" : (i == 1 ? "wave" : label))")
+                if i < 2 {
+                    Rectangle().fill(Color.white.opacity(0.12))
+                        .frame(width: g.main.width, height: 1)
+                        .offset(x: g.main.minX, y: top + rowH)
+                        .accessibilityHidden(true)
+                }
             }
         }
-    }
-
-    private func pageHeadline(_ g: QGrid, _ text: String) -> some View {
-        Text(text)
-            .font(QType.rounded(g.headlineSize, .semibold))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .offset(x: g.headline.x, y: g.headline.y)
-            .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private func replyGlass(_ shape: Capsule, primary: Bool) -> some View {
