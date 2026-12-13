@@ -87,7 +87,7 @@ private struct NightAtBar: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("With David").textStyle(.toolCardTitle, Ink.navy)
-                    Text("\(model.circleNames) knows who you're with").textStyle(.toolSub, toolSubInk)
+                    Text("You told \(model.circleNames)").textStyle(.toolSub, toolSubInk)
                 }
                 Spacer(minLength: 0)
             }
