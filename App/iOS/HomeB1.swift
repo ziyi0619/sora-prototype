@@ -174,7 +174,7 @@ struct HomeB1Overlay: View {
     private var pill: some View {
         HStack(spacing: 6) {
             Icon(name: .lock, size: 14, color: .white, lineWidth: 1.4)
-            Text("Sharing starts when you walk · ends at your door").textStyle(.b1Pill, .white)
+            Text("Only you start sharing · it ends at your door").textStyle(.b1Pill, .white)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 7)

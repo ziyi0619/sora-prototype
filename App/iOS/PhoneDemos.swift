@@ -646,7 +646,7 @@ enum PhoneDemos {
         case "mom-privacy":
             // 18.4: another night, Home privacy on. Mom sees an approximate arrival area, not the door.
             at(0) {
-                m.screen = .watching; m.mapPreset = .walking; m.progress = Route.commute1146
+                m.screen = .watching; m.mapPreset = .walkingLate; m.progress = Route.commute1146
                 m.homePrivacy = true; m.nearHome = "11:53"; m.card = .none
                 m.eta = "6 min"; m.homeAt = "Home at 11:53"; m.miles = "0.4 mi"; m.homeTime = "11:53 PM"
             }
@@ -669,7 +669,7 @@ enum PhoneDemos {
             // M10.3: on the late-shift walk Mei has no signal. Mom sees her last shared spot (11:46), the
             // route dashed to Mei's home, and no live minutes: "Expected home 11:53". Nothing animates.
             at(0) {
-                m.screen = .watching; m.mapPreset = .walking; m.progress = Route.commute1146
+                m.screen = .watching; m.mapPreset = .walkingLate; m.progress = Route.commute1146
                 m.locationStale = true; m.lastShared = "11:46"; m.expectedHome = "11:53"; m.card = .none
                 m.eta = "6 min"; m.homeAt = "Home at 11:53"; m.miles = "0.4 mi"; m.homeTime = "11:53 PM"
             }
@@ -740,10 +740,7 @@ enum PhoneDemos {
         // The branch: at 11:33 she leaves her usual way. Quiet mode ends, Mom can see her now (C1b),
         // and Mom's phone shows a calm card (MC1b).
         time(2.4, "11:33")
-        at(2.6) {
-            m.commuteOffWay()
-            m.eta = "24 min"; m.homeAt = "Home at 11:57"; m.miles = "1.2 mi"; m.etaNote = nil
-        }
+        at(2.6) { m.commuteOffWay() }
         shot(4.0, "C1b")
         at(5.0) {
             mom.screen = .watching; mom.mapPreset = .offRoute; mom.progress = Route.atStart
@@ -762,7 +759,7 @@ enum PhoneDemos {
         // 11:47 on Mom's phone: Mei's location isn't updating; she's expected home at 11:53 (C4).
         time(13.0, "11:47")
         at(13.2) {
-            mom.screen = .watching; mom.mapPreset = .walking; mom.progress = Route.commute1146
+            mom.screen = .watching; mom.mapPreset = .walkingLate; mom.progress = Route.commute1146
             mom.card = .none; mom.locationStale = true; mom.lastShared = "11:46"; mom.expectedHome = "11:53"
             mom.eta = "6 min"; mom.homeAt = "Home at 11:53"; mom.miles = "0.4 mi"; mom.homeTime = "11:53 PM"
             router.screen = .watcher

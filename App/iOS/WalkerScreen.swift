@@ -39,14 +39,23 @@ extension WalkModel: MapDriving {
     var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
     var venueShown: Bool { tools == .nightBar }
-    var walkerOverride: CLLocationCoordinate2D? { tools == .commuteOff ? Route.offWay : nil }
+    var walkerOverride: CLLocationCoordinate2D? {
+        switch tools {
+        case .commuteBus: return Route.onBus
+        case .commuteOff: return Route.offWay
+        default: return nil
+        }
+    }
+    var offWayLine: Bool { tools == .commuteOff }
     /// Her usual way stays faint on the bus, and when she leaves it (C1, C1b).
     var routeQuiet: Bool { tools == .commuteBus || tools == .commuteOff }
-    var startLift: CGFloat {
+    /// C1 on the bus (the stop up the screen, her pin below it), C1b off her way, C2 at the stop.
+    var startShift: CGPoint {
         switch tools {
-        case .commuteBus, .commuteOff: return 70
-        case .commuteStop: return 150
-        default: return 0
+        case .commuteBus: return CGPoint(x: 0, y: -290.7)
+        case .commuteOff: return CGPoint(x: 22.9, y: -236.6)
+        case .commuteStop: return CGPoint(x: 0, y: -150)
+        default: return .zero
         }
     }
     /// Home (B1) shows no route until she starts; then it draws from her dot.

@@ -61,7 +61,8 @@ final class MomModel: MapDriving {
     var liaLeaving: Bool { false }
     /// Whose walk this phone is watching: Mei on Mom's phone, Ana on Mei's (flow 9).
     var walkerPhoto: String { watched }
-    var showsRoute: Bool { true }
+    var showsRoute: Bool { card != .offWay }
+    var offWayLine: Bool { card == .offWay }
     var stretchFrom: Double = 0.849
     func face(_ who: String) -> FaceStage { .landed }
     var noSignal: Bool { locationStale }

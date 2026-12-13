@@ -26,7 +26,8 @@ enum MapPreset: Equatable {
     /// Two points of the map and where the board puts them, in points of the frame the map fills.
     var anchors: Anchors {
         if isB1 { return b1Anchors }
-        if self == .offRoute { return (Route.offWay, CGPoint(x: 76, y: 424), Route.home, CGPoint(x: 208.6, y: 302.5)) }
+        // MC1b: zoomed out so Mei and her home both show.
+        if self == .offRoute { return (Route.offWay, CGPoint(x: 73, y: 700), Route.home, CGPoint(x: 275, y: 283.9)) }
         switch Route.walk {
         case .commute: return commuteAnchors
         case .dating: return datingAnchors
@@ -62,6 +63,8 @@ enum MapPreset: Equatable {
         case .pick: return (s, CGPoint(x: 140.6, y: 370), h, CGPoint(x: 175.2, y: 75.2))
         case .start: return (s, CGPoint(x: 300, y: 560), h, CGPoint(x: 357.7, y: 68.7))
         case .door: return (s, CGPoint(x: 143.3, y: 961.3), h, CGPoint(x: 201, y: 470))
+        // C3 at 11:44, on Columbus near W 75th St.
+        case .walking: return (Route.coordinate(at: Route.commute1144), CGPoint(x: 130, y: 470), h, CGPoint(x: 300.4, y: 92.1))
         default: return (Route.coordinate(at: Route.commute1147), CGPoint(x: 110, y: 480), h, CGPoint(x: 208.6, y: 232.5))
         }
     }
@@ -90,7 +93,7 @@ enum MapPreset: Equatable {
         // The arrival map's scale and turn, with home where the board puts her face at the door.
         case .door: return (Route.coordinate(at: Route.at1041), CGPoint(x: 97.3, y: 412.6), Route.home, CGPoint(x: 201, y: 470))
         case .homeB1, .homeB1Low, .homeB1Back: return b1Anchors
-        case .offRoute: return (Route.offWay, CGPoint(x: 76, y: 424), Route.home, CGPoint(x: 208.6, y: 302.5))
+        case .offRoute: return (Route.offWay, CGPoint(x: 73, y: 700), Route.home, CGPoint(x: 275, y: 283.9))
         }
     }
 }
@@ -121,8 +124,10 @@ protocol MapDriving: AnyObject {
     var venueShown: Bool { get }
     /// C1: quiet mode on the bus fades the route ahead to 35 %.
     var routeQuiet: Bool { get }
-    /// C1, C2: the start framing raised above a taller sheet, in points.
-    var startLift: CGFloat { get }
+    /// C1, C1b, C2: the start framing moved for a taller sheet and her spot off the stop, in points.
+    var startShift: CGPoint { get }
+    /// C1b, MC1b: off her usual way, the way home from where she is.
+    var offWayLine: Bool { get }
     /// C1b, MC1b: off her usual way, her pin is where she is, not on the route.
     var walkerOverride: CLLocationCoordinate2D? { get }
     var showsBusStop: Bool { get }
@@ -155,7 +160,8 @@ extension MapDriving {
     var homeArea: Bool { false }
     var venueShown: Bool { false }
     var routeQuiet: Bool { false }
-    var startLift: CGFloat { 0 }
+    var startShift: CGPoint { .zero }
+    var offWayLine: Bool { false }
     var walkerOverride: CLLocationCoordinate2D? { nil }
 }
 
@@ -163,7 +169,7 @@ extension MapDriving {
 extension MapDriving {
     /// Everything the map draws, in one value: the screen passes it to the map so a change redraws it.
     var mapSignature: String {
-        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal) \(venueShown) \(routeQuiet) \(startLift) \(Route.walk) \(walkerOverride != nil)"
+        "\(mapPreset) \(progress) \(routeDrawn) \(mapFolded) \(theme.midnight) \(pickRoutes) \(lastStretch) \(companionsLeft) \(facesLanded) \(wordsOnMap) \(showsRoute) \(showsBusStop) \(noSignal) \(venueShown) \(routeQuiet) \(startShift.x),\(startShift.y) \(Route.walk) \(walkerOverride.map { "\($0.latitude)" } ?? "")"
     }
 }
 
@@ -226,8 +232,8 @@ struct MapStage: UIViewRepresentable {
         private var kobans: [MKPointAnnotation] = []
         /// The walk the map was built for; a new walk (a mode started from Home) rebuilds it.
         private var walkShown: Walk = Route.walk
-        private var fittedLift: CGFloat = 0
-        private var lastOff = false
+        private var fittedLift: CGPoint = .zero
+        private var lastOff: Double?
         /// A draw asked for before the route's renderers exist starts as soon as they do.
         private var pendingReveal = false
         /// Home's B1 look for the home pin and the place chips; a change remakes them.
@@ -314,7 +320,7 @@ struct MapStage: UIViewRepresentable {
                 let a = MKPointAnnotation(); a.coordinate = p.coordinate; a.title = p.name; return a
             }
             callout13.coordinate = Route.busyCallout; callout13.title = "13 min, busier"
-            callout12.coordinate = Route.quietCallout; callout12.title = "\(Route.altTime), quiet stretch"
+            callout12.coordinate = Route.quietCallout; callout12.title = "\(Route.altTime), fewer open places"
             startDot.coordinate = Route.start; startDot.title = "Start"
             doorDot.coordinate = Route.home; doorDot.title = "Door"
             busStop.coordinate = Route.start; busStop.title = "W 74 St stop"
@@ -390,9 +396,9 @@ struct MapStage: UIViewRepresentable {
                 rebuildLines(force: true)
             }
             let off = model.walkerOverride
-            if model.progress != lastProgress || (off != nil) != lastOff {
+            if model.progress != lastProgress || off?.latitude != lastOff {
                 lastProgress = model.progress
-                lastOff = off != nil
+                lastOff = off?.latitude
                 walker.coordinate = off ?? Route.coordinate(at: model.progress)
                 // A chip she walks onto steps aside, and one she leaves comes back.
                 hideClippedChips()
@@ -476,11 +482,11 @@ struct MapStage: UIViewRepresentable {
             // On the walking map her pin sits in the middle of the clear band between the top card
             // and the sheet; other framings keep the board's anchors.
             let clear = preset == .walking || preset == .walkingLate ? clearSpace : nil
-            if size.width > 10, preset != fittedPreset || size != fittedSize || model.startLift != fittedLift {
+            if size.width > 10, preset != fittedPreset || size != fittedSize || model.startShift != fittedLift {
                 let animate = fittedPreset != nil && fittedSize == size
                 fittedPreset = preset
                 fittedSize = size
-                fittedLift = model.startLift
+                fittedLift = model.startShift
                 fittedClear = clear
                 recentreWork?.cancel()
                 fit(preset, animated: animate)
@@ -510,7 +516,10 @@ struct MapStage: UIViewRepresentable {
             let a = anchors.a, b = anchors.b
             var sA = anchors.sa, sB = anchors.sb
             // C1, C2: the start framing rises with the taller sheet.
-            if preset == .start { sA.y -= model.startLift; sB.y -= model.startLift }
+            if preset == .start {
+                let m = model.startShift
+                sA.x += m.x; sA.y += m.y; sB.x += m.x; sB.y += m.y
+            }
             let lift = shift(preset, fittedClear)
             appliedShift = lift
             sA.y += lift
@@ -612,12 +621,16 @@ struct MapStage: UIViewRepresentable {
                 // Routes draw above MapKit's street names, so no lettering crosses them.
                 map.addOverlays(aheadOverlays, level: .aboveLabels)
             }
-            let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute)"
+            let key = "\(model.pickRoutes) \(model.mapFolded) \(model.showsRoute) \(model.routeQuiet) \(model.offWayLine) \(Route.walk)"
             if key != lastStatic || force {
                 lastStatic = key
                 map.removeOverlays(staticOverlays)
                 var add: [MKPolyline] = []
                 if model.pickRoutes { add.append(line("alt", Route.alternative)) }
+                // On the bus, her usual way starts where she is: up Central Park West to the stop (C1).
+                if model.routeQuiet && Route.walk == .commute && !model.mapFolded { add.append(line("bus", [Route.onBus, Route.start])) }
+                // Off her usual way, the way home from Columbus and W 70th (C1b, MC1b).
+                if model.offWayLine && !model.mapFolded { add.append(line("offway", Route.offWayHome)) }
                 if model.mapFolded && model.showsRoute { add.append(line("past", Route.points)) }
                 staticOverlays = add
                 map.addOverlays(add, level: .aboveLabels)
@@ -780,6 +793,11 @@ struct MapStage: UIViewRepresentable {
             let r = ScreenPolylineRenderer(polyline: l)
             r.pointsPerMapPoint = pointsPerMapPoint()
             switch name {
+            case "bus":
+                // Her usual way, faint, like the route ahead on the bus.
+                r.strokeColor = accent.withAlphaComponent(0.35); r.lineWidth = 6; r.lineCap = .round; r.lineJoin = .round
+            case "offway":
+                r.strokeColor = accent; r.lineWidth = 6; r.lineCap = .round; r.lineJoin = .round
             case "past":
                 // Tonight's walk, in a quiet past style: no pins, nothing live.
                 r.strokeColor = UIColor(Color(0x6B7290)).withAlphaComponent(0.6); r.lineWidth = 2
@@ -841,8 +859,9 @@ struct MapStage: UIViewRepresentable {
             }
             if a === callout13 || a === callout12 {
                 let busy = a === callout13
-                return Hosted(annotation: a, size: CGSize(width: 110, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
-                              content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Quiet stretch", selected: busy)))
+                // Wide enough for "Fewer open places" on one line.
+                return Hosted(annotation: a, size: CGSize(width: 140, height: 51), anchor: CGPoint(x: 0.5, y: 0.5), label: a.title ?? "",
+                              content: AnyView(RouteCallout(time: busy ? "13 min" : Route.altTime, note: busy ? "Busier" : "Fewer open places", selected: busy)))
             }
             if a === busStop {
                 let v = Hosted(annotation: a, size: CGSize(width: 40, height: 40), label: "Bus stop", content: AnyView(BusStopPin()))

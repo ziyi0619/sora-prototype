@@ -2,9 +2,8 @@ import SwiftUI
 
 // MARK: - 11 Your circle (board v12)
 
-/// Your circle: who walks with her by default, everyone else, two warm counts that keep no routes
-/// or places, and "Add in person". Only she decides: removing someone takes effect at once, even
-/// during a walk, and SORA never tells them.
+/// Your circle: who walks with her by default, everyone else, and "Add in person". Only she
+/// decides: removing someone takes effect at once, even during a walk, and SORA never tells them.
 @MainActor
 @Observable
 final class CircleModel {
@@ -179,10 +178,6 @@ struct CircleScreen: View {
                     .accessibilityAddTraits(.isHeader)
                 group(model.others).padding(.top, 6)
             }
-            counts.padding(.top, 16)
-            Text("Counts only, designed to stay on your phone.").textStyle(.circleSmall, Ink.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
             Text("Circles are made face to face.\nAnyone can leave anytime.").textStyle(.circleSmall, Ink.body)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -231,30 +226,6 @@ struct CircleScreen: View {
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .floatShadow()
-    }
-
-    private var counts: some View {
-        HStack(alignment: .top, spacing: 12) {
-            count("3 Fridays", "You and Ana walked each other home")
-            count("6 home safe", "Arrivals in your circle this month")
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func count(_ big: String, _ small: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(big).textStyle(.circleCount, Ink.navy)
-            Text(small).textStyle(.circleSmall, Ink.body).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.9))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0xFFD9BD, 0.30)))
-        )
-        .floatShadow()
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Sheets

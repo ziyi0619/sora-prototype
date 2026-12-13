@@ -144,7 +144,7 @@ final class WalkModel {
         progress = Route.atStart; words = .none; arrival = .none
         momFace = .away; liaFace = .away
         tools = .nightBar
-        dockedNote = DockedNote(face: "lia", title: "Lia is on standby", line: "She knows where you are and who you're with", width: 358)
+        dockedNote = DockedNote(face: "lia", title: "Lia is on standby", line: "You told her where you are and who you're with", width: 358)
         checkInAt = "11:00"
         eta = "12 min"; homeAt = "Home at 11:20"; miles = "0.5 mi"
         walkMinutes = "12 min"; homeSafeTime = "11:20 PM"
@@ -174,7 +174,7 @@ final class WalkModel {
         progress = Route.atStart; words = .none
         momFace = .away; liaFace = .away
         tools = .commuteBus
-        dockedNote = DockedNote(face: "mom", title: "Quiet mode", line: "SORA alerts Mom only if you leave your usual way", width: 342)
+        dockedNote = DockedNote(face: "mom", title: "Quiet mode", line: "Mom sees you only if you leave your usual way", width: 342)
         eta = "22 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"
         etaNote = "Home at 11:53 · bus, then on foot"
         fromLabel = "W 74 St stop"; walkMinutes = "13 min"; homeSafeTime = "11:53 PM"
@@ -188,6 +188,8 @@ final class WalkModel {
             tools = .commuteOff
             dockedNote = DockedNote(face: "mom", title: "Off your usual way", line: "Mom can see you now", width: 300)
         }
+        eta = "14 min"; homeAt = "Home at 11:47"; miles = "0.7 mi"; etaNote = nil
+        homeSafeTime = "11:47 PM"
         setCountdown(299)
         landFace(0)
     }
@@ -200,7 +202,7 @@ final class WalkModel {
             dockedNote = nil
             etaNote = nil
         }
-        eta = "13 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"
+        eta = "13 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"; homeSafeTime = "11:53 PM"
         turnDistance = "0.2 mi"; turnStreet = "Right on Columbus Ave"; turnIsHome = false
         setCountdown(299)
         landFace(0)
@@ -210,9 +212,9 @@ final class WalkModel {
     func commuteOnFoot() {
         withAnimation(.easeInOut(duration: 0.2)) { tools = .commuteFoot }
         startPreset = false
-        progress = Route.commute1147
-        eta = "9 min"; homeAt = "Home at 11:53"; miles = "0.4 mi"
-        turnDistance = "0.4 mi"; turnStreet = "Left on W 84th St"; turnIsHome = false
+        progress = Route.commute1144
+        eta = "9 min"; homeAt = "Home at 11:53"; miles = "0.5 mi"
+        turnDistance = "0.5 mi"; turnStreet = "Left on W 84th St"; turnIsHome = false
         setCountdown(299)
     }
 

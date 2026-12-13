@@ -64,8 +64,16 @@ enum Route {
         .init(latitude: 40.7854342, longitude: -73.9737967), // home
     ]
 
-    /// C1b, MC1b at 11:33: where Mei is when she leaves her usual way, off the route to the stop.
-    static let offWay = CLLocationCoordinate2D(latitude: 40.7799200, longitude: -73.9793800)
+    /// C1 at 11:31: on the bus, on Central Park West at W 69th St, before her stop.
+    static let onBus = CLLocationCoordinate2D(latitude: 40.7743164, longitude: -73.9773718)
+    /// C1b, MC1b at 11:33: off her usual way, at Columbus Ave and W 70th St.
+    static let offWay = CLLocationCoordinate2D(latitude: 40.7761500, longitude: -73.9797400)
+    /// From there home: up Columbus to W 84th St, then left to her door (0.7 mi, 14 min).
+    static var offWayHome: [CLLocationCoordinate2D] {
+        [offWay, .init(latitude: 40.7851790, longitude: -73.9731842), .init(latitude: 40.7854342, longitude: -73.9737967)]
+    }
+    /// C3 at 11:44: on Columbus Ave near W 75th St.
+    static let commute1144 = 0.3072
 
     /// T1 at 9:12: five minutes into the 13-minute walk to the hotel.
     static let tokyo912 = 5.0 / 13.0
