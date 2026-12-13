@@ -3,7 +3,9 @@ import Foundation
 /// Launch arguments: `-demo walking`, `-theme midnight`, `-seek 4.2`, `-sync 1`, `-stills 1`, `-reduceMotion 1`.
 enum Launch {
     static var demo: String { UserDefaults.standard.string(forKey: "demo") ?? "" }
-    static var midnight: Bool { UserDefaults.standard.string(forKey: "theme") == "midnight" || demo == "midnight" }
+    static var midnight: Bool {
+        UserDefaults.standard.string(forKey: "theme") == "midnight" || demo == "midnight" || demo == "home-midnight"
+    }
     /// Wait for the recorder's go signal before the timeline starts.
     static var waitsForGo: Bool { UserDefaults.standard.bool(forKey: "sync") }
     /// Freeze at each beat until the recorder has taken its screenshot.
@@ -11,8 +13,9 @@ enum Launch {
     /// Which walk a demo shows: Commute for flow 10 (and Mom's M10.3), Dating & Nights Out for flow 16.
     static var walk: Walk {
         switch demo {
-        case "commute", "mom-nosignal", "mom-privacy": return .commute
-        case "dating": return .dating
+        case "commute", "mom-nosignal", "mom-privacy", "home-commute": return .commute
+        case "dating", "home-nightout": return .dating
+        case "home-traveling": return .tokyo
         default: return .nightwalk
         }
     }

@@ -505,7 +505,8 @@ enum PhoneDemos {
         at(42.8) { m.heartArrives() }
         // 9.1 to 9.4: Mei, home, keeps Ana company.
         time(46.6, "10:44")
-        at(46.8) { router.screen = .home }
+        // Back on Home with nothing of her walk, and Ana's walk as a strip (B1 · 5).
+        at(46.8) { m.anaStrip = .walking; m.onDone?() }
         at(49.8) { open() }
         at(52.6) { mom.sendLove(fromUser: false) }
         at(54.7) { mom.endLove() }
@@ -625,43 +626,62 @@ enum PhoneDemos {
         return cues
     }
 
-    // MARK: Home C
+    // MARK: Home, B1 "Choose tonight"
 
-    static func home(_ demo: String, _ h: HomeModel) -> [Cue] {
-        let d = h.director
+    /// B1: Home before she walks, in each mode's own time and place, with Ana's walk as a strip,
+    /// in Midnight, and back on Home after her walk.
+    static func home(_ demo: String, _ m: WalkModel) -> [Cue] {
+        let d = m.director
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
         func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
-        func time(_ t: Double, _ s: String) { at(max(0, t - Launch.statusLead)) { d.time(s) } }
-
+        func time(_ t: Double, _ s: String) {
+            at(max(0, t - Launch.statusLead)) { d.time(s) }
+            at(t) { m.clock = s }
+        }
         switch demo {
-        case "home-midnight":
-            at(0) { h.mode = .midnight; h.anaWalking = false }
-            time(0, "10:29")
-            shot(1.2, "C5")
-            at(3.0) { d.end() }
-        case "home-dating":
-            at(0) { h.mode = .dating; h.anaWalking = false }
+        case "home-nightout":
+            at(0) { m.chooseTonight(.nightOut, fromUser: false) }
             time(0, "11:08")
-            shot(1.2, "C6")
+            shot(1.4, "B1-2")
+            at(3.0) { d.end() }
+        case "home-commute":
+            at(0) { m.chooseTonight(.commute, fromUser: false) }
+            time(0, "11:40")
+            shot(1.4, "B1-3")
+            at(3.0) { d.end() }
+        case "home-traveling":
+            at(0) { m.chooseTonight(.traveling, fromUser: false) }
+            time(0, "9:07")
+            shot(1.4, "B1-4")
+            at(3.0) { d.end() }
+        case "home-midnight":
+            time(0, "10:29")
+            shot(1.4, "B1-6")
             at(3.0) { d.end() }
         default:
-            // Before she walks, then Ana's walk as a row, then back on Home with no trace of a walk.
-            at(0) { h.mode = .nightwalk; h.anaWalking = false }
+            // Before she walks; picking each mode re-tints Home; Ana's walk as a strip at 10:44;
+            // then back on Home at 10:48 with no trace of the walk, Ana 2 min from home.
             time(0, "10:29")
-            shot(1.2, "C1")
-            time(2.4, "10:31")
-            at(2.6) { h.anaWalking = true }
-            shot(3.6, "C2")
-            time(5.0, "11:20")
-            at(5.2) { h.anaWalking = false }
-            shot(6.4, "C7")
-            at(7.6) { d.end() }
+            shot(1.4, "B1-1")
+            at(2.4) { m.chooseTonight(.nightOut, fromUser: false) }
+            at(3.4) { m.chooseTonight(.commute, fromUser: false) }
+            at(4.4) { m.chooseTonight(.traveling, fromUser: false) }
+            at(5.4) { m.chooseTonight(.nightwalk, fromUser: false) }
+            time(6.6, "10:44")
+            at(6.8) { withAnimation(.easeInOut(duration: 0.35)) { m.anaStrip = .walking } }
+            shot(8.0, "B1-5")
+            time(9.2, "10:48")
+            at(9.4) {
+                withAnimation(.easeInOut(duration: 0.35)) { m.b1Back = true; m.anaStrip = .almostHome; m.progress = 0.93 }
+            }
+            shot(10.8, "B1-7")
+            at(12.0) { d.end() }
         }
         return cues
     }
 
-    /// Flow 2 from Home: 2.0, then Walk me home opens the walk sheet, then the walk starts.
+    /// Flow 2 from Home: 2.0 is Home (B1), and one tap starts the walk in place.
     static func start(_ m: WalkModel, router: Router) -> [Cue] {
         let d = m.director
         var cues: [Cue] = []
@@ -671,19 +691,15 @@ enum PhoneDemos {
             at(max(0, t - Launch.statusLead)) { d.time(s) }
             at(t) { m.clock = s }
         }
-        at(0) {
-            router.screen = .home
-            m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
-            m.progress = Route.atStart; m.pickedMom = true; m.pickedLia = true
-            m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
-            m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
-            m.setCountdown(299)
-        }
+        at(0) { router.screen = .home }
         time(0, "10:29")
         shot(1.2, "2.0")
-        at(2.4) { router.screen = .walker }
-        shot(3.6, "2.1")
-        at(5.4) { m.startWalk(fromUser: false) }
+        // B1's start, in place: the sheet becomes the walk sheet (M2), Mom and Lia land beside her
+        // as she taps (M3), then the map eases into the walking zoom (M4).
+        at(2.4) { m.startFromHome(fromUser: false) }
+        shot(2.68, "B1-M2")
+        shot(3.32, "B1-M3")
+        shot(4.8, "B1-M4")
         shot(7.0, "2.2")
         // Each opener shows in the card's status row for 3 s, her face ringed, then the row goes back.
         at(8.0) { m.flashStatus(.opened("mom")) }
@@ -699,7 +715,7 @@ enum PhoneDemos {
 
     /// The whole arc, for the film reel: Home, Walk me home, the walk with Mom's words, the check-in,
     /// and her door, where Home safe! settles. Done goes back to Home.
-    static func arc(_ m: WalkModel, home: HomeModel, router: Router) -> [Cue] {
+    static func arc(_ m: WalkModel, router: Router) -> [Cue] {
         let d = m.director
         var cues: [Cue] = []
         func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
@@ -708,20 +724,11 @@ enum PhoneDemos {
             at(max(0, t - Launch.statusLead)) { d.time(s) }
             at(t) { m.clock = s }
         }
-        at(0) {
-            home.mode = .nightwalk; home.anaWalking = false
-            router.screen = .home
-            m.screen = .pick; m.chromeShown = false; m.startPreset = false; m.walkStarted = false
-            m.progress = Route.atStart; m.pickedMom = true; m.pickedLia = true
-            m.eta = "13 min"; m.homeAt = "Home at 10:42"; m.miles = "0.7 mi"
-            m.turnDistance = "0.1 mi"; m.turnStreet = "Right on Amsterdam Ave"; m.turnIsHome = false
-            m.setCountdown(299)
-        }
+        at(0) { router.screen = .home }
         time(0, "10:29")
         mark(1.5, "2.0")
-        at(3.0) { router.screen = .walker }
-        mark(4.5, "2.1")
-        at(6.0) { m.startWalk(fromUser: false) }
+        // Home (B1): one tap, and the walk starts in place.
+        at(4.0) { m.startFromHome(fromUser: false) }
         at(8.0) { m.flashStatus(.opened("mom")) }
         at(11.0) { m.clearStatus() }
         at(11.2) { m.flashStatus(.opened("lia")) }

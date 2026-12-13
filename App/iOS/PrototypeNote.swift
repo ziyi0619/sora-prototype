@@ -9,17 +9,19 @@ import SwiftUI
 final class PrototypeNote {
     static let shared = PrototypeNote()
     var shown = false
+    var text = "Not in this prototype yet"
     private var hide: DispatchWorkItem?
 
-    static func show() {
+    static func show(_ text: String = "Not in this prototype yet") {
         Haptic.tick()
         let n = shared
+        n.text = text
         withAnimation(.easeOut(duration: 0.2)) { n.shown = true }
         n.hide?.cancel()
         let w = DispatchWorkItem { withAnimation(.easeIn(duration: 0.2)) { n.shown = false } }
         n.hide = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: w)
-        UIAccessibility.post(notification: .announcement, argument: "Not in this prototype yet")
+        DispatchQueue.main.asyncAfter(deadline: .now() + (text.count > 30 ? 2.6 : 1.8), execute: w)
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 }
 
@@ -27,8 +29,9 @@ struct PrototypeNoteToast: View {
     var note = PrototypeNote.shared
     var body: some View {
         if note.shown {
-            Text("Not in this prototype yet").textStyle(.bodyMedium, .white)
-                .padding(.horizontal, 18).frame(minHeight: 40)
+            Text(note.text).textStyle(.bodyMedium, .white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 18).padding(.vertical, 9).frame(minHeight: 40)
                 .background(Capsule().fill(Color(0x1B2A5E, 0.92)))
                 .floatShadow()
                 .padding(.top, 60)

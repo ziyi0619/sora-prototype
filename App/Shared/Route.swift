@@ -8,8 +8,8 @@ struct Place: Identifiable {
     var store = false
 }
 
-/// The three walks home, each on its own streets.
-enum Walk { case nightwalk, commute, dating }
+/// The walks home, each on its own streets. Tokyo is Traveling's walk to the hotel.
+enum Walk { case nightwalk, commute, dating, tokyo }
 
 /// Tonight's walk: north on Amsterdam Ave from W 72nd St, right on W 84th St, home.
 /// Street corners come from OpenStreetMap (© OpenStreetMap contributors). Home is a point on the
@@ -25,6 +25,7 @@ enum Route {
         case .nightwalk: return nightPoints
         case .commute: return commutePoints
         case .dating: return datingPoints
+        case .tokyo: return tokyoPoints
         }
     }
 
@@ -63,12 +64,20 @@ enum Route {
         .init(latitude: 40.7854342, longitude: -73.9737967), // home
     ]
 
+    /// Traveling (B1 · 4): from Ebisu Station in Tokyo to her hotel, about 13 minutes.
+    static let tokyoPoints: [CLLocationCoordinate2D] = [
+        .init(latitude: 35.6467000, longitude: 139.7101000), // Ebisu Sta., east exit
+        .init(latitude: 35.6476000, longitude: 139.7118000),
+        .init(latitude: 35.6518000, longitude: 139.7150000),
+        .init(latitude: 35.6535000, longitude: 139.7173000), // the hotel
+    ]
+
     /// The other way on the walk sheet's map.
     static var alternative: [CLLocationCoordinate2D] {
         switch walk {
         case .nightwalk: return nightAlternative
         case .commute: return commuteAlternative
-        case .dating: return datingPoints
+        case .dating, .tokyo: return points
         }
     }
 
@@ -96,6 +105,7 @@ enum Route {
         case .nightwalk: return nightPlaces
         case .commute: return commutePlaces
         case .dating: return datingPlaces
+        case .tokyo: return tokyoPlaces
         }
     }
 
@@ -114,6 +124,15 @@ enum Route {
         Place(id: "diner", name: "Diner", coordinate: .init(latitude: 40.7892640, longitude: -73.9762855)),
         Place(id: "bodega", name: "Bodega", coordinate: .init(latitude: 40.7872189, longitude: -73.9742479), store: true),
     ]
+
+    /// Tokyo's Safety Station (a koban): help, not a place that's open late, so it never says "open".
+    static let tokyoPlaces: [Place] = [
+        Place(id: "koban", name: "Safety Station", coordinate: .init(latitude: 35.6493000, longitude: 139.7129000), store: true),
+    ]
+    /// Places that are help rather than open late carry no "· open".
+    static func isHelpPoint(_ name: String) -> Bool { name == "Safety Station" }
+    /// Ebisu Sta., labelled beside the station on Tokyo's map.
+    static let tokyoStation = CLLocationCoordinate2D(latitude: 35.6467000, longitude: 139.7101000)
 
     /// Where the walk sheet's map puts its two time callouts.
     static var busyCallout: CLLocationCoordinate2D {

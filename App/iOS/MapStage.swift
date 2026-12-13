@@ -13,15 +13,35 @@ enum MapPreset: Equatable {
     case homeCard   // 9.1: the map card on Home, her face at her door
     case homeC      // Home C: the dark map window, her spot at its centre
     case door       // 1.2: at her door, home comes to rest mid-screen as the glass rises
+    case homeB1     // Home, B1 "Choose tonight": the walk's own map, her dot and her door
+    case homeB1Low  // the same with Ana's walk as a strip under the pill (B1 · 5): the map sits 22 pt lower
+    case homeB1Back // back on Home after a walk, with Ana's small strip (B1 · 7): 12 pt lower
+
+    /// Home's B1 framings: her dot lower left, her door upper right, as on the boards.
+    var isB1: Bool { self == .homeB1 || self == .homeB1Low || self == .homeB1Back }
 
     typealias Anchors = (a: CLLocationCoordinate2D, sa: CGPoint, b: CLLocationCoordinate2D, sb: CGPoint)
 
     /// Two points of the map and where the board puts them, in points of the frame the map fills.
     var anchors: Anchors {
+        if isB1 { return b1Anchors }
         switch Route.walk {
         case .commute: return commuteAnchors
         case .dating: return datingAnchors
-        case .nightwalk: return nightAnchors
+        case .nightwalk, .tokyo: return nightAnchors
+        }
+    }
+
+    /// B1 at about 0.21 pt per metre, north up: tonight's start and her door, where each board puts
+    /// them (B1 · 1 to 4). Night out's walk runs south, so its dot sits higher and home below it.
+    private var b1Anchors: Anchors {
+        let dy: CGFloat = self == .homeB1Low ? 22 : (self == .homeB1Back ? 12 : 0)
+        let s = Route.start, h = Route.home
+        switch Route.walk {
+        case .nightwalk: return (s, CGPoint(x: 129.8, y: 434.2 + dy), h, CGPoint(x: 248.7, y: 265.2 + dy))
+        case .commute: return (s, CGPoint(x: 130, y: 434 + dy), h, CGPoint(x: 152, y: 251.3 + dy))
+        case .dating: return (s, CGPoint(x: 190, y: 300 + dy), h, CGPoint(x: 200.8, y: 404.5 + dy))
+        case .tokyo: return (s, CGPoint(x: 130, y: 434 + dy), h, CGPoint(x: 267, y: 275.9 + dy))
         }
     }
 
@@ -61,6 +81,7 @@ enum MapPreset: Equatable {
         case .homeC: return (Route.coordinate(at: Route.atStart), CGPoint(x: 177, y: 118), Route.home, CGPoint(x: 565.6, y: -242.2))
         // The arrival map's scale and turn, with home where the board puts her face at the door.
         case .door: return (Route.coordinate(at: Route.at1041), CGPoint(x: 97.3, y: 412.6), Route.home, CGPoint(x: 201, y: 470))
+        case .homeB1, .homeB1Low, .homeB1Back: return b1Anchors
         }
     }
 }
@@ -179,6 +200,12 @@ struct MapStage: UIViewRepresentable {
         private let doorDot = MKPointAnnotation()
         private let busStop = MKPointAnnotation()
         private let area = MKPointAnnotation()
+        private let station = MKPointAnnotation()
+        /// Home's B1 look for the home pin and the place chips; a change remakes them.
+        private var b1Style = false
+        /// B1's start draws the route from her dot to her door.
+        private let reveal = RouteReveal()
+        private var lastShowsRoute: Bool?
 
         private var lines: [String: MKPolyline] = [:]
         private var renderers: [String: MKPolylineRenderer] = [:]
@@ -238,6 +265,7 @@ struct MapStage: UIViewRepresentable {
             walker.coordinate = Route.coordinate(at: model.progress)
             walker.title = model.isMomView ? "Mei" : "You"
             home.coordinate = Route.home
+            station.coordinate = Route.tokyoStation; station.title = "Ebisu Sta."
             area.coordinate = ArrivalArea.center
             area.title = "Approximate arrival area"
             home.title = "Home"
@@ -306,6 +334,11 @@ struct MapStage: UIViewRepresentable {
         /// Called whenever the model changes.
         func sync() {
             guard let map else { return }
+            // B1's start (M2): the route ahead draws itself from her dot to her door in about
+            // 600 ms on the sheet's spring, or crossfades in with Reduce Motion.
+            let routeOn = model.showsRoute
+            if lastShowsRoute == false && routeOn && model.mapPreset.isB1 { drawRoute() }
+            lastShowsRoute = routeOn
             let theme = model.theme
             if lastTheme != theme {
                 lastTheme = theme
@@ -371,6 +404,18 @@ struct MapStage: UIViewRepresentable {
                 chipSideRight = chipsRight
                 if placesShown { map.removeAnnotations(places); map.addAnnotations(places) }
             }
+            // Home (B1) lights her door with a porch light and labels it below, and lights the open
+            // places; the walk's own pins come back once she starts.
+            let b1 = model.mapPreset.isB1
+            if b1 != b1Style {
+                b1Style = b1
+                if placesShown { map.removeAnnotations(places); map.addAnnotations(places) }
+                if map.annotations.contains(where: { $0 === home }) { map.removeAnnotation(home); map.addAnnotation(home) }
+            }
+            let wantStation = Route.walk == .tokyo && !folded
+            let hasStation = map.annotations.contains { $0 === station }
+            if wantStation && !hasStation { map.addAnnotation(station) }
+            if !wantStation && hasStation { map.removeAnnotation(station) }
             let size = map.bounds.size
             let preset = model.mapFolded ? MapPreset.card : model.mapPreset
             // On the walking map her pin sits in the middle of the clear band between the top card
@@ -524,6 +569,22 @@ struct MapStage: UIViewRepresentable {
 
         private var lastNoSignal = false
 
+        private func drawRoute() {
+            let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
+            let renderers = Array(aheadRenderers.values)
+            if still {
+                for r in renderers { r.reveal = 1; r.alpha = 0; r.setNeedsDisplay() }
+                reveal.run(duration: 0.3, spring: false) { v in
+                    for r in renderers { r.alpha = CGFloat(v); r.setNeedsDisplay() }
+                }
+            } else {
+                for r in renderers { r.alpha = 1; r.reveal = 0; r.invalidatePath() }
+                reveal.run(duration: 0.6, spring: true) { v in
+                    for r in renderers { r.reveal = v; r.invalidatePath() }
+                }
+            }
+        }
+
         private static func same(_ a: ClosedRange<CGFloat>?, _ b: ClosedRange<CGFloat>?) -> Bool {
             switch (a, b) {
             case (nil, nil): return true
@@ -652,6 +713,18 @@ struct MapStage: UIViewRepresentable {
                 v.zPriority = .max
                 return v
             }
+            if a === home && model.mapPreset.isB1 {
+                let v = Hosted(annotation: a, size: CGSize(width: 280, height: 280), label: model.homeLabel ?? "Home",
+                               content: AnyView(B1HomeMarker(label: model.homeLabel ?? "Home", theme: model.theme)))
+                v.zPriority = .min
+                return v
+            }
+            if a === station {
+                let v = Hosted(annotation: a, size: CGSize(width: 140, height: 20), anchor: CGPoint(x: -18 / 140, y: 0.5),
+                               label: "Ebisu Station", content: AnyView(StationLabel(name: "Ebisu Sta.")))
+                v.zPriority = .min
+                return v
+            }
             if a === home {
                 return Hosted(annotation: a, size: CGSize(width: 160, height: 40), anchor: CGPoint(x: 20 / 160, y: 0.5),
                               label: model.homeLabel ?? "Home", content: AnyView(HomeMarkerHost(model: model).padding(.leading, 2).frame(width: 160, height: 40, alignment: .leading)))
@@ -681,6 +754,14 @@ struct MapStage: UIViewRepresentable {
                 return v
             }
             let name = a.title ?? ""
+            if model.mapPreset.isB1 {
+                // B1: only open places, each lit warm, the chip opening to the right of its place.
+                let label = Route.isHelpPoint(name) ? name : "\(name) · open"
+                return Hosted(annotation: a, size: CGSize(width: 240, height: 96), anchor: CGPoint(x: 48 / 240, y: 0.5),
+                              label: Route.isHelpPoint(name) ? name : "\(name), open now",
+                              content: AnyView(B1PlaceChip(label: label, store: Route.places.first { $0.name == name }?.store ?? false,
+                                                           theme: model.theme)))
+            }
             if model.mapPreset == .arrival {
                 // The final approach runs near the left edge: chips open to the right of their place.
                 return Hosted(annotation: a, size: CGSize(width: 166, height: 28), anchor: CGPoint(x: 0, y: 0.5),
@@ -727,6 +808,8 @@ final class RouteAheadRenderer: MKOverlayPathRenderer, ScreenStroked {
 
     private(set) var from: Double = -1
     private var visible = true
+    /// How much of the route ahead is drawn, from her pin: 1 is all the way to her door.
+    var reveal: Double = 1
 
     init(route: MKPolyline) { super.init(overlay: route) }
 
@@ -738,8 +821,9 @@ final class RouteAheadRenderer: MKOverlayPathRenderer, ScreenStroked {
     }
 
     override func createPath() {
-        guard visible, from < 0.9995 else { path = nil; return }
-        let coords = Route.slice(max(0, from), 1)
+        guard visible, from < 0.9995, reveal > 0.001 else { path = nil; return }
+        let start = max(0, from)
+        let coords = Route.slice(start, reveal >= 1 ? 1 : start + (1 - start) * reveal)
         guard coords.count > 1 else { path = nil; return }
         let p = CGMutablePath()
         for (i, c) in coords.enumerated() {
@@ -800,6 +884,24 @@ struct WalkerMarker: View {
         let circle = model.circle
         let liaLeaving = model.liaLeaving
         let still = Launch.reduceMotion || UIAccessibility.isReduceMotionEnabled
+        // On Home her dot stands in for her face until Mom and Lia land beside her (B1, M3).
+        let dot = model.mapPreset.isB1 && stages["mom"] != .landed && stages["lia"] != .landed
+        ZStack {
+            walkerBody(mom: mom, idle: idle, stages: stages, circle: circle, liaLeaving: liaLeaving, still: still)
+                .opacity(model.mapPreset.isB1 && dot ? 0 : 1)
+            if model.mapPreset.isB1 {
+                B1Dot(midnight: model.theme.midnight)
+                    .opacity(dot ? 1 : 0)
+                    .scaleEffect(dot || still ? 1 : 0.7)
+            }
+        }
+        .animation(still ? .easeOut(duration: 0.2) : Motion.land, value: dot)
+        .frame(width: 260, height: 220)
+        .animation(Motion.text, value: model.wordsOnMap)
+    }
+
+    @ViewBuilder private func walkerBody(mom: Bool, idle: Bool, stages: [String: FaceStage], circle: [String],
+                                         liaLeaving: Bool, still: Bool) -> some View {
         ZStack {
             if model.haloMint || model.haloRose || (mom && model.walkerPhoto != "mei") || model.mapPreset == .homeCard {
                 let glow = model.haloMint ? Color(0x2FB489, 0.42) : (model.haloRose ? Color(0xF29BBB, 0.56) : Ink.periwinkle.opacity(0.18))
@@ -964,5 +1066,150 @@ struct PlaceDot: View {
             .overlay(Circle().fill(Ink.placeDisc).frame(width: 20, height: 20)
                 .overlay(Icon(name: .fork, size: 15, color: Ink.placeInk, lineWidth: 1.5)))
             .markerShadow()
+    }
+}
+
+// MARK: - Home B1's map pieces
+
+/// Her location before a walk: a plain blue dot with a soft halo, never her face (B1).
+struct B1Dot: View {
+    var midnight = false
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [Color(0x5D72D6, midnight ? 0.42 : 0.30), Color(0x5D72D6, 0)], center: .center,
+                                     startRadius: 0, endRadius: 48))
+                .frame(width: 96, height: 96)
+            Circle().fill(Color(0x4D61B4)).frame(width: 24, height: 24)
+                .padding(4)
+                .background(Circle().fill(.white))
+                .shadow(color: Color(0x10183F, 0.28), radius: 3, y: 2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Her door on Home: the house pin with a warm porch light, its label below ("Home · 13 min").
+struct B1HomeMarker: View {
+    var label: String
+    var theme: Theme = .day
+
+    var body: some View {
+        let night = theme.midnight
+        ZStack {
+            Circle()
+                .fill(RadialGradient(stops: [.init(color: Color(0xFFB062, night ? 0.60 : 0.66), location: 0),
+                                             .init(color: Color(0xFFC27E, night ? 0.30 : 0.34), location: 0.4),
+                                             .init(color: Color(0xFFC98A, 0), location: 1)],
+                                     center: .center, startRadius: 0, endRadius: 140))
+                .frame(width: 280, height: 280)
+            Circle()
+                .fill(RadialGradient(colors: [Color(0xFFF4E4, 0.95), Color(0xFFF1DC, 0)], center: .center, startRadius: 0, endRadius: 42))
+                .frame(width: 84, height: 84)
+                .offset(y: -6)
+            VStack(spacing: 6) {
+                Circle().fill(.white).frame(width: 36, height: 36)
+                    .overlay(Circle().fill(Ink.navy).frame(width: 32, height: 32))
+                    .overlay(Icon(name: .house, size: 18, color: .white, cut: Ink.navy, filled: true, lineWidth: 1.45))
+                    .markerShadow()
+                // The porch light stays brightest at Midnight: home keeps its white label (B1 · 6).
+                Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(Capsule().fill(Color.white.opacity(0.8)))
+                    .floatShadow()
+            }
+            .offset(y: 17)
+        }
+        .frame(width: 280, height: 280)
+        .accessibilityHidden(true)
+    }
+}
+
+/// An open place on Home, lit warm: "The Gin Mill · open". Help points carry no "open".
+struct B1PlaceChip: View {
+    var label: String
+    var store = false
+    var theme: Theme = .day
+
+    var body: some View {
+        let night = theme.midnight
+        ZStack(alignment: .leading) {
+            Circle()
+                .fill(RadialGradient(colors: [Color(0xFFD9A8, night ? 0.35 : 0.50), Color(0xFFD9A8, 0)], center: .center,
+                                     startRadius: 0, endRadius: 48))
+                .frame(width: 96, height: 96)
+            HStack(spacing: 6) {
+                Circle().fill(Color(0xFFC98A)).frame(width: 20, height: 20)
+                    .overlay(Icon(name: store ? .store : .fork, size: 12, color: Color(0x5A3410), lineWidth: 1.3))
+                Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+            }
+            .padding(.leading, 4).padding(.trailing, 12)
+            .frame(height: 28)
+            .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
+            .floatShadow()
+            .offset(x: 34)
+        }
+        .frame(width: 240, height: 96, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A station's name on Tokyo's map, with a white outline so it reads on any tile.
+struct StationLabel: View {
+    var name: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Icon(name: .train, size: 14, color: Ink.body, filled: true, lineWidth: 1.2)
+            Text(name).textStyle(.chipLabel, Ink.body)
+                .shadow(color: .white, radius: 0, x: 1, y: 0).shadow(color: .white, radius: 0, x: -1, y: 0)
+                .shadow(color: .white, radius: 0, x: 0, y: 1).shadow(color: .white, radius: 0, x: 0, y: -1)
+        }
+        .frame(width: 140, height: 20, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Steps a value from 0 to 1 once per screen frame: on a spring (response 0.6 s, damping 0.9,
+/// the sheet's feel stretched to about 600 ms), or linearly for a crossfade.
+final class RouteReveal: NSObject {
+    private var link: CADisplayLink?
+    private var began: CFTimeInterval = 0
+    private var duration = 0.6
+    private var spring = true
+    private var step: ((Double) -> Void)?
+
+    func run(duration: Double, spring: Bool, step: @escaping (Double) -> Void) {
+        stop()
+        self.duration = duration
+        self.spring = spring
+        self.step = step
+        began = CACurrentMediaTime()
+        step(0)
+        let l = CADisplayLink(target: self, selector: #selector(tick))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick() {
+        let t = CACurrentMediaTime() - began
+        if t >= duration {
+            step?(1)
+            stop()
+            return
+        }
+        step?(spring ? Self.spring(t) : t / duration)
+    }
+
+    static func spring(_ t: Double) -> Double {
+        let zeta = 0.9, w = 2 * Double.pi / 0.6
+        let wd = w * (1 - zeta * zeta).squareRoot()
+        let x = 1 - exp(-zeta * w * t) * (cos(wd * t) + zeta * w / wd * sin(wd * t))
+        return min(1, max(0, x))
     }
 }

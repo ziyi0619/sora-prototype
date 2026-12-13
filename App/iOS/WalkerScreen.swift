@@ -3,12 +3,16 @@ import SwiftUI
 extension WalkModel: MapDriving {
     var mapPreset: MapPreset {
         switch screen {
-        case .pick: return .pick
+        case .pick:
+            guard homeB1 else { return .pick }
+            if anaStrip == .walking { return .homeB1Low }
+            return b1Back ? .homeB1Back : .homeB1
         // At her door, home comes to rest mid-screen as the glass rises (1.2).
         case .homeSafe: return .door
         case .walking:
             if arrival == .oneMinute { return .arrival }
             if arrival != .none { return .door }
+            if b1Drawing { return .homeB1 }
             if startPreset { return .start }
             // Dating & Nights Out reframes once she's on Broadway (16.3).
             return Route.walk == .dating && progress >= 0.3 ? .walkingLate : .walking
@@ -19,15 +23,22 @@ extension WalkModel: MapDriving {
     var showsCompanions: Bool { screen != .pick }
     var companionsLeft: Bool { arrival != .none && arrival != .oneMinute }
     var wordsOnMap: Bool { words == .onMap }
-    var homeLabel: String? { (screen == .pick || startPreset || arrival == .oneMinute) ? "Home" : nil }
-    var pickRoutes: Bool { screen == .pick }
+    var homeLabel: String? {
+        if homeB1 && (screen == .pick || b1Drawing) {
+            if b1Back { return "Home" }
+            return Route.walk == .tokyo ? "Hotel · 13 min" : "Home · 13 min"
+        }
+        return (screen == .pick || startPreset || arrival == .oneMinute) ? "Home" : nil
+    }
+    var pickRoutes: Bool { screen == .pick && !homeB1 }
     var lastStretch: Bool { arrival != .none }
     var haloMint: Bool { commute }
     var haloRose: Bool { dating }
     /// The bus-stop pin marks where the walk begins; once she's walking on, the signal leads.
     var showsBusStop: Bool { commute && (screen == .pick || startPreset) }
     var walkerPhoto: String { "mei" }
-    var showsRoute: Bool { true }
+    /// Home (B1) shows no route until she starts; then it draws from her dot.
+    var showsRoute: Bool { !(screen == .pick && homeB1) }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
     /// While walking, chips stay clear of the docked card (y 56 to 173).
@@ -77,6 +88,13 @@ struct WalkerScreen: View {
                 .allowsHitTesting(!glassUp)
                 .accessibilityHidden(glassUp)
                 .accessibilityLabel("Map of your walk home")
+
+            // Home's sky band stays while the route draws and the faces land (M2, M3), under the
+            // walk's own card, and fades as the map eases into the walking zoom (M4).
+            if model.homeB1 && (model.screen == .pick || model.b1Drawing) {
+                HomeB1Overlay(model: model, part: .sky)
+                    .transition(.opacity)
+            }
 
             // At her door the status swaps first, the light map gives way to deep glass (0 to 600 ms)
             // as Mom and Lia lift off, and Home safe! settles last. Nothing of the walk stays.
@@ -139,10 +157,20 @@ struct WalkerScreen: View {
             }
 
             if model.screen == .pick {
-                PickSheet(model: model)
-                    .accessibilityAddTraits(.isModal)
-                    .transition(.move(edge: .bottom))
-                    .zIndex(3)
+                if model.homeB1 {
+                    // M2: the offer fades, and the sheet goes down as the walk sheet comes up.
+                    HomeB1Overlay(model: model, part: .header)
+                        .transition(.opacity)
+                        .zIndex(3)
+                    HomeB1Overlay(model: model, part: .sheet)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(3)
+                } else {
+                    PickSheet(model: model)
+                        .accessibilityAddTraits(.isModal)
+                        .transition(.move(edge: .bottom))
+                        .zIndex(3)
+                }
             }
 
             if model.confirmEnd {

@@ -99,6 +99,82 @@ final class WalkModel {
     /// She stopped the alert with her duress PIN: her phone shows a normal cancel (4.5d), while
     /// Mom and Lia's alert stays on (M4.5d). Nothing on her screen differs.
     var duress = false
+    // MARK: Home, B1 "Choose tonight"
+
+    /// Tonight's mode on Home: it sets who walks with her, the tint and the tools.
+    enum Tonight: Equatable, CaseIterable { case nightwalk, nightOut, commute, traveling }
+    /// Ana's walk on Home: while she walks (B1 · 5), and almost home after Mei's own walk (B1 · 7).
+    enum AnaStrip: Equatable { case none, walking, almostHome }
+
+    /// Home is the walk's own map with B1's offer and sheet over it; the walk starts in place.
+    /// Flows that still open on the older walk sheet (2.1, 10.1, the film) leave it off.
+    var homeB1 = false
+    var tonight: Tonight = .nightwalk
+    /// Back on Home after a walk (B1 · 7): "Next walk", from home, with nothing of the walk left.
+    var b1Back = false
+    var anaStrip: AnaStrip = .none
+    /// B1's start: the map holds Home's framing while the route draws from her dot (M2, M3),
+    /// then eases into the walking zoom (M4).
+    var b1Drawing = false
+    /// Home's ways out: her face opens You, the offer opens Your circle, Ana's strip opens her walk,
+    /// and + New mode opens Modes. The app's root sets these.
+    @ObservationIgnored var onYou: (() -> Void)?
+    @ObservationIgnored var onCircle: (() -> Void)?
+    @ObservationIgnored var onAna: (() -> Void)?
+
+    /// Who walks with her in each mode.
+    var tonightCircle: [String] {
+        switch tonight {
+        case .nightwalk: return ["mom", "lia"]
+        case .nightOut, .traveling: return ["lia"]
+        case .commute: return ["mom"]
+        }
+    }
+
+    /// Picking a mode re-tints the sky, the map, the selected tile and the button, and sets who
+    /// walks with her. Her place and the time stay.
+    func chooseTonight(_ t: Tonight, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        Haptic.tick()
+        withAnimation(.easeInOut(duration: 0.35)) {
+            tonight = t
+            circle = tonightCircle
+            dating = t == .nightOut
+            commute = t == .commute
+        }
+    }
+
+    /// B1's start, in place: the sheet becomes the walk sheet, Mom and Lia land beside her the
+    /// moment she taps, then the map eases into the walking zoom (M2 to M4).
+    func startFromHome(fromUser: Bool = true) {
+        circle = tonightCircle
+        dating = tonight == .nightOut
+        commute = tonight == .commute
+        b1Back = false
+        anaStrip = .none
+        // M2: the route draws from her dot to her door in about 600 ms (the map does the drawing,
+        // or crossfades it in with Reduce Motion) while the sheet becomes the walk sheet.
+        b1Drawing = true
+        startWalk(fromUser: fromUser)
+        // M3: Mom and Lia land beside her as the route reaches home.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.landFaces() }
+        // M4: then the map eases into the walking zoom.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
+            withAnimation(.easeInOut(duration: 0.35)) { self?.b1Drawing = false }
+        }
+    }
+
+    /// Back on Home, the prototype has one walk per place: its button goes back to tonight's
+    /// Home (10:29, from 72 St), and the walk starts from there.
+    func restartTonight(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeInOut(duration: 0.35)) {
+            b1Back = false
+            anaStrip = .none
+            progress = Route.atStart
+        }
+    }
+
     /// 18.2: who can see her on this walk, from the docked card's status line.
     var whoSheet = false
     /// After Stop sharing with everyone: who could see her, for "Mom & Lia can't see you now".
@@ -204,9 +280,10 @@ final class WalkModel {
     enum WatchPage: Equatable { case ring, turn, words, replies }
 
     /// "Mom & Lia" or "Mom".
-    var circleNames: String {
-        let names = circle.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }
-        return names.joined(separator: " & ")
+    var circleNames: String { circleNames(for: circle) }
+
+    func circleNames(for people: [String]) -> String {
+        people.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }.joined(separator: " & ")
     }
 
     /// Home safe's line: "10:42 PM · 13 min with Mom & Lia".

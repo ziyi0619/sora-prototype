@@ -260,7 +260,9 @@ xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 # Home C, quiet glass: before she walks, Ana walking, back on Home; Midnight; Dating & Nights Out
 demo "$PHONE_UDID" "$PHONE_BUNDLE" home home "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" home-midnight home-midnight "10:29"
-demo "$PHONE_UDID" "$PHONE_BUNDLE" home-dating home-dating "11:08"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home-nightout home-nightout "11:08"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home-commute home-commute "11:40"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" home-traveling home-traveling "9:07"
 # Mei's phone, flows 1 to 6
 demo "$PHONE_UDID" "$PHONE_BUNDLE" start start "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" walking walking "10:34"
@@ -303,7 +305,7 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" island island "10:34"
 if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" film "* ]]; }; then
   pass "$PHONE_UDID" "$PHONE_BUNDLE" film film video "10:29"
 fi
-# The arc: Home, Walk me home, the walk with Mom's words, the check-in, Home safe. Video only.
+# The arc: Home, the walk started in place, Mom's words, the check-in, Home safe. Video only.
 if [ "$MODE" = full ] && { [ -z "$ONLY" ] || [[ " $ONLY " == *" arc "* ]]; }; then
   pass "$PHONE_UDID" "$PHONE_BUNDLE" arc arc video "10:29"
 fi
