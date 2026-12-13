@@ -124,9 +124,9 @@ struct YouScreen: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     let edge = midnight ? Color(0x0D1220) : Color(0xDFE7FF)
-                    LinearGradient(stops: [.init(color: edge.opacity(0), location: 0), .init(color: edge.opacity(0.9), location: 0.12),
+                    LinearGradient(stops: [.init(color: edge.opacity(0), location: 0), .init(color: edge, location: 0.19),
                                            .init(color: edge, location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 100)
+                        .frame(height: 124)
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -166,7 +166,7 @@ struct YouScreen: View {
                 }
                 .buttonStyle(.plain)
                 rule
-                toggleRow(.house, .blue, filled: true, "Home privacy", "When on, viewers see only the area around your door", $safety.homePrivacy)
+                toggleRow(.house, .blue, filled: true, "Home privacy", "When on, your exact door stays hidden", $safety.homePrivacy)
                 rule
                 toggleRow(.lock, .blue, filled: false, "Lock Screen status", nil, $safety.showWhoWalks)
             }

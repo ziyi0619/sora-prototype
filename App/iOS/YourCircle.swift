@@ -191,8 +191,8 @@ struct CircleScreen: View {
             .ignoresSafeArea()
 
             if let note = model.toast {
-                ToastView(toast: .init(text: note))
-                    .position(x: 201, y: inTab ? 750 : 805)
+                CircleToast(text: note)
+                    .position(x: 201, y: inTab ? 752 : 805)
                     .ignoresSafeArea()
                     .transition(.opacity)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -215,7 +215,7 @@ struct CircleScreen: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Your people").textStyle(.circlePeople, p.text)
+            Text("Your people").textStyle(.pushedTitle, p.text)
                 .accessibilityAddTraits(.isHeader)
             Text("Walk with you by default").textStyle(.section, p.text).padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
@@ -385,12 +385,31 @@ struct SendButton: View {
             .frame(width: 64, height: 44)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(midnight ? Color(0x2A3354, 0.9) : Color(0xEEF0FB, 0.92)).interactive(), in: Capsule())
+        .buttonStyle(KitPress())
+        // Inside a card: the kit's Secondary tint with its sheen and rim, no shadow or blur.
+        .inSheetGlass(Capsule(), fill: Kit.secondary(midnight: midnight).fill)
     }
 }
 
-/// 11.2: Lia's card. Walks with you by default (for future walks), and Remove from circle.
+/// The toast after a removal (11.4): a check on mint and the words, on floating glass.
+struct CircleToast: View {
+    var text: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle().fill(Color(0xD6F0E5)).frame(width: 28, height: 28)
+                .overlay(Icon(name: .check, size: 16, color: Color(0x17664F), lineWidth: 1.6))
+            Text(text).textStyle(.kitToast, Ink.navy)
+        }
+        .padding(.leading, 9).padding(.trailing, 19)
+        .frame(height: 44)
+        .glass(Capsule(), fill: Kit.float(midnight: false))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 11.2: Lia's card: her face, her status, whether she walks with Mei by default, and Remove from
+/// circle at the end.
 private struct PersonCard: View {
     var model: CircleModel
     var who: String
@@ -399,46 +418,32 @@ private struct PersonCard: View {
         SoraSheet {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
-                    Face(name: model.photo(who), size: 72, ring: 2.5).padding(.top, 18)
-                    Text(model.name(who)).textStyle(.title, Ink.navy).padding(.top, 12)
+                    Face(name: model.photo(who), size: 70, ring: 3.5).padding(.top, 18)
+                    Text(model.name(who)).textStyle(.sheetTitle, Ink.navy).padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
-                    statusLine.padding(.top, 2)
-                    VStack(spacing: 0) {
-                        Toggle(isOn: Binding(get: { model.defaults.contains(who) }, set: { model.setDefault(who, $0) })) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text("Walks with you by default").textStyle(.bodyMedium, Ink.navy)
-                                Text("For future walks, not one in progress").textStyle(.circleSmall, Ink.body)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .tint(Ink.periwinkle)
-                        .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 9)
-                        .frame(minHeight: 58)
-                        Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 16)
-                        Button { model.askRemove(who) } label: {
-                            Text("Remove from circle").textStyle(.button, Color(0xB3263F))
-                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                                .padding(.leading, 16)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Asks first.")
+                    PersonStatus(model: model, who: who, centered: true).padding(.top, 2)
+                    Toggle(isOn: Binding(get: { model.defaults.contains(who) }, set: { model.setDefault(who, $0) })) {
+                        Text("Walks with you by default").textStyle(.bodyMedium.sized(17, 22), Ink.navy)
                     }
+                    .tint(Ink.periwinkle)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .frame(minHeight: 56)
                     .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
                     .padding(.top, 24)
+                    QuietButton(title: "Remove from circle", height: 54, hint: "Asks first.", destructive: true) {
+                        model.askRemove(who)
+                    }
+                    .padding(.top, 12)
                 }
                 .frame(maxWidth: .infinity)
-                SheetCloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
+                KitIconButton(glyph: .close, label: "Close") { model.close() }
+                    .padding(.top, 2).padding(.trailing, -4)
             }
         }
     }
-
-    private var statusLine: some View {
-        PersonStatus(model: model, who: who, centered: true)
-    }
 }
 
-/// 11.6: Nia joined in person today, so for 2 days she gets alerts only.
+/// 11.6: Nia joined in person today, so for 2 days she gets alerts only. Then Mei chooses.
 private struct NiaCard: View {
     var model: CircleModel
 
@@ -446,10 +451,10 @@ private struct NiaCard: View {
         SoraSheet {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 0) {
-                    Face(name: "nia", size: 72, ring: 2.5).padding(.top, 18)
-                    Text("Nia").textStyle(.title, Ink.navy).padding(.top, 12)
+                    Face(name: "nia", size: 70, ring: 3.5).padding(.top, 18)
+                    Text("Nia").textStyle(.sheetTitle, Ink.navy).padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Added in person today").textStyle(.circleSmall, Ink.body).padding(.top, 2)
+                    Text("Added in person today").textStyle(.circleSmall, Ink.body).padding(.top, 4)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("What Nia sees").textStyle(.circleSees, Ink.navy)
                             .accessibilityAddTraits(.isHeader)
@@ -458,7 +463,7 @@ private struct NiaCard: View {
                             Text("Alerts only").textStyle(.bodyMedium.sized(17, 22), Ink.navy)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
                         .frame(minHeight: 56)
                         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(0x112E63, 0.05)))
                         .accessibilityElement(children: .combine)
@@ -467,22 +472,17 @@ private struct NiaCard: View {
                             .textStyle(.circleSmall, Ink.body)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 8)
-                        Button { model.askRemove("nia") } label: {
-                            Text("Remove from circle").textStyle(.button, Color(0xB3263F))
-                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                                .padding(.leading, 16)
-                                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(0x112E63, 0.05)))
-                                .contentShape(Rectangle())
+                        QuietButton(title: "Remove from circle", height: 54, hint: "Asks first.", destructive: true) {
+                            model.askRemove("nia")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Asks first.")
                         .padding(.top, 16)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 24)
                 }
                 .frame(maxWidth: .infinity)
-                SheetCloseButton { model.close() }.padding(.top, -4).padding(.trailing, -7)
+                KitIconButton(glyph: .close, label: "Close") { model.close() }
+                    .padding(.top, 2).padding(.trailing, -4)
             }
         }
     }
@@ -496,23 +496,21 @@ private struct RemoveConfirm: View {
     var body: some View {
         SoraSheet {
             VStack(spacing: 0) {
-                Face(name: model.photo(who), size: 56, ring: 2.5).padding(.top, 22)
-                Text("Remove \(model.name(who))?").textStyle(.title, Ink.navy)
+                Face(name: model.photo(who), size: 55, ring: 3).padding(.top, 22)
+                Text("Remove \(model.name(who))?").textStyle(.sheetTitle, Ink.navy)
                     .multilineTextAlignment(.center)
                     .padding(.top, 14)
                     .accessibilityAddTraits(.isHeader)
-                Text("She stops seeing your walks at once, including one in progress, and won't be part of future walks. SORA won't notify her.")
-                    .textStyle(.body, Ink.body)
+                Text("She stops seeing your walks at once. SORA won't notify her.")
+                    .textStyle(.sheetBody, Ink.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
-                Button { model.remove(who) } label: {
-                    Text("Remove").textStyle(.button, Ink.coralInk).frame(maxWidth: .infinity, minHeight: 48)
-                        .contentShape(Rectangle())
+                QuietButton(title: "Remove", height: 54,
+                            hint: "Takes \(model.name(who)) out of your circle at once. SORA won't tell her.", destructive: true) {
+                    model.remove(who)
                 }
-                .buttonStyle(Pressable())
                 .padding(.top, 22)
-                .accessibilityHint("Takes \(model.name(who)) out of your circle at once. SORA won't tell her.")
                 PrimaryButton(title: "Keep \(model.name(who))") { model.keep() }
                     .padding(.top, 8)
             }

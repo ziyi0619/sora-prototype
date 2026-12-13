@@ -22,34 +22,37 @@ struct DuressPINSheet: View {
 
     var body: some View {
         SoraSheet {
-            ZStack(alignment: .topTrailing) {
-                VStack(spacing: 0) {
-                    SafetyDisc(icon: .lock, fill: Color(0x5972C3, 0.12), ink: Color(0x4558BF)).padding(.top, 22)
-                    Text("Duress PIN").textStyle(.title, Ink.navy).padding(.top, 14)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Use it if someone makes you cancel an alert. On your phone, the alert looks canceled. SORA keeps sending it to the people walking with you.")
-                        .textStyle(.body, Ink.body)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 6)
-                    Button(action: onSeeWhatHappens) {
-                        Text("See what happens").textStyle(.button, Color(0x4558BF))
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(Pressable())
-                    .padding(.top, 22)
-                    .accessibilityHint("Shows both phones. Preview only. No one is notified.")
-                    Text("Preview only. No one is notified.").textStyle(.sheetSmall, Ink.body)
-                        .multilineTextAlignment(.center)
-                    PrimaryButton(title: "Change PIN") { PrototypeNote.show() }
-                        .padding(.top, 8)
+            VStack(spacing: 0) {
+                SafetyDisc(icon: .lock, fill: Color(0x5972C3, 0.12), ink: Color(0x4558BF)).padding(.top, 22)
+                Text("Duress PIN").textStyle(.sheetTitle, Ink.navy).padding(.top, 14)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Enter this PIN if someone makes you cancel an alert. The alert looks canceled on your phone, but SORA keeps sending it to the people walking with you.")
+                    .textStyle(.sheetBody, Ink.body)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+                Button(action: onSeeWhatHappens) {
+                    Text("See what happens").textStyle(.button, Color(0x4558BF))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
-                SheetCloseButton(action: onClose).padding(.top, 4).padding(.trailing, -7)
+                .buttonStyle(Pressable())
+                .padding(.top, 22)
+                .accessibilityHint("Shows both phones. Preview only. No one is notified.")
+                PrimaryButton(title: "Change PIN") { PrototypeNote.show() }
+                    .padding(.top, 8)
             }
+            .frame(maxWidth: .infinity)
         }
+        // The board draws no close button: a tap on the dim or VoiceOver's escape lowers it.
+        .accessibilityAction(.escape, onClose)
     }
+}
+
+extension TextStyle {
+    /// The safety and circle sheets' title, Manrope Bold 22/28, and their words, DM Sans 17/22.
+    static let sheetTitle = TextStyle(manrope: true, size: 22, lineHeight: 28, tracking: -0.3, relativeTo: .title2)
+    static let sheetBody = TextStyle(manrope: false, size: 17, lineHeight: 22, tracking: 0, relativeTo: .body)
 }
 
 /// 17.4 and 17.4b: Safety reset asks once, then says plainly what it could do. When a reset only
@@ -73,13 +76,13 @@ struct SafetyResetSheet: View {
         VStack(spacing: 0) {
             SafetyDisc(icon: .people, fill: Color(0xB22E44, 0.10), ink: Ink.coralInk).padding(.top, 22)
             Text("Remove everyone from your circle and sign out of your other devices?")
-                .textStyle(.title, Ink.navy)
+                .textStyle(.sheetTitle, Ink.navy)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
-            Text("Everyone stops seeing your walks, including one in progress. They aren't told why.")
-                .textStyle(.body, Ink.body)
+            Text("Everyone stops seeing your walks, including one in progress.")
+                .textStyle(.sheetBody, Ink.body)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -97,12 +100,12 @@ struct SafetyResetSheet: View {
     private var done: some View {
         VStack(spacing: 0) {
             SafetyDisc(icon: .clock, fill: Color(0x112E63, 0.07), ink: Ink.navy).padding(.top, 22)
-            Text("Reset partly done").textStyle(.title, Ink.navy)
+            Text("Reset partly done").textStyle(.sheetTitle, Ink.navy)
                 .multilineTextAlignment(.center)
                 .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
             Text("Everyone is removed. Couldn't sign out your iPad yet. Trying again.")
-                .textStyle(.body, Ink.body)
+                .textStyle(.sheetBody, Ink.body)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
