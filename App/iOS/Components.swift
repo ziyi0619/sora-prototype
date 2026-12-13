@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Buttons
 
-/// The one primary action: periwinkle gradient, a top highlight and the lift shadow.
+/// 5.0 / Button, Primary: the one primary action, in the mode's colour, in Liquid Glass. A coral
+/// fill (Call 911) keeps its white label.
 struct PrimaryButton: View {
     var title: String
     /// A glyph before the title, e.g. the check when Send love has gone.
@@ -10,56 +11,55 @@ struct PrimaryButton: View {
     var height: CGFloat = 54
     var fill: Color? = nil
     var hint = ""
+    var theme: Theme? = nil
     var action: () -> Void
+    @Environment(\.soraMode) private var mode
+    @Environment(\.soraTheme) private var envTheme
 
     var body: some View {
+        let kit = Kit.primary(mode, midnight: (theme ?? envTheme).midnight)
+        let ink = fill == nil ? kit.ink : Color.white
         Button(action: action) {
             HStack(spacing: 6) {
-                if let icon { Icon(name: icon, size: 18, color: .white, lineWidth: 2) }
+                if let icon { Icon(name: icon, size: 18, color: ink, lineWidth: 2) }
                 Text(title)
-                    .textStyle(.button, .white)
+                    .textStyle(.button, ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: height)
-                .background {
-                    let shape = Capsule()
-                    ZStack {
-                        if let fill { shape.fill(fill) }
-                        else { shape.fill(LinearGradient(colors: [Ink.primaryTop, Ink.primaryBottom], startPoint: .leading, endPoint: .trailing)) }
-                        // Inner highlight: 0 1 0 white 25 %.
-                        shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.25), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.08)), lineWidth: 1)
-                    }
-                }
-                .figmaShadow((fill ?? Ink.periwinkle).opacity(0.28), y: 8, blur: 20)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .glass(Capsule(), fill: fill ?? kit.fill, interactive: true)
+            .contentShape(Capsule())
         }
-        .buttonStyle(Pressable())
+        .buttonStyle(KitPress())
         .accessibilityHint(hint)
     }
 }
 
-/// White capsule with a hairline edge: End walk, Call Mei, the quiet buttons.
+/// 5.0 / Button, Secondary (End walk, Call Mei, the quiet buttons) or Destructive (a red label),
+/// in Liquid Glass.
 struct QuietButton: View {
     var title: String
     var height: CGFloat = 56
     var theme: Theme = .day
     var hint = ""
+    var destructive = false
     var action: () -> Void
 
     var body: some View {
+        let c = destructive ? Kit.destructive(midnight: theme.midnight) : Kit.secondary(midnight: theme.midnight)
         Button(action: action) {
             Text(title)
-                .textStyle(.button, theme.text)
+                .textStyle(.button, c.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(Capsule().fill(theme.tile))
-                .overlay(Capsule().strokeBorder(theme.tileStroke, lineWidth: 1))
-                .contrastEdge(Capsule())
+                .glass(Capsule(), fill: c.fill, interactive: true)
+                .contentShape(Capsule())
         }
-        .buttonStyle(Pressable())
+        .buttonStyle(KitPress())
         .accessibilityHint(hint)
     }
 }
@@ -92,10 +92,10 @@ struct CallButton: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { labelHeight = $0 }
             .padding(.horizontal, ax ? tall / 2 : 16).padding(.vertical, vertical)
             .frame(maxWidth: .infinity, minHeight: ax ? 64 : height)
-            .background(Capsule().fill(Ink.coralWash))
-            .overlay(Capsule().strokeBorder(Ink.coral.opacity(0.25), lineWidth: 1))
+            .glass(Capsule(), fill: Ink.coralWash.opacity(0.92), interactive: true)
+            .contentShape(Capsule())
         }
-        .buttonStyle(Pressable())
+        .buttonStyle(KitPress())
         .accessibilityHint("Calls emergency services. SORA never calls for you.")
     }
 }
@@ -122,7 +122,11 @@ struct HoldForHelpButton: View {
         // Board 12.2: with Increase Contrast the capsule is #F6C2CB with a 1 pt #861C28 edge and label.
         let high = contrast == .increased && !night
         let state = model.hold
-        let ink = night ? Ink.midHoldInk : Ink.coralInk
+        let kit = Kit.hold(midnight: night)
+        let ink = high ? Ink.holdEdgeHigh : kit.ink
+        // The deeper coral grows from the leading edge while she holds and fills it at two seconds;
+        // the label over it turns white.
+        let filled: CGFloat = state == .full ? 1 : (state == .holding ? max(0.008, model.holdFraction) : 0)
         // The label wraps at large text sizes and the capsule grows with it.
         HStack(spacing: 6) {
             Icon(name: .hand, size: 20, color: ink, lineWidth: 1.6)
@@ -132,21 +136,32 @@ struct HoldForHelpButton: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: height)
-        .background {
+        .overlay {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(night ? Ink.midHoldFill : Ink.coralWash)
-                    Rectangle().fill(Ink.coral.opacity(0.22))
-                        .frame(width: state == .full ? 0 : max(1.2, geo.size.width * model.holdFraction))
+                    Rectangle().fill(kit.fill)
+                    HStack(spacing: 6) {
+                        Icon(name: .hand, size: 20, color: .white, lineWidth: 1.6)
+                        Text(label).textStyle(.button, .white)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
-                .clipShape(Capsule())
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+                .mask(alignment: .leading) { Rectangle().frame(width: geo.size.width * filled) }
             }
+            .clipShape(Capsule())
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .overlay(Capsule().strokeBorder(high ? Ink.holdEdgeHigh : (state == .full ? Ink.coral.opacity(0.3) : .clear), lineWidth: 1))
+        .glass(Capsule(), fill: high ? Ink.coralWash : kit.capsule, interactive: true)
+        .overlay(Capsule().strokeBorder(high ? Ink.holdEdgeHigh : .clear, lineWidth: 1))
         .padding(2)
         .overlay {
             if state == .rest {
-                Capsule().strokeBorder(night ? Ink.midHoldRing : (high ? Ink.holdEdgeHigh.opacity(0.18) : Ink.coral.opacity(0.18)), lineWidth: 2).padding(-2)
+                Capsule().strokeBorder(high ? Ink.holdEdgeHigh.opacity(0.18) : Kit.holdRing, lineWidth: 2).padding(-2)
             }
         }
         .contentShape(Capsule())
@@ -285,31 +300,35 @@ struct WhoPill: View {
 struct LocateButton: View {
     var theme: Theme = .day
     var body: some View {
-        Button {} label: {
-            Icon(name: .locate, size: 24, color: theme.text, filled: true, lineWidth: 1.8)
-                .frame(width: 48, height: 48)
-                .glass(Circle(), fill: theme.glassFill)
-        }
-        .buttonStyle(Pressable())
-        .accessibilityLabel("Show where you are")
+        KitIconButton(glyph: .locate, theme: theme, label: "Show where you are") {}
+            .frame(width: 48, height: 48)
     }
 }
 
+/// 5.0 / Toast: a glass capsule, 44 pt, with a face or a check disc and one line.
 struct ToastView: View {
     var toast: WalkModel.Toast
+    var theme: Theme = .day
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let face = toast.face { Face(name: face, size: 20, ring: 1.5, shadow: false) }
-            Text(toast.text).textStyle(.bodyMedium, Ink.navy)
-                .multilineTextAlignment(.center)
+        let night = theme.midnight
+        HStack(spacing: 10) {
+            if let face = toast.face {
+                Face(name: face, size: 28, ring: 2, shadow: false)
+            } else {
+                Circle().fill(night ? Color(0x1F4A3C) : Color(0xD6F0E5)).frame(width: 28, height: 28)
+                    .overlay(Icon(name: .check, size: 16, color: night ? Color(0x9FEBCB) : Color(0x17664F), lineWidth: 1.8))
+                    .accessibilityHidden(true)
+            }
+            Text(toast.text).textStyle(.kitToast, night ? Color(0xF2F4FF) : Ink.navy)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, toast.face == nil ? 17 : 11)
-        .padding(.trailing, 17)
-        .padding(.vertical, 9)
-        .frame(minHeight: toast.face == nil ? 40 : 41)
-        .glass(RoundedRectangle(cornerRadius: 18, style: .continuous), fill: Color.white.opacity(toast.face == nil ? 0.9 : 0.86))
+        .padding(.leading, 8)
+        .padding(.trailing, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .glass(RoundedRectangle(cornerRadius: 22, style: .continuous), fill: Kit.float(midnight: night))
         .accessibilityElement(children: .combine)
     }
 }
@@ -336,14 +355,15 @@ struct FloatingSheet<Content: View>: View {
     var topPadding: CGFloat = 25
     /// A fixed height lets the sheet spring between states while its content crossfades.
     var height: CGFloat? = nil
-    /// A mode's own sheet colour (Dating & Nights Out's rose); coral still wins.
+    /// A mode's own sheet colour; coral still wins. Without one, the kit's wash for the mode.
     var tint: Color? = nil
     @ViewBuilder var content: Content
+    @Environment(\.soraMode) private var mode
 
     var body: some View {
         VStack(spacing: 0) {
             if grabber {
-                Capsule().fill(theme.grabber).frame(width: 36, height: 5).padding(.top, 8)
+                Capsule().fill(Kit.sheetGrabber(midnight: theme.midnight)).frame(width: 36, height: 5).padding(.top, 8)
                     .accessibilityHidden(true)
             }
             content
@@ -353,7 +373,7 @@ struct FloatingSheet<Content: View>: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height, alignment: .top)
-        .glass(SheetShape(), fill: coral ? Ink.coralSheet : (tint ?? theme.sheetFill),
+        .glass(SheetShape(), fill: tint ?? Kit.sheet(mode, midnight: theme.midnight, alert: coral),
                edgeTop: coral ? Color.white.opacity(0.8) : (theme.midnight ? Color.white.opacity(0.16) : Color.white.opacity(0.7)),
                edgeBottom: coral ? Ink.coral.opacity(0.12) : (theme.midnight ? Color.white.opacity(0.04) : Color(0x1B2A5E, 0.06)))
     }
@@ -438,11 +458,10 @@ struct ReplyChip: View {
                 .fixedSize()
                 .padding(.horizontal, width == nil || sent ? 17 : 0)
                 .frame(width: sent ? nil : width, height: 36)
-                .background(Capsule().fill(sent ? Ink.action : theme.tile))
-                .overlay(Capsule().strokeBorder(sent ? .clear : theme.tileStroke, lineWidth: 1))
-                .contrastEdge(Capsule())
+                .glass(Capsule(), fill: sent ? Ink.action : Kit.secondary(midnight: theme.midnight).fill, interactive: true)
+                .contentShape(Capsule())
         }
-        .buttonStyle(Pressable())
+        .buttonStyle(KitPress())
         .accessibilityLabel(sent ? "Sent to Mom" : label)
         .accessibilityHint(label == "Almost home" && !sent ? "Sends Mom \"Almost home\"." : "")
     }

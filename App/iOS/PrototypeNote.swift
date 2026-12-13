@@ -29,11 +29,11 @@ struct PrototypeNoteToast: View {
     var note = PrototypeNote.shared
     var body: some View {
         if note.shown {
-            Text(note.text).textStyle(.bodyMedium, .white)
+            // 5.0 / Toast, in glass.
+            Text(note.text).textStyle(.kitToast, Ink.navy)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 18).padding(.vertical, 9).frame(minHeight: 40)
-                .background(Capsule().fill(Color(0x1B2A5E, 0.92)))
-                .floatShadow()
+                .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 44)
+                .glass(RoundedRectangle(cornerRadius: 22, style: .continuous), fill: Kit.float(midnight: false))
                 .padding(.top, 60)
                 .transition(.opacity.combined(with: .move(edge: .top)))
                 .allowsHitTesting(false)

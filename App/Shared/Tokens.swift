@@ -207,11 +207,12 @@ extension View {
     }
 }
 
-/// How floating chrome is made. `.board` follows the Figma recipe (white over a 20 pt blur with
-/// an edge light); `.liquid` uses Apple's Liquid Glass with the same tint (launch with `-glass liquid`).
+/// How floating chrome is made. `.liquid`, the default, is Apple's Liquid Glass tinted from the
+/// kit; `.board` follows the older Figma recipe (white over a 20 pt blur with an edge light), kept
+/// for comparisons (launch with `-glass board`).
 enum GlassKind {
     case board, liquid
-    static var current: GlassKind { UserDefaults.standard.string(forKey: "glass") == "liquid" ? .liquid : .board }
+    static var current: GlassKind { UserDefaults.standard.string(forKey: "glass") == "board" ? .board : .liquid }
 }
 
 struct Theme: Equatable {
@@ -223,7 +224,7 @@ struct Theme: Equatable {
     var body: Color { midnight ? Ink.midMeta : Ink.body }
     /// Meta text sits on glass or tinted grounds, so it takes the body ink (#4A5275) to reach 4.5:1.
     var meta: Color { midnight ? Ink.midMeta : Ink.metaLine }
-    var glassFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.78) }
+    var glassFill: Color { midnight ? Color(0x1A2238, 0.72) : Color.white.opacity(0.78) }
     var sheetFill: Color { midnight ? Ink.midGlass : Color.white.opacity(0.82) }
     var bubble: Color { midnight ? Ink.midBubble : Ink.bubble }
     var tile: Color { midnight ? Ink.midTile : .white }
@@ -249,6 +250,8 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
     var edgeTop: Color = Color.white.opacity(0.7)
     var edgeBottom: Color = Color(0x1B2A5E, 0.06)
     var shadow = true
+    /// Controls take interactive glass, which answers a touch; surfaces don't.
+    var interactive = false
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -280,20 +283,22 @@ struct GlassBackground<S: InsettableShape>: ViewModifier {
                         }
                     }
             case .liquid:
+                // Liquid Glass draws its own rim light and lift, so no edge or shadow is added.
                 content
-                    .glassEffect(.regular.tint(fill.opacity(0.6)), in: shape)
-                    .overlay(shape.strokeBorder(edge, lineWidth: 1))
+                    .glassEffect(interactive ? Glass.regular.tint(fill).interactive() : Glass.regular.tint(fill), in: shape)
             }
             }
         }
-        .figmaShadow(shadow ? Color(0x1B2A5E, 0.12) : .clear, y: 6, blur: 20)
+        .figmaShadow(shadow && GlassKind.current == .board ? Color(0x1B2A5E, 0.12) : .clear, y: 6, blur: 20)
     }
 }
 
 extension View {
     func glass<S: InsettableShape>(_ shape: S, fill: Color, edgeTop: Color = Color.white.opacity(0.7),
-                                  edgeBottom: Color = Color(0x1B2A5E, 0.06), shadow: Bool = true) -> some View {
-        modifier(GlassBackground(shape: shape, fill: fill, edgeTop: edgeTop, edgeBottom: edgeBottom, shadow: shadow))
+                                  edgeBottom: Color = Color(0x1B2A5E, 0.06), shadow: Bool = true,
+                                  interactive: Bool = false) -> some View {
+        modifier(GlassBackground(shape: shape, fill: fill, edgeTop: edgeTop, edgeBottom: edgeBottom, shadow: shadow,
+                                 interactive: interactive))
     }
 }
 

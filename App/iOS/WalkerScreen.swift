@@ -119,6 +119,13 @@ struct WalkerScreen: View {
     private var theme: Theme { model.theme }
 
     var body: some View {
+        // The kit's tints follow tonight's mode and the theme, down to every control.
+        stage
+            .environment(\.soraMode, model.soraMode)
+            .environment(\.soraTheme, model.theme)
+    }
+
+    @ViewBuilder private var stage: some View {
         ZStack(alignment: .top) {
             (theme.midnight ? Ink.midGround : Ink.ground).ignoresSafeArea()
 
@@ -579,8 +586,8 @@ struct HelpContent: View {
                 VStack(spacing: 16) {
                     CallButton(title: model.traveling ? "Police · Call 110" : "Call emergency services")
                     SheetActions(model: model) { stacked in
-                        QuietButton(title: "I'm OK", height: stacked ? 64 : 52,
-                                    hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
+                        ImOKButton(filled: false, height: stacked ? 64 : 52,
+                                   hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
                     }
                 }
                 .padding(.top, 16)
@@ -627,8 +634,8 @@ struct MissedContent: View {
                         CallButton().transition(.textBlock)
                     }
                     SheetActions(model: model) { stacked in
-                        PrimaryButton(title: "I'm OK", height: stacked ? 64 : 52,
-                                      hint: "Lets Mom and Lia know you're OK and stops the alert.") { model.imOK() }
+                        ImOKButton(filled: true, height: stacked ? 64 : 52,
+                                   hint: "Lets Mom and Lia know you're OK and stops the alert.") { model.imOK() }
                     }
                 }
                 .padding(.top, 16)

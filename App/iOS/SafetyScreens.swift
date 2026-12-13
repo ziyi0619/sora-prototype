@@ -89,14 +89,8 @@ struct SafetyResetSheet: View {
             }
             .buttonStyle(Pressable())
             .padding(.top, 22)
-            Button(action: onReset) {
-                Text("Remove and sign out").textStyle(.button, Ink.coralInk)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Capsule().fill(Ink.coralWash))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(Pressable())
-            .padding(.top, 8)
+            QuietButton(title: "Remove and sign out", height: 54, destructive: true, action: onReset)
+                .padding(.top, 8)
         }
     }
 

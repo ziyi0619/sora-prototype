@@ -43,14 +43,7 @@ struct SoraSheet<Content: View>: View {
 struct SheetCloseButton: View {
     var action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Circle().fill(Color(0x112E63, 0.06)).frame(width: 30, height: 30)
-                .overlay(Icon(name: .xmark, size: 16, color: Ink.navy, lineWidth: 1.6))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable())
-        .accessibilityLabel("Close")
+        KitIconButton(glyph: .close, label: "Close", action: action)
     }
 }
 
@@ -249,17 +242,9 @@ struct WhoCanSeeYouSheet: View {
                 }
             }
             .padding(.top, 6)
-            Button { model.stopSharingWithEveryone() } label: {
-                Text("Stop sharing with everyone").textStyle(.button, Ink.coralInk)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 27)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Capsule().fill(Ink.coralWash))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(Pressable())
-            .padding(.top, 16)
-            .accessibilityHint("Everyone stops seeing this walk at once.")
+            QuietButton(title: "Stop sharing with everyone", height: 54, hint: "Everyone stops seeing this walk at once.",
+                        destructive: true) { model.stopSharingWithEveryone() }
+                .padding(.top, 16)
         }
         .animation(.easeOut(duration: 0.2), value: model.circle)
         .animation(.easeOut(duration: 0.2), value: model.alertsOnly)

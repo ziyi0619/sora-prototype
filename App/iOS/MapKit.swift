@@ -380,9 +380,7 @@ struct PlaceChipKit: View {
         .padding(.leading, 4)
         .padding(.trailing, 12)
         .frame(height: 28)
-        .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
-        .contrastEdge(Capsule())
-        .floatShadow()
+        .glass(Capsule(), fill: night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8))
     }
 }
 

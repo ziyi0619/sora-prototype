@@ -1377,8 +1377,7 @@ struct B1HomeMarker: View {
             Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
                 .padding(.horizontal, 12)
                 .frame(height: 28)
-                .background(Capsule().fill(Color.white.opacity(0.8)))
-                .floatShadow()
+                .glass(Capsule(), fill: Color.white.opacity(0.8))
                 .padding(side.edge, 164)
                 .frame(width: 280, height: 280, alignment: side.alignment)
         }
@@ -1410,8 +1409,7 @@ struct B1PlaceChip: View {
             }
             .padding(.leading, left ? 12 : 4).padding(.trailing, left ? 4 : 12)
             .frame(height: 28)
-            .background(Capsule().fill(night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8)))
-            .floatShadow()
+            .glass(Capsule(), fill: night ? Color(0x1A2238, 0.88) : Color.white.opacity(0.8))
             .offset(x: left ? -34 : 34)
         }
         .frame(width: 240, height: 96, alignment: left ? .trailing : .leading)
