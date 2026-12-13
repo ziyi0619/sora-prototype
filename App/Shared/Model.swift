@@ -162,7 +162,7 @@ final class WalkModel {
         progress = Route.atStart
         eta = "12 min"; homeAt = "Home at 11:20"; miles = "0.5 mi"
         turnDistance = "250 ft"; turnStreet = "Left on Broadway"; turnIsHome = false
-        checkedInLine = "Checked in at 11:00 · Next check-in at 11:13"
+        checkedInLine = "Checked in at 11:00\nNext check-in at 11:13"
         walkMinutes = "12 min"; homeSafeTime = "11:20 PM"
         setCountdown(299)
         if land { landFace(1) }
@@ -178,7 +178,7 @@ final class WalkModel {
         tools = .commuteBus
         dockedNote = DockedNote(face: "mom", title: "Quiet mode", line: "Mom sees you only if you leave your usual way", width: 342)
         eta = "22 min"; homeAt = "Home at 11:53"; miles = "0.7 mi"
-        etaNote = "Home at 11:53 · bus, then on foot"
+        etaNote = "Home at 11:53, bus, then on foot"
         fromLabel = "W 74 St stop"; walkMinutes = "13 min"; homeSafeTime = "11:53 PM"
         turnDistance = "0.2 mi"; turnStreet = "Right on Columbus Ave"; turnIsHome = false
     }
@@ -231,7 +231,7 @@ final class WalkModel {
         untilLine = "Until you arrive"
         statusSecondLine = "It's 7:12 AM for her"
         eta = "8 min"; homeAt = "Arrive at 9:20"; miles = "0.5 km"
-        etaNote = "Arrive at 9:20 · Your hotel"
+        etaNote = "Your hotel at 9:20"
         turnDistance = "450 m"; turnStreet = "Right at the next corner"; turnIsHome = false
         walkMinutes = "13 min"; homeSafeTime = "9:20 PM"
         setCountdown(299)
@@ -1079,7 +1079,7 @@ final class WalkModel {
     func copyReportDetails(service: String, fromUser: Bool = true) {
         if fromUser { takeOver() }
         #if os(iOS)
-        UIPasteboard.general.string = "\(helpAt) PM · Amsterdam Ave at W 80th St"
+        UIPasteboard.general.string = "\(helpAt) PM, Amsterdam Ave at W 80th St"
         #endif
         finishReport("Copied. Opening \(toastName(service))")
     }

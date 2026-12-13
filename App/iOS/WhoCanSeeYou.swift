@@ -194,7 +194,7 @@ struct WhoCanSeeYouSheet: View {
                 GroupedList {
                     ForEach(Array(model.circle.enumerated()), id: \.element) { i, who in
                         if i > 0 { ListRule(inset: 64) }
-                        person(who, safety.homePrivacy ? "Live location · door hidden" : "Exact location · until home") {
+                        person(who, safety.homePrivacy ? "Live location" : "Exact location, until home") {
                             model.removeFromWalk(who)
                         }
                         .transition(.opacity)

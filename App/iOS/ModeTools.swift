@@ -327,7 +327,7 @@ private struct TravelTools: View {
     private func localNumber(icon: IconName, title: String, number: String) -> some View {
         Button {
             model.takeOver()
-            PrototypeNote.show("\(title) · \(number) · Nothing is dialed in this prototype")
+            PrototypeNote.show("\(title), \(number). Nothing is dialed in this prototype")
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
@@ -424,7 +424,7 @@ struct VenueChip: View {
                 .overlay(Icon(name: .glass, size: 16, color: roseInk, lineWidth: 1.3))
             VStack(alignment: .leading, spacing: 0) {
                 Text("Dakota Bar").textStyle(.toolTitle, Ink.navy)
-                Text("You're here · open till 2 AM").textStyle(.toolSub, toolSubInk)
+                Text("You're here\nOpen till 2 AM").textStyle(.toolSub, toolSubInk)
             }
         }
         .padding(.leading, 8).padding(.trailing, 20).padding(.vertical, 8)
@@ -546,7 +546,7 @@ struct NewModeScreen: View {
                         rule
                         tool(.phone, "Call me away", nil, $callMeAway)
                         rule
-                        tool(.moon, "Quiet unless I leave my usual way", "Bus to W 74 St · saved on this phone · Change", $quietUnless)
+                        tool(.moon, "Quiet unless I leave my usual way", "Bus to W 74 St, saved on this phone", $quietUnless)
                         rule
                         tool(.shield, "Local help", "Numbers and a help phrase", $localHelp)
                         rule

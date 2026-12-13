@@ -33,7 +33,7 @@ final class MomModel: MapDriving {
     var homeArea: Bool { homePrivacy }
     /// MC1b: Mei left her usual way, so her pin is where she is.
     var walkerOverride: CLLocationCoordinate2D? { card == .offWay ? Route.offWay : nil }
-    var pillTitle = "Mei · 13 min · home 10:42 PM"
+    var pillTitle = "Mei, 13 min, home 10:42 PM"
     /// The ETA sheet, set to each frame's clock.
     var eta = "12 min"
     var homeAt = "Home at 10:42"
@@ -228,7 +228,7 @@ struct MomScreen: View {
                             Text("Near home around \(near)").textStyle(.expectedHome, Ink.body)
                                 .padding(.bottom, 16)
                         } else if !quietSheet {
-                            ETABlock(eta: model.eta, sub: "\(model.homeAt) · \(model.miles)")
+                            ETABlock(eta: model.eta, sub: "\(model.homeAt), \(model.miles)")
                                 .transition(.opacity)
                         }
                         Spacer(minLength: 0)
@@ -342,7 +342,7 @@ struct MomScreen: View {
     /// and Send love stay as they are, with no Call 911.
     private var offWayCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(model.watchedName) left her usual way · 11:33").textStyle(.button, Ink.navy)
+            Text("\(model.watchedName) left her usual way").textStyle(.button, Ink.navy)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Updated 11:33").textStyle(.alertSpotLabel, Color(0x5A6180))
                 .fixedSize(horizontal: false, vertical: true)
@@ -427,7 +427,7 @@ struct MeiIsHome: View {
             Face(name: model.watched, size: ana ? 67 : 96, ring: ana ? 2.5 : 3).offset(x: ana ? 165 : 150, y: ana ? 287 : 257)
             VStack(spacing: 8) {
                 Text("\(model.watchedName) is home").textStyle(.display, Ink.navy)
-                Text("\(model.homeTime) · Sharing ended").textStyle(.body, Ink.body)
+                Text("Sharing ended at \(model.homeTime)").textStyle(.body, Ink.body)
             }
             .frame(width: 402)
             .offset(y: ana ? 382 : 396)

@@ -27,7 +27,7 @@ struct ActivityStatus: Codable, Hashable {
     var title: String {
         switch kind {
         case .due: return "Check-in \(ringTime)"
-        case .walking, .checked: return "\(eta) · \(homeAt)"
+        case .walking, .checked: return "\(eta), \(homeAt.replacingOccurrences(of: "Home at ", with: "home "))"
         case .missed, .sound, .call: return "Are you okay?"
         case .home: return "Home safe!"
         }
@@ -331,7 +331,7 @@ struct IslandExpandedBottom: View {
     var body: some View {
         switch status.kind {
         case .walking, .checked, .home:
-            Text("\(status.eta) · \(status.homeAt)").font(.dmFixed(17, .semibold)).foregroundStyle(.white)
+            Text("\(status.eta), \(status.homeAt.replacingOccurrences(of: "Home at ", with: "home "))").font(.dmFixed(17, .semibold)).foregroundStyle(.white)
                 .monospacedDigit()
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

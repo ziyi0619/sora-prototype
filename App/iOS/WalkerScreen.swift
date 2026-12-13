@@ -563,7 +563,7 @@ struct WalkerScreen: View {
 
     private var etaSub: String {
         if model.sheet == .compact || model.miles == nil { return model.homeAt }
-        return "\(model.homeAt) · \(model.miles!)"
+        return "\(model.homeAt), \(model.miles!)"
     }
 }
 
@@ -591,8 +591,8 @@ struct HelpContent: View {
                 }
                 .frame(minHeight: 64)
                 // If Face ID doesn't match, the alert stays on and this line says so (4.5b).
-                let line = model.help == .faceIDFailed ? "Face ID didn't match · Alert still on"
-                    : (model.helpUnconfirmed ? "Trying again · Last shared at \(model.lastShared)" : "To \(model.circleNames) at \(model.helpAt)")
+                let line = model.help == .faceIDFailed ? "Face ID didn't match"
+                    : (model.helpUnconfirmed ? "Trying again" : "To \(model.circleNames) at \(model.helpAt)")
                 ZStack(alignment: .leading) {
                     Text(line)
                         .textStyle(.metaTight, Ink.coralDeep)
@@ -621,7 +621,7 @@ struct HelpContent: View {
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 VStack(spacing: 16) {
-                    CallButton(title: model.traveling ? "Police · Call 110" : "Call emergency services")
+                    CallButton(title: model.traveling ? "Police 110" : "Call emergency services")
                     SheetActions(model: model) { stacked in
                         ImOKButton(filled: false, height: stacked ? 64 : 52,
                                    hint: "Asks how to stop the alert: Face ID or your PIN.") { model.askToCancel() }
@@ -687,7 +687,7 @@ struct MissedContent: View {
         case .alertSent:
             return model.dating ? "\(model.circleNames) got a quiet nudge" : "Alert sent to \(model.circleNames) at \(model.missedAt)"
         case .sound, .call:
-            return model.dating ? "Your phone vibrates · \(model.circleNames) got a quiet nudge" : "Playing a sound"
+            return model.dating ? "Your phone vibrates\n\(model.circleNames) got a quiet nudge" : "Playing a sound"
         }
     }
 }

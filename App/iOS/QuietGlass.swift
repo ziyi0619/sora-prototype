@@ -695,7 +695,7 @@ struct ReportSheet: View {
                 .padding(.top, 8)
             HStack(spacing: 8) {
                 Icon(name: .clock, size: 18, color: Ink.navy, lineWidth: 1.5)
-                Text("\(model.helpAt) PM · Amsterdam Ave at W 80th St").textStyle(.bodyMedium, Ink.navy)
+                Text("\(model.helpAt) PM\nAmsterdam Ave at W 80th St").textStyle(.bodyMedium, Ink.navy)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 16)
