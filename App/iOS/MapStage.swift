@@ -408,18 +408,20 @@ struct MapStage: UIViewRepresentable {
                 room.contains(r) && !taken.contains { $0.insetBy(dx: -3, dy: -3).intersects(r) }
             }
             let text = model.homeLabel ?? "Home"
-            let hw = Self.labelWidth(text) + 24
+            let lines = text.split(separator: "\n").map(String.init)
+            let hw = (lines.map { Self.labelWidth($0) }.max() ?? 40) + 26
+            let hh: CGFloat = lines.count > 1 ? 46 : 30
             let homeOptions: [(B1Side, CGRect)] = [
-                (.below, CGRect(x: h.x - hw / 2, y: h.y + 24, width: hw, height: 28)),
-                (.right, CGRect(x: h.x + 24, y: h.y - 14, width: hw, height: 28)),
-                (.left, CGRect(x: h.x - 24 - hw, y: h.y - 14, width: hw, height: 28)),
-                (.above, CGRect(x: h.x - hw / 2, y: h.y - 52, width: hw, height: 28)),
+                (.right, CGRect(x: h.x + 24, y: h.y - hh / 2, width: hw, height: hh)),
+                (.below, CGRect(x: h.x - hw / 2, y: h.y + 24, width: hw, height: hh)),
+                (.left, CGRect(x: h.x - 24 - hw, y: h.y - hh / 2, width: hw, height: hh)),
+                (.above, CGRect(x: h.x - hw / 2, y: h.y - 24 - hh, width: hw, height: hh)),
             ]
             var usable = Array(homeOptions.enumerated().filter { fits($0.element.1, fixed) })
             if usable.isEmpty { usable = [(offset: 0, element: homeOptions[0])] }
             let chips: [(name: String, p: CGPoint, w: CGFloat)] = places.map { a in
                 let name = (a.title ?? nil) ?? ""
-                let label = Route.isHelpPoint(name) ? name : "\(name) · open"
+                let label = Route.isHelpPoint(name) ? name : "\(name) Open"
                 return (name, map.convert(a.coordinate, toPointTo: map), Self.labelWidth(label) + 42)
             }
             func chipRect(_ i: Int, _ left: Bool) -> CGRect {
@@ -1008,11 +1010,12 @@ struct MapStage: UIViewRepresentable {
             let name = a.title ?? ""
             if model.mapPreset.isB1 {
                 // B1: only open places, each lit warm, the chip opening to the right of its place.
-                let label = Route.isHelpPoint(name) ? name : "\(name) · open"
+                let label = name
                 let left = b1ChipSide[name] == .left
                 let v = Hosted(annotation: a, size: CGSize(width: 240, height: 96), anchor: CGPoint(x: (left ? 192 : 48) / 240, y: 0.5),
                                label: Route.isHelpPoint(name) ? name : "\(name), open now",
-                               content: AnyView(B1PlaceChip(label: label, store: Route.places.first { $0.name == name }?.store ?? false,
+                               content: AnyView(B1PlaceChip(label: label, open: !Route.isHelpPoint(name),
+                                                            store: Route.places.first { $0.name == name }?.store ?? false,
                                                             theme: model.theme, left: left)))
                 v.isHidden = b1Hidden.contains(name)
                 return v
@@ -1354,6 +1357,17 @@ struct B1HomeMarker: View {
     var theme: Theme = .day
     var side: B1Side = .below
 
+    @ViewBuilder private var homeLabel: some View {
+        let lines = label.split(separator: "\n").map(String.init)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(lines.first ?? label).textStyle(.homeLabelTitle, Ink.navy).fixedSize()
+            if lines.count > 1 {
+                Text(lines[1]).textStyle(.homeLabelMinutes, Color(0x6B7290)).fixedSize()
+            }
+        }
+        .padding(.horizontal, 13).padding(.vertical, 7)
+    }
+
     var body: some View {
         let night = theme.midnight
         ZStack {
@@ -1372,13 +1386,12 @@ struct B1HomeMarker: View {
                 .overlay(Icon(name: Route.walk == .tokyo ? .suitcase : .house, size: 18, color: .white, cut: Ink.navy,
                               filled: true, lineWidth: 1.45))
                 .markerShadow()
-            // The porch light stays brightest at Midnight: home keeps its white label (B1 · 6). The
-            // label sits 6 pt off the house, on whichever side the map has room for.
-            Text(label).textStyle(.chipLabel, Ink.navy).fixedSize()
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .glass(Capsule(), fill: Color.white.opacity(0.8))
-                .padding(side.edge, 164)
+            // The porch light stays brightest at Midnight: home keeps its white label (B1 6). The
+            // label sits 6 pt off the house, on whichever side the map has room for: "Home", then
+            // the minutes on a second line.
+            homeLabel
+                .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), fill: Color.white.opacity(0.78))
+                .padding(side.edge, side == .below || side == .above ? 164 : 164)
                 .frame(width: 280, height: 280, alignment: side.alignment)
         }
         .frame(width: 280, height: 280)
@@ -1389,6 +1402,8 @@ struct B1HomeMarker: View {
 /// An open place on Home, lit warm: "The Gin Mill · open". Help points carry no "open".
 struct B1PlaceChip: View {
     var label: String
+    /// Open late: "Open" follows the name in green. Help points carry none.
+    var open = true
     var store = false
     var theme: Theme = .day
     /// The chip opens to the left of its place when the right has no room.
@@ -1398,7 +1413,8 @@ struct B1PlaceChip: View {
         let night = theme.midnight
         let disc = Circle().fill(Color(0xFFC98A)).frame(width: 20, height: 20)
             .overlay(Icon(name: store ? .store : .fork, size: 12, color: Color(0x5A3410), lineWidth: 1.3))
-        let text = Text(label).textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
+        let text = Text("\(Text(label))\(Text(open ? " Open" : "").foregroundStyle(night ? Color(0x7FD9B0) : Color(0x1A8565)))")
+            .textStyle(.chipLabel, night ? Ink.midText : Ink.navy).fixedSize()
         ZStack(alignment: left ? .trailing : .leading) {
             Circle()
                 .fill(RadialGradient(colors: [Color(0xFFD9A8, night ? 0.35 : 0.50), Color(0xFFD9A8, 0)], center: .center,
@@ -1514,5 +1530,7 @@ struct StopNameChip: View {
 }
 
 private extension TextStyle {
+    static let homeLabelTitle = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
+    static let homeLabelMinutes = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
     static let stopName = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
 }

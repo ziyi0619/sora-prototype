@@ -844,19 +844,27 @@ enum PhoneDemos {
             // then back on Home at 10:48 with no trace of the walk, Ana 2 min from home.
             time(0, "10:29")
             shot(1.4, "B1-1")
-            at(2.4) { m.chooseTonight(.nightOut, fromUser: false) }
-            at(3.4) { m.chooseTonight(.commute, fromUser: false) }
-            at(4.4) { m.chooseTonight(.traveling, fromUser: false) }
-            at(5.4) { m.chooseTonight(.nightwalk, fromUser: false) }
-            time(6.6, "10:44")
-            at(6.8) { withAnimation(.easeInOut(duration: 0.35)) { m.anaStrip = .walking } }
-            shot(8.0, "B1-5")
-            time(9.2, "10:48")
-            at(9.4) {
+            // Pulled up: the sheet turns opaque, the tab bar shrinks to Home and the start moves
+            // beside it; then Choose tonight at full height (P1).
+            at(1.8) { m.homeScrollTarget = 333 }
+            shot(3.0, "Home-full")
+            at(3.2) { m.homeScrollTarget = 0 }
+            at(3.9) { m.openChooseTonight(fromUser: false) }
+            shot(4.8, "P1")
+            at(5.0) { m.closeChooseTonight(fromUser: false); m.homeScrollTarget = nil }
+            at(5.6) { m.chooseTonight(.nightOut, fromUser: false) }
+            at(6.4) { m.chooseTonight(.commute, fromUser: false) }
+            at(7.2) { m.chooseTonight(.traveling, fromUser: false) }
+            at(8.0) { m.chooseTonight(.nightwalk, fromUser: false) }
+            time(9.0, "10:44")
+            at(9.2) { withAnimation(.easeInOut(duration: 0.35)) { m.anaStrip = .walking } }
+            shot(10.4, "B1-5")
+            time(11.6, "10:48")
+            at(11.8) {
                 withAnimation(.easeInOut(duration: 0.35)) { m.b1Back = true; m.anaStrip = .almostHome; m.progress = 0.93 }
             }
-            shot(10.8, "B1-7")
-            at(12.0) { d.end() }
+            shot(13.2, "B1-7")
+            at(14.4) { d.end() }
         }
         return cues
     }

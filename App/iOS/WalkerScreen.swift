@@ -5,7 +5,7 @@ extension WalkModel: MapDriving {
     var mapPreset: MapPreset {
         switch screen {
         case .pick:
-            guard homeB1 else { return .pick }
+            guard homeB1 && !pickOpen else { return .pick }
             if anaStrip == .walking { return .homeB1Low }
             return b1Back ? .homeB1Back : .homeB1
         // At her door, home comes to rest mid-screen as the glass rises (1.2).
@@ -25,13 +25,13 @@ extension WalkModel: MapDriving {
     var companionsLeft: Bool { arrival != .none && arrival != .oneMinute }
     var wordsOnMap: Bool { words == .onMap }
     var homeLabel: String? {
-        if homeB1 && (screen == .pick || b1Drawing) {
+        if homeB1 && !pickOpen && (screen == .pick || b1Drawing) {
             if b1Back { return "Home" }
-            return Route.walk == .tokyo ? "Hotel · 13 min" : "Home · 13 min"
+            return Route.walk == .tokyo || tonight == .traveling ? "Hotel\n13 min" : "Home\n13 min"
         }
         return (screen == .pick || startPreset || arrival == .oneMinute) ? "Home" : nil
     }
-    var pickRoutes: Bool { screen == .pick && !homeB1 }
+    var pickRoutes: Bool { screen == .pick && (!homeB1 || pickOpen) }
     var lastStretch: Bool { arrival != .none }
     var haloMint: Bool { commute }
     var haloRose: Bool { dating }
@@ -77,7 +77,7 @@ extension WalkModel: MapDriving {
     }
     /// Home (B1) shows no route until she starts; then it draws from her dot.
     /// At the bar there's no route yet: live location starts when she heads home (N1).
-    var showsRoute: Bool { !(screen == .pick && homeB1) && tools != .nightBar }
+    var showsRoute: Bool { !(screen == .pick && homeB1 && !pickOpen) && tools != .nightBar }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
     /// While walking, chips stay clear of the docked card (y 56 to 173).
@@ -140,7 +140,7 @@ struct WalkerScreen: View {
 
             // Home's sky band stays while the route draws and the faces land (M2, M3), under the
             // walk's own card, and fades as the map eases into the walking zoom (M4).
-            if model.homeB1 && (model.screen == .pick || model.b1Drawing) {
+            if model.homeB1 && !model.pickOpen && (model.screen == .pick || model.b1Drawing) {
                 HomeB1Overlay(model: model, part: .sky)
                     .transition(.opacity)
             }
@@ -206,7 +206,7 @@ struct WalkerScreen: View {
             }
 
             if model.screen == .pick {
-                if model.homeB1 {
+                if model.homeB1 && !model.pickOpen {
                     // M2: the offer fades, and the sheet goes down as the walk sheet comes up.
                     HomeB1Overlay(model: model, part: .header, onHeaderBottom: { b1HeaderBottom = $0 })
                         .transition(.opacity)
@@ -219,7 +219,23 @@ struct WalkerScreen: View {
                         .accessibilityAddTraits(.isModal)
                         .transition(.move(edge: .bottom))
                         .zIndex(3)
+                        // From Home, a swipe down puts it away.
+                        .gesture(DragGesture(minimumDistance: 16).onEnded { g in
+                            if model.homeB1 && g.translation.height > 60 { model.closePick() }
+                        })
                 }
+            }
+            // P1 Choose tonight, at full height.
+            if model.screen == .pick && model.homeB1 && model.chooseOpen {
+                Color(0x1B2A5E, 0.12).ignoresSafeArea()
+                    .onTapGesture { model.closeChooseTonight() }
+                    .transition(.opacity)
+                    .zIndex(4)
+                ChooseTonightSheet(model: model)
+                    .position(x: 201, y: 58 + 400)
+                    .ignoresSafeArea()
+                    .transition(.move(edge: .bottom))
+                    .zIndex(4)
             }
 
             if model.confirmEnd {

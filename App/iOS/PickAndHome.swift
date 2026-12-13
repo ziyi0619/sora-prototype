@@ -26,7 +26,7 @@ struct PickSheet: View {
                 HStack(alignment: .top, spacing: 10) {
                     routeTile(selected: true, time: "13 min", via: Route.via, icon: .store, note: model.placesNote, noteColor: Ink.placeInk)
                         .frame(width: 173)
-                    routeTile(selected: false, time: Route.altTime, via: Route.altVia, icon: .museum, note: "Quiet by the museum", noteColor: Ink.body)
+                    routeTile(selected: false, time: Route.altTime, via: Route.altVia, icon: .museum, note: "Fewer open places", noteColor: Ink.body)
                         .frame(width: 171)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -51,7 +51,7 @@ struct PickSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
                 PrimaryButton(title: model.pickedNames.isEmpty ? "Choose who walks with you" : "Start walk with \(model.pickedNames)",
-                              hint: "Sharing and directions start now.") { model.startWalk() }
+                              hint: "Sharing and directions start now.") { model.homeB1 ? model.startFromPick() : model.startWalk() }
                     .disabled(model.pickedNames.isEmpty)
                     .padding(.top, 14)
                     .padding(.bottom, 35)

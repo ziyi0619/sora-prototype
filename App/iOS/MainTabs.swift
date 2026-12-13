@@ -36,8 +36,11 @@ struct MainTabs<P: View, C: View, Y: View>: View {
     @ViewBuilder var circle: C
     @ViewBuilder var you: Y
 
-    /// While she walks (from the tap on Start to Done on Home safe) only the walk is on screen.
-    private var walking: Bool { router.tab == .home && walk.screen != .pick }
+    /// While she walks (from the tap on Start to Done on Home safe) only the walk is on screen; so
+    /// too while 2.1, Choose tonight or New mode is up over Home.
+    private var walking: Bool {
+        router.tab == .home && (walk.screen != .pick || walk.pickOpen || walk.chooseOpen || walk.newModeShown)
+    }
 
     var body: some View {
         TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {

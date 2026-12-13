@@ -305,7 +305,8 @@ final class WalkModel {
     /// moment she taps, then the map eases into the walking zoom (M2 to M4).
     func startFromHome(fromUser: Bool = true, stepped: Bool = false) {
         b1Stepped = stepped
-        circle = tonightCircle
+        circle = pickedCircle ?? tonightCircle
+        pickedCircle = nil
         dating = tonight == .nightOut
         commute = tonight == .commute
         b1Back = false
@@ -343,6 +344,46 @@ final class WalkModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
             withAnimation(.easeInOut(duration: 0.35)) { self?.b1Drawing = false }
         }
+    }
+
+    /// Home's offer opens 2.1 Pick who walks with you over the map; its Start begins the walk
+    /// through the same in-place start.
+    var pickOpen = false
+    /// P1 Choose tonight, at full height: every mode with its people and tools.
+    var chooseOpen = false
+    /// Who she picked on 2.1, for this walk only.
+    var pickedCircle: [String]?
+    /// The demo scrolls Home's sheet to here (pulled up, the tab bar minimized).
+    var homeScrollTarget: CGFloat?
+
+    func openPick(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        pickedMom = tonightCircle.contains("mom"); pickedLia = tonightCircle.contains("lia")
+        withAnimation(Motion.sheet) { pickOpen = true }
+    }
+
+    func closePick(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { pickOpen = false }
+    }
+
+    func startFromPick(fromUser: Bool = true) {
+        var who: [String] = []
+        if pickedMom { who.append("mom") }
+        if pickedLia { who.append("lia") }
+        pickedCircle = who.isEmpty ? nil : who
+        withAnimation(Motion.sheet) { pickOpen = false }
+        startFromHome(fromUser: fromUser)
+    }
+
+    func openChooseTonight(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(Motion.sheet) { chooseOpen = true }
+    }
+
+    func closeChooseTonight(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeIn(duration: 0.3)) { chooseOpen = false }
     }
 
     /// The recorder's steps after M2: Mom and Lia land (M3), then the walking zoom (M4).
