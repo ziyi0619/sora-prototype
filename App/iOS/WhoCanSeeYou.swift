@@ -187,17 +187,16 @@ struct WhoCanSeeYouSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Text("Quick exit hides SORA at once. Sharing continues.").textStyle(.sheetSmall, Ink.body)
-                .multilineTextAlignment(.trailing)
+            Text("Sharing continues").textStyle(.sheetSmall, Ink.body)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
+            Text("Only for this walk").textStyle(.sheetSub, Ink.body)
+                .padding(.top, 18)
             if !model.circle.isEmpty {
-                section("Live location").padding(.top, 12)
+                section("Live location").padding(.top, 4)
                 GroupedList {
                     ForEach(Array(model.circle.enumerated()), id: \.element) { i, who in
                         if i > 0 { ListRule(inset: 64) }
-                        person(who, safety.homePrivacy ? "Live location" : "Exact location, until home") {
+                        person(who, "Until home", live: true) {
                             model.removeFromWalk(who)
                         }
                         .transition(.opacity)
@@ -209,7 +208,7 @@ struct WhoCanSeeYouSheet: View {
                 section("Alerts only").padding(.top, 12)
                 GroupedList {
                     ForEach(model.alertsOnly, id: \.self) { who in
-                        person(who, "Gets alerts, never your location") { model.removeAlertsOnly(who) }
+                        person(who, nil) { model.removeAlertsOnly(who) }
                             .transition(.opacity)
                     }
                 }
@@ -231,10 +230,8 @@ struct WhoCanSeeYouSheet: View {
             }
             .padding(.top, 6)
             section("Protections").padding(.top, 12)
-            Text("These apply to every walk, not just this one.").textStyle(.sheetSmall, Ink.body)
-                .fixedSize(horizontal: false, vertical: true)
             GroupedList {
-                SafetyToggle(title: "Home privacy", detail: "When on, viewers see an area, not your door", isOn: $safety.homePrivacy)
+                SafetyToggle(title: "Home privacy", detail: "When on, your exact door stays hidden", isOn: $safety.homePrivacy)
                 ListRule()
                 SafetyLinkRow(title: "Duress PIN", detail: "Looks canceled. SORA keeps sending it.", value: safety.duressPIN ? "On" : "Off") {
                     model.openSafety(.duress)
@@ -255,24 +252,11 @@ struct WhoCanSeeYouSheet: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Who can see you").textStyle(.title, Ink.navy)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Only for this walk").textStyle(.sheetSub, Ink.body)
-            }
+            Text("Who can see you").textStyle(.title, Ink.navy)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button { model.quickExitNow() } label: {
-                HStack(spacing: 6) {
-                    Icon(name: .xmark, size: 14, color: Ink.navy, lineWidth: 1.4)
-                    Text("Quick exit").textStyle(.sheetAction, Ink.navy)
-                }
-                .padding(.horizontal, 22)
-                .frame(minHeight: 44)
-                .background(Capsule().fill(Color(0x112E63, 0.07)))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(Pressable())
-            .accessibilityHint("Hides SORA at once. Sharing continues.")
+            QuietButton(title: "Quick exit", height: 44, hint: "Hides SORA at once. Sharing continues.") { model.quickExitNow() }
+                .frame(width: 121)
         }
     }
 
@@ -285,12 +269,25 @@ struct WhoCanSeeYouSheet: View {
         who == "mom" ? "Mom" : (who == "lia" ? "Lia" : who.capitalized)
     }
 
-    private func person(_ who: String, _ detail: String, remove: @escaping () -> Void) -> some View {
+    private func person(_ who: String, _ detail: String?, live: Bool = false, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             Face(name: who == "ana" ? "ana-close" : who, size: 36, ring: 2)
             VStack(alignment: .leading, spacing: 0) {
-                Text(name(who)).textStyle(.personName, Ink.navy)
-                Text(detail).textStyle(.sheetSmall, Ink.body).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Text(name(who)).textStyle(.personName, Ink.navy)
+                    if live {
+                        HStack(spacing: 4) {
+                            Circle().fill(Color(0xE0455F)).frame(width: 6, height: 6)
+                            Text("Live").textStyle(.liveBadgeSmall, Color(0xB22E44))
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(height: 20)
+                        .background(Capsule().fill(Color(0xE0455F, 0.14)))
+                    }
+                }
+                if let detail {
+                    Text(detail).textStyle(.sheetSmall, Ink.body).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
@@ -362,4 +359,8 @@ struct ArrivalArea: View {
         return .init(latitude: home.latitude + 28.4 / 110_574,
                      longitude: home.longitude + 60.4 / (111_320 * cos(home.latitude * .pi / 180)))
     }
+}
+
+private extension TextStyle {
+    static let liveBadgeSmall = TextStyle(manrope: false, weight: .semibold, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
 }
