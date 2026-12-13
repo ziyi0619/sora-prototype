@@ -171,9 +171,9 @@ struct MomScreen: View {
             VStack(alignment: .leading, spacing: 20) {
                 StatusPill(kind: .viewer(photo: model.watched, name: model.watchedName),
                            note: model.locationStale
-                               ? (model.expectedHome != nil ? "Last shared at \(model.lastShared) · Location not updating" : "Location not updating")
+                               ? (model.expectedHome != nil ? "Last shared at \(model.lastShared) · Location not updating" : "Last shared at \(model.lastShared)")
                                : model.pillNote,
-                           titleOverride: model.locationStale && model.expectedHome == nil ? "Last shared at \(model.lastShared)" : nil)
+                           titleOverride: model.locationStale && model.expectedHome == nil ? "Location not updating" : nil)
                 if model.card != .none {
                     alertCard.transition(.opacity)
                 }

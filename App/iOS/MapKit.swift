@@ -253,10 +253,12 @@ struct WalkerPin: View {
 
     var body: some View {
         let d: CGFloat = idle ? 40 : 48
+        // With no signal her photo is muted: 60 % of its colour, at 85 % inside the white ring.
         Image(photo).resizable().scaledToFill()
             .frame(width: d - 6, height: d - 6)
             .clipShape(Circle())
             .saturation(noSignal ? 0.6 : 1)
+            .opacity(noSignal ? 0.85 : 1)
             .padding(3)
             .background(Circle().fill(.white))
             .floatShadow()
