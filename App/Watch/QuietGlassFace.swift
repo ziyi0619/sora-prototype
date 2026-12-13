@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The watch in direction C, "Quiet glass". One screen built from layers that stay put while the
-/// walk changes state: the ground, the numeral with its light, the faces pill, the I'm OK lens,
-/// the line under it, the frost while she holds for help, and the bottom slot.
+/// The watch in direction C, "Quiet glass", on one grid (675:2445, 805:11083). One screen built from
+/// layers that stay put while the walk changes state: the mode's ground, the top row (mode glyph,
+/// Mom and Lia's pill, the system time), the main area (the numeral with its light, the turn card, or
+/// a headline over the I'm OK lens), the line under the lens, the frost while she holds for help,
+/// and the bottom slot.
 struct QuietGlassFace: View {
     var model: WalkModel
     var stage: WatchStage
@@ -31,19 +33,15 @@ struct QuietGlassFace: View {
         return model.hold == .holding ? model.holdFraction : 1
     }
 
+    /// One tint per mode, on every screen of the walk: alerts and Home safe add their light on top.
     private var tint: QuietTint {
-        switch screen {
-        case .home: return .home
-        case .missed, .alert: return .coral
-        default:
-            if model.theme.midnight { return .night }
-            if model.watchMode == .commute { return .commute }
-            switch stage.walk {
-            case .nightwalk: return .nightwalk
-            case .commute: return .commute
-            case .nightOut: return .nightOut
-            case .tokyo: return .tokyo
-            }
+        if model.theme.midnight { return .night }
+        if model.watchMode == .commute { return .commute }
+        switch stage.walk {
+        case .nightwalk: return .nightwalk
+        case .commute: return .commute
+        case .nightOut: return .nightOut
+        case .tokyo: return .tokyo
         }
     }
 
@@ -54,6 +52,7 @@ struct QuietGlassFace: View {
     /// The turn card takes the numeral's place: a turn within one block, or directions paused.
     private var cardShown: Bool { (screen == .walking || screen == .checked) && stage.cardUp }
     private var modeGlyph: IconName { model.watchMode == .commute ? .train : stage.walk.icon }
+    private var alertLight: Bool { screen == .missed || screen == .alert }
 
     /// Larger Text, walking: one scroll view with Hold for help pinned (C14).
     private var scrollsWalking: Bool { g.ax && (screen == .walking || screen == .checked) && !stage.cardUp }
@@ -66,16 +65,13 @@ struct QuietGlassFace: View {
                     .frame(width: grid.w, height: grid.h)
                     .accessibilityHidden(true)
             } else {
-                QuietGround(tint: tint, g: grid)
+                QuietGround(tint: tint, g: grid, home: screen == .home, alert: alertLight)
                     .id(tint)
                     .transition(.opacity)
             }
-            if screen == .alert {
-                // C4: a faint blush frost over the ground.
-                Color(0xF2A9BC, 0.12).accessibilityHidden(true)
-            }
             frostable(grid)
                 .blur(radius: reduceTransparency ? 0 : CGFloat(15 * frost))
+                .opacity(max(0, 1 - 2 * frost))
             frostLayer(grid)
             chrome(grid)
             bottomSlot(grid)
@@ -103,11 +99,10 @@ struct QuietGlassFace: View {
                 largerTextWalking(g)
             } else {
                 numeralBlock(g, outline: outline(g))
-                facesPill(g)
             }
             turnCard(g)
+            headline(g)
             lens(g)
-            missedTitle(g)
             lineUnderLens(g)
             pages(g)
             homeSafe(g)
@@ -115,23 +110,21 @@ struct QuietGlassFace: View {
         .frame(width: g.w, height: g.h, alignment: .topLeading)
     }
 
-    // MARK: The numeral
+    // MARK: The numeral (D1, W5.2)
 
     private func outline(_ g: QGrid) -> NumeralOutline {
         let digits = model.watchMinutes
         let first = NumeralOutline(digits, size: g.numeralSize, tracking: g.numeralTracking)
-        // Two digits: the numeral shrinks to keep "min" and the arrival beside it.
-        let widest = 92 * g.k
+        // Two digits keep the full size (13 at 140 pt, D16) while "min" still fits inside the margin.
+        let widest = g.w - 2 * g.margin - g.unitGap - 40 * g.k
         guard first.ink.width > widest else { return first }
         let size = g.numeralSize * widest / first.ink.width
         return NumeralOutline(digits, size: size, tracking: -0.04 * size)
     }
 
+    /// Every digit sits on the grid's baseline, its ink starting at the left margin.
     private func inkRect(_ g: QGrid, _ o: NumeralOutline) -> CGRect {
-        // Two digits (13 at 104 pt, D16) sit centred on the single digit's ink box.
-        let box = 0.75 * g.numeralSize
-        let y = model.watchMinutes.count > 1 ? g.inkTop + max(0, box - o.ink.height) / 2 : g.inkTop
-        return CGRect(x: g.inkLeft, y: y, width: o.ink.width, height: o.ink.height)
+        CGRect(x: g.inkLeft, y: g.numeralBaseline - o.baseline, width: o.ink.width, height: o.ink.height)
     }
 
     private var numeralOpacity: Double {
@@ -156,8 +149,8 @@ struct QuietGlassFace: View {
 
     @ViewBuilder private func numeralBlock(_ g: QGrid, outline o: NumeralOutline) -> some View {
         let ink = inkRect(g, o)
-        // "min" and the arrival hang from the numeral's baseline; two digits keep the single digit's.
-        let baseline = model.watchMinutes.count > 1 ? g.inkTop + 0.735 * g.numeralSize : ink.minY + o.baseline
+        // "min" and "home" hang from the numeral's baseline, after a gap from its ink.
+        let baseline = g.numeralBaseline
         let unitX = ink.maxX + g.unitGap
         ZStack(alignment: .topLeading) {
             // The 8 is a target (about 70 x 105): a tap is I'm OK, as the ring is on the phone.
@@ -185,7 +178,6 @@ struct QuietGlassFace: View {
                 .font(QType.dm(g.homeSize, .medium))
                 .foregroundStyle(.white.opacity(alwaysOn ? 0.77 : 0.9))
                 .fixedSize()
-                .monospacedDigit()
                 .offset(x: g.ax ? g.inkLeft - 0.43 : unitX + 0.5 * g.k, y: baseline - g.homeAboveBaseline)
                 .accessibilityHidden(true)
         }
@@ -195,43 +187,44 @@ struct QuietGlassFace: View {
         .accessibilityHidden(numeralOpacity < 0.5)
     }
 
-    // MARK: The faces pill
+    // MARK: The top row: the mode glyph and Mom and Lia's pill, above the frost
 
-    private var pillShown: Bool {
-        guard !holding else { return false }
-        switch screen {
-        case .walking, .checked, .home: return true
-        default: return false
+    @ViewBuilder private func chrome(_ g: QGrid) -> some View {
+        if !scrollsWalking {
+            modeIcon(g)
+            facesPill(g)
         }
     }
 
+    private func modeIcon(_ g: QGrid) -> some View {
+        Icon(name: modeGlyph, size: g.icon.width, color: .white,
+             cut: tint.ground, filled: true, lineWidth: 1.17 * g.icon.width / 16)
+            .offset(x: g.icon.minX, y: g.icon.minY)
+            .accessibilityHidden(true)
+    }
+
+    /// The pill stays in the top row on every screen of the walk; at her door Mom and Lia let go.
     private func facesPill(_ g: QGrid) -> some View {
-        let compact = cardShown
-        let box = FacesPill.size(model.circle.count, g, compact: compact)
-        let origin = compact ? CGPoint(x: g.small ? 34 : 38, y: g.small ? 12 : 13)
-                             : CGPoint(x: g.pill.maxX - box.width, y: g.pill.minY)
-        return FacesPill(faces: model.circle, tint: tint, g: g, solid: opaque,
-                         lifted: screen == .home && stage.homeStep >= 2, reduceMotion: reduceMotion, compact: compact)
-            .offset(x: origin.x, y: origin.y)
-            .opacity(pillShown ? (alwaysOn ? 0.7 : 1) : 0)
-            .animation(.easeOut(duration: 0.25), value: pillShown)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: compact)
-            .accessibilityHidden(!pillShown)
+        FacesPill(faces: model.circle, tint: tint, g: g, solid: opaque, flat: alwaysOn,
+                  lifted: screen == .home && stage.homeStep >= 2, reduceMotion: reduceMotion)
+            .offset(x: g.pillOrigin.x, y: g.pillOrigin.y)
+            .opacity(alwaysOn ? 0.7 : 1)
+            .accessibilityHidden(screen == .home)
     }
 
     // MARK: The turn card (D2 to D7, D10 to D15, D17 to D19, D21 to D23, D25 to D28)
 
-    private func cardSpec(_ g: QGrid) -> CardSpec {
-        CardSpec.pick(small: g.small, ax: g.ax, longName: (stage.turn?.street.count ?? 0) > 14)
+    private func cardSpec(_ g: QGrid, street: String) -> CardSpec {
+        CardSpec.pick(small: g.small, ax: g.ax, longName: street.count > 14, mediumName: street.count > 10)
     }
 
     @ViewBuilder private func turnCard(_ g: QGrid) -> some View {
-        let spec = cardSpec(g)
+        let spec = cardSpec(g, street: stage.turn?.street ?? "")
         let shown = cardShown
         // The numeral's glass becomes the card in 200 ms and folds back the same way; Reduce Motion
         // swaps it at once. Hold for help never moves.
         TurnCard(turn: stage.directionsPaused ? nil : stage.turn, lastShared: stage.lastShared, spec: spec, k: g.k,
-                 glow: tint.glow, opaque: opaque, opaqueFill: tint.opaqueCard, dimmed: alwaysOn)
+                 tint: tint, opaque: opaque, dimmed: alwaysOn)
             .modifier(CardMorph(p: shown ? 1 : 0, from: inkRect(g, outline(g)), to: spec.frame))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: shown)
             .allowsHitTesting(false)
@@ -267,25 +260,51 @@ struct QuietGlassFace: View {
         .frame(width: g.w, height: g.h, alignment: .topLeading)
     }
 
-    // MARK: The I'm OK lens
+    // MARK: The headline over the lens (W4.2, W5.1, W6.1, D5, D20)
 
-    private var lensRect: CGRect {
+    /// "Check-in 0:58" when it falls due, "Alert sent" through the missed ladder (blush), and
+    /// "Hold 2 seconds" after an alert she raised.
+    private var headlineText: (String, Color)? {
         switch screen {
-        case .missed: return g.missedLens
-        case .alert: return g.alertLens
-        default: return g.dueLens
+        case .due: return ("Check-in \(model.watchDueTime)", .white)
+        case .missed: return (model.missed == .sending ? "Sending alert" : "Alert sent", Color(0xFFD3DB))
+        case .alert: return ("Hold 2 seconds", .white)
+        default: return nil
         }
     }
 
+    @ViewBuilder private func headline(_ g: QGrid) -> some View {
+        if let line = headlineText {
+            let text = line.0, color = line.1
+            Text(text)
+                .font(QType.rounded(g.headlineSize, .semibold))
+                .foregroundStyle(color)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: g.w - 2 * g.margin, alignment: .leading)
+                .offset(x: g.headline.x, y: g.headline.y)
+                .accessibilityLabel(headlineSpoken(text))
+                .accessibilityAddTraits(.isHeader)
+                .transition(.opacity)
+        }
+    }
+
+    private func headlineSpoken(_ text: String) -> String {
+        if screen == .missed && model.missed != .sending { return "Alert sent to \(model.circleNames)" }
+        return text
+    }
+
+    // MARK: The I'm OK lens (178 x 64, one line)
+
     @ViewBuilder private func lens(_ g: QGrid) -> some View {
         let shown = model.watchShowsLens
-        let rect = lensRect
-        let r = g.lensRadius(rect)
+        let rect = g.lens
+        let r = g.lensRadius
         // The glass: one object that stretches out of the numeral and drops back into it.
-        LensGlass(radius: r, edge: screen != .alert, solid: reduceTransparency)
+        LensGlass(radius: r, tint: tint, solid: opaque)
             .modifier(LensMorph(p: shown ? 1 : 0, from: inkRect(g, outline(g)), mid: g.morphMid, to: rect))
             .animation(shown ? .easeInOut(duration: 0.5) : .easeOut(duration: 0.6), value: shown)
-            .animation(.easeInOut(duration: 0.3), value: rect)
             .allowsHitTesting(false)
         if shown {
             lensControl(g, rect: rect, radius: r)
@@ -317,13 +336,13 @@ struct QuietGlassFace: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Hold for I'm OK")
-                .accessibilityHint("Touch and hold for 2 seconds to tell Mom and Lia you're OK.")
+                .accessibilityHint("Touch and hold for 2 seconds to tell \(model.circleNames) you're OK.")
                 .accessibilityAddTraits(.isButton)
         default:
             Button {
                 if screen == .missed { model.imOK() } else { model.tapRing() }
             } label: {
-                lensContent(g, rect: rect)
+                okText(g)
                     .frame(width: rect.width, height: rect.height)
                     .contentShape(shape)
             }
@@ -338,52 +357,20 @@ struct QuietGlassFace: View {
     private var lensValue: String {
         if screen == .missed {
             switch model.missed {
-            case .sound, .call: return "A sound is playing on your phone"
+            case .sound, .call: return "\(alertKind) on your phone"
             case .sending: return "Sending an alert to \(model.circleNames)"
-            default: return "Alert sent. \(stage.walk == .nightOut ? "Vibration" : "Sound") on your phone in \(model.watchSoundTime)"
+            default: return "Alert sent. \(alertKind) on your phone in \(model.watchSoundTime)"
             }
         }
         return "Check-in due, \(model.watchDueTime) left"
     }
 
-    @ViewBuilder private func lensContent(_ g: QGrid, rect: CGRect) -> some View {
-        ZStack(alignment: .top) {
-            if screen == .missed {
-                if model.missed == .sound || model.missed == .call {
-                    okText(g.missedOK)
-                        .frame(height: rect.height)
-                } else {
-                    okText(g.missedOK).offset(y: g.missedOKTop)
-                    Text("\(stage.walk == .nightOut ? "Vibration" : "Sound") \(model.watchSoundTime)")
-                        .font(QType.dm(g.lineSize, .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .monospacedDigit()
-                        .fixedSize()
-                        .offset(y: g.missedSubTop)
-                }
-            } else {
-                okText(g.dueOK).offset(y: g.dueOKTop)
-                HStack(spacing: 0) {
-                    if g.dueRowFaces {
-                        rowFaces(ring: .white)
-                            .padding(.trailing, 7.3)
-                    }
-                    Text(model.watchDueTime)
-                        .font(QType.dm(g.lineSize, .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                        .fixedSize()
-                }
-                .offset(y: g.dueRowTop)
-            }
-        }
-        .frame(width: rect.width, height: rect.height, alignment: .top)
-    }
+    /// Night out rings her phone with a vibration, not a sound (D20).
+    private var alertKind: String { stage.walk == .nightOut ? "Vibration" : "Sound" }
 
-    private func okText(_ size: CGFloat) -> some View {
+    private func okText(_ g: QGrid) -> some View {
         Text("I'm OK")
-            .font(QType.manrope(size))
+            .font(QType.manrope(g.okSize))
             .tracking(-0.6)
             .foregroundStyle(.white)
             .lineLimit(1)
@@ -392,104 +379,71 @@ struct QuietGlassFace: View {
 
     private func alertLensContent(_ g: QGrid, rect: CGRect, radius: CGFloat) -> some View {
         let lit = max(okPress, stage.okHold)
-        return ZStack(alignment: .top) {
+        return ZStack {
             LensTrack(radius: radius)
                 .stroke(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            // The light runs round the lens clockwise from 12 o'clock over 2 s.
+            // The light runs round the lens clockwise from 12 o'clock over 2 s (W4.3).
             LensTrack(radius: radius)
                 .trim(from: 0, to: CGFloat(min(1, max(0, lit))))
                 .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            Text("Hold for")
-                .font(QType.dm(g.lineSize, .semibold))
-                .foregroundStyle(.white.opacity(0.92))
-                .fixedSize()
-                .offset(y: g.alertHoldForTop)
-            okText(g.alertOK).offset(y: g.alertOKTop)
+            okText(g)
         }
-        .frame(width: rect.width, height: rect.height, alignment: .top)
+        .frame(width: rect.width, height: rect.height)
     }
 
-    /// Mom and Lia, small, in a row: white rings in the lens, blush rings on the coral ground.
-    private func rowFaces(ring: Color) -> some View {
-        HStack(spacing: 3) {
-            ForEach(Array(model.circle.enumerated()), id: \.offset) { _, name in
-                Face(name: name, size: g.rowFace, ring: 2, ringColor: ring, shadow: false)
-            }
-        }
-    }
-
-    // MARK: Lines around the lens
-
-    @ViewBuilder private func missedTitle(_ g: QGrid) -> some View {
-        if screen == .missed {
-            // Its own line from 10:36, so 10:38 only adds 911.
-            Text("Are you okay?")
-                .font(QType.rounded(g.titleSize, .semibold))
-                .foregroundStyle(Color(0xFFD3DB))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: g.w - 2 * g.title.x - 30, alignment: .leading)
-                .offset(x: g.title.x, y: g.title.y)
-                .accessibilityAddTraits(.isHeader)
-                .transition(.opacity)
-        }
-    }
+    // MARK: The line under the lens
 
     @ViewBuilder private func lineUnderLens(_ g: QGrid) -> some View {
         switch screen {
         case .missed:
             switch model.missed {
             case .alertSent:
-                statusRow(g, text: "Alert sent", top: g.missedRowTop)
+                centredLine(g, "\(alertKind) \(model.watchSoundTime)", color: .white)
             case .sound, .call:
-                centredLine(g, "Sound on your phone", top: g.soundLineTop)
+                centredLine(g, "\(alertKind) on your phone", color: .white)
             default:
                 EmptyView()
             }
         case .alert:
-            statusRow(g, text: "Alert sent · \(model.helpAt)", top: g.alertRowTop)
+            centredLine(g, "Alert sent at \(model.helpAt)", color: Color(0xFFD3DB))
+                .accessibilityLabel("Alert sent to \(model.circleNames) at \(model.helpAt)")
         default:
             EmptyView()
         }
     }
 
-    private func statusRow(_ g: QGrid, text: String, top: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            if g.rowFaces {
-                rowFaces(ring: Color(0xFFB3C1)).padding(.trailing, 7.62)
-            }
-            Text(text)
-                .font(QType.dm(g.lineSize, .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .monospacedDigit()
-        }
-        .frame(width: g.w - 16)
-        .offset(x: 8, y: top)
-        .accessibilityElement(children: .combine)
-        .transition(.opacity)
-    }
-
-    private func centredLine(_ g: QGrid, _ text: String, top: CGFloat) -> some View {
+    private func centredLine(_ g: QGrid, _ text: String, color: Color) -> some View {
         Text(text)
             .font(QType.dm(g.lineSize, .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(color)
+            .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(width: g.w - 24)
-            .offset(x: 12, y: top)
+            .frame(width: g.w - 2 * g.margin)
+            .offset(x: g.margin, y: g.underLensTop)
             .transition(.opacity)
     }
 
-    // MARK: Holding for help: the screen frosts evenly and only the slot fills (C5, C11)
+    // MARK: Holding for help: the screen frosts, the frost card takes the main area, the slot fills (W4.1)
 
     @ViewBuilder private func frostLayer(_ g: QGrid) -> some View {
         if holding {
+            let card = RoundedRectangle(cornerRadius: g.mainRadius, style: .circular)
             ZStack(alignment: .topLeading) {
                 // Reduce Transparency: a solid tinted panel instead of the frost.
                 tint.frost.opacity(reduceTransparency ? 0.96 * min(1, frost * 1.4) : 0.34 * frost)
                     .frame(width: g.w, height: g.h)
+                Group {
+                    if opaque {
+                        card.fill(tint.opaqueCard)
+                            .overlay(card.strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                    } else {
+                        GlassShape(shape: card, tint: Color.white.opacity(0.08), clear: true)
+                    }
+                }
+                .frame(width: g.main.width, height: g.main.height)
+                .offset(x: g.main.minX, y: g.main.minY)
+                .opacity(min(1, frost * 4))
                 VStack(spacing: 0) {
                     Icon(name: .hand, size: g.hand.width, color: .white, lineWidth: 2)
                     Text(model.hold == .full || model.help == .sending ? "Sending alert" : "Keep holding")
@@ -508,46 +462,30 @@ struct QuietGlassFace: View {
         }
     }
 
-    // MARK: Above the frost: the mode glyph
-
-    @ViewBuilder private func chrome(_ g: QGrid) -> some View {
-        if !scrollsWalking {
-            modeIcon(g)
-        }
-    }
-
-    private var iconShown: Bool {
-        switch screen {
-        case .walking, .checked, .due, .turn, .words: return true
-        default: return false
-        }
-    }
-
-    private func modeIcon(_ g: QGrid) -> some View {
-        Icon(name: modeGlyph, size: g.icon.width, color: .white,
-             cut: tint.ground, filled: true, lineWidth: 1.17 * g.icon.width / 16)
-            .offset(x: g.icon.minX, y: g.icon.minY)
-            .opacity(iconShown ? 1 : 0)
-            .accessibilityHidden(true)
-    }
-
     // MARK: The bottom slot
 
     @ViewBuilder private func bottomSlot(_ g: QGrid) -> some View {
         if screen == .home {
+            // Done, in the kit primary as tinted Liquid Glass, so the ground shows through (D8).
             Button { model.done() } label: {
                 Text("Done")
                     .font(QType.rounded(g.slotLabel, .semibold))
                     .foregroundStyle(Color(0x1B2A5E))
                     .frame(width: g.slot.width, height: g.slot.height)
-                    .background(Capsule().fill(Color.white.opacity(0.94)))
-                    .figmaShadow(Color(0x10183F, 0.12), y: 2, blur: 8)
+                    .background {
+                        if opaque {
+                            Capsule().fill(Color(0xD3DAFF)).figmaShadow(Color(0x10183F, 0.18), y: 2, blur: 6)
+                        } else {
+                            GlassShape(shape: Capsule(), tint: Color(0xD3DAFF, 0.7), interactive: true)
+                        }
+                    }
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .offset(x: g.slot.minX, y: g.slot.minY)
             .opacity(stage.homeStep >= 3 ? 1 : 0)
         } else {
-            HoldSlot(g: g, holding: holding, fraction: frost, dimmed: alwaysOn)
+            HoldSlot(g: g, holding: holding, fraction: frost, dimmed: alwaysOn, solid: opaque)
                 .contentShape(Capsule())
                 .onLongPressGesture(minimumDuration: WalkModel.holdDuration + 0.3, maximumDistance: 12) {
                 } onPressingChanged: { pressing in
@@ -567,13 +505,14 @@ struct QuietGlassFace: View {
         }
     }
 
-    // MARK: Home safe (C6, C18)
+    // MARK: Home safe (D8, C18)
 
     @ViewBuilder private func homeSafe(_ g: QGrid) -> some View {
         if screen == .home {
             let settled = stage.homeStep >= 3
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: -0.391 * g.homeTitleSize) {
+            let line = 1.366 * g.homeTitleSize
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: -0.4 * g.homeTitleSize) {
                     Text("Home")
                     Text("safe!").padding(.leading, 1.2 * g.k)
                 }
@@ -584,24 +523,25 @@ struct QuietGlassFace: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Home safe!")
                 .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: -2) {
-                    Text(model.circleNames)
+                VStack(alignment: .leading, spacing: -2.5 * g.k) {
+                    Text(FacesPill.shortNames(model.circle))
                     Text("can't see you now")
                 }
                 .font(QType.dm(g.proofSize, .medium))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(width: g.w - 2 * g.homeTitle.x, alignment: .leading)
-                .padding(.top, max(0, g.proofTop - g.homeTitle.y - 2.341 * g.homeTitleSize))
-                .accessibilityElement(children: .combine)
+                .offset(x: 2.7 * g.k, y: max(2 * line - 0.4 * g.homeTitleSize, g.proofTop - g.homeTitle.y))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(model.circleNames) can't see you now")
             }
             .offset(x: g.homeTitle.x, y: g.homeTitle.y + (settled || reduceMotion ? 0 : 6))
             .opacity(settled ? 1 : 0)
         }
     }
 
-    // MARK: The turn, Mom's words and replies (not on board C: drawn in its materials)
+    // MARK: The turn, Mom's words and replies (the walking demo), on the same grid
 
     @ViewBuilder private func pages(_ g: QGrid) -> some View {
         switch screen {
@@ -612,84 +552,84 @@ struct QuietGlassFace: View {
         }
     }
 
+    /// The phone's next turn, as the turn card in the main area.
     private func turnPage(_ g: QGrid) -> some View {
-        ZStack(alignment: .topLeading) {
-            // A left turn is the right-turn glyph mirrored, so the arrow matches its words.
-            Icon(name: .turn, size: 44 * g.k, color: .white, lineWidth: 3)
-                .scaleEffect(x: model.turnStreet.hasPrefix("Left") ? -1 : 1, y: 1)
-                .offset(x: g.inkLeft - 4, y: 56 * g.k)
-            Text(model.turnDistance.replacingOccurrences(of: " mi", with: ""))
-                .font(QType.manrope(56 * g.k))
-                .tracking(-1.2)
-                .foregroundStyle(.white)
-                .fixedSize()
-                .offset(x: 66 * g.k, y: 44 * g.k)
-            Text("mi")
-                .font(QType.manrope(g.unitSize, extraBold: false))
-                .foregroundStyle(.white)
-                .fixedSize()
-                .offset(x: 150 * g.k, y: 74 * g.k)
-            Text(model.turnStreet)
-                .font(QType.dm(g.homeSize, .medium))
-                .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: g.w - 2 * g.inkLeft, alignment: .leading)
-                .offset(x: g.inkLeft, y: 124 * g.k)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("In \(model.turnDistance.replacingOccurrences(of: "mi", with: "miles")), \(model.turnStreet)")
+        let turn = WatchTurn.page(model.turnStreet, model.turnDistance)
+        let spec = cardSpec(g, street: turn.street)
+        return TurnCard(turn: turn, lastShared: stage.lastShared, spec: spec, k: g.k,
+                        tint: tint, opaque: opaque, dimmed: alwaysOn)
+            .offset(x: spec.frame.minX, y: spec.frame.minY)
     }
 
+    /// Mom's words under a headline, and one reply in the kit primary at the foot of the main area.
     private func wordsPage(_ g: QGrid) -> some View {
-        ZStack(alignment: .topLeading) {
-            Face(name: "mom", size: 26 * g.k, ring: 2, shadow: false)
-                .offset(x: g.inkLeft, y: 50 * g.k)
+        let reply = CGRect(x: g.main.minX, y: g.main.maxY - g.slot.height, width: g.main.width, height: g.slot.height)
+        return ZStack(alignment: .topLeading) {
+            pageHeadline(g, "Mom")
             Text("I'm with you 💜")
-                .font(QType.dm(g.homeSize, .medium))
+                .font(QType.dm(g.ax ? g.lineSize : 17, .medium))
                 .foregroundStyle(.white)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(width: g.w - g.inkLeft - 52 * g.k, alignment: .leading)
-                .offset(x: g.inkLeft + 38 * g.k, y: 48 * g.k)
+                .frame(width: g.main.width, alignment: .leading)
+                .offset(x: g.margin, y: g.lens.minY)
                 .accessibilityLabel("Mom: I'm with you.")
             Button { model.sendReply() } label: {
                 Text(model.replySent ? "Sent" : "Almost home")
                     .font(QType.rounded(g.slotLabel, .semibold))
                     .foregroundStyle(Color(0x1B2A5E))
-                    .frame(width: g.slot.width, height: g.slot.height - 4)
-                    .background(Capsule().fill(Color.white.opacity(0.94)))
+                    .frame(width: reply.width, height: reply.height)
+                    .background { replyGlass(Capsule(), primary: true) }
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .offset(x: g.slot.minX, y: g.slot.minY - g.slot.height - 6 * g.k)
-            .accessibilityLabel("Reply Almost home")
+            .offset(x: reply.minX, y: reply.minY)
+            .accessibilityLabel(model.replySent ? "Sent" : "Reply Almost home")
         }
     }
 
+    /// Replies to Mom: the two quick ones side by side, then Almost home, in the main area.
     private func repliesPage(_ g: QGrid) -> some View {
-        let rows = ["💜", "👋", "Almost home"]
+        let gap = 8 * g.k
+        let rowH = 44 * g.k
+        let half = (g.main.width - gap) / 2
+        let top = g.lens.minY
+        let rows: [(String, CGRect)] = [
+            ("💜", CGRect(x: g.main.minX, y: top, width: half, height: rowH)),
+            ("👋", CGRect(x: g.main.minX + half + gap, y: top, width: half, height: rowH)),
+            ("Almost home", CGRect(x: g.main.minX, y: top + rowH + gap, width: g.main.width, height: rowH)),
+        ]
         return ZStack(alignment: .topLeading) {
-            HStack(spacing: 5) {
-                Face(name: "mom", size: 16, ring: 1.5, shadow: false)
-                Text("Mom").font(QType.rounded(g.titleSize, .semibold)).foregroundStyle(.white)
-            }
-            .offset(x: g.inkLeft, y: 16)
-            ForEach(Array(rows.enumerated()), id: \.offset) { i, label in
-                Button { model.sendReply(label) } label: {
-                    Text(label)
-                        .font(i < 2 ? .system(size: 18) : QType.dm(g.homeSize + 2, .medium))
+            pageHeadline(g, "Reply to Mom")
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                Button { model.sendReply(row.0) } label: {
+                    Text(row.0)
+                        .font(i < 2 ? Font.system(size: 20) : QType.rounded(g.slotLabel, .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: g.slot.width, height: 40 * g.k, alignment: .leading)
-                        .padding(.leading, 6)
-                        .contentShape(Rectangle())
+                        .frame(width: row.1.width, height: row.1.height)
+                        .background { replyGlass(Capsule(), primary: false) }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .offset(x: g.slot.minX, y: (44 + CGFloat(i) * 41) * g.k)
-                if i < 2 {
-                    Rectangle().fill(Color.white.opacity(0.12))
-                        .frame(width: g.slot.width, height: 1)
-                        .offset(x: g.slot.minX, y: (44 + CGFloat(i) * 41 + 40) * g.k)
-                }
+                .offset(x: row.1.minX, y: row.1.minY)
             }
+        }
+    }
+
+    private func pageHeadline(_ g: QGrid, _ text: String) -> some View {
+        Text(text)
+            .font(QType.rounded(g.headlineSize, .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .offset(x: g.headline.x, y: g.headline.y)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func replyGlass(_ shape: Capsule, primary: Bool) -> some View {
+        if opaque {
+            shape.fill(primary ? Color(0xD3DAFF) : tint.opaqueCard)
+        } else {
+            GlassShape(shape: shape, tint: primary ? Color(0xD3DAFF, 0.7) : Color.white.opacity(0.12), interactive: true)
         }
     }
 }

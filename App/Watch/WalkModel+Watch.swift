@@ -60,8 +60,8 @@ extension WalkModel {
         return parts.count > 1 ? String(parts[1]) : "min"
     }
 
-    /// "home 10:42", from "Home at 10:42".
-    var watchHomeLine: String { homeAt.replacingOccurrences(of: "Home at", with: "home") }
+    /// "home" under "min": the boards drop the arrival time beside the numeral (D1, W5.2).
+    var watchHomeLine: String { "home" }
 
     /// The light inside the numeral: what's left of the five minutes to the next check-in.
     /// Due, the last light has drained into the lens; checked, it is back at the top.

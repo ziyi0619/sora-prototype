@@ -8,8 +8,8 @@ struct SORAWatchApp: App {
     }
 }
 
-/// The watch in direction C, "Quiet glass". 911 is the system's own top-trailing toolbar item, so
-/// watchOS moves its time to the centre; nothing of ours sits under it.
+/// The watch in direction C, "Quiet glass", on one grid. 911 is the system's own top-trailing toolbar
+/// item, so watchOS moves its time to the centre; nothing of ours sits under it.
 struct WatchRoot: View {
     @State private var model = WalkModel()
     @State private var stage = WatchStage()
@@ -30,10 +30,11 @@ struct WatchRoot: View {
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.circle)
-                        // The board's red, as on the phone's Call 911, with a white label (5.1:1).
-                        .tint(Color(0xC8384E))
+                        // Red-tinted Liquid Glass (#D8394F at 72 %), a 62 x 36 capsule with a white label,
+                        // so the ground shows through (W4.2, W6.1c).
+                        .buttonStyle(.glassProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(Color(0xD8394F, 0.72))
                         .accessibilityLabel("Call 911")
                     }
                 }

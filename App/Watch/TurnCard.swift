@@ -35,16 +35,24 @@ struct WatchTurn: Equatable {
     /// Feet, or metres in Tokyo.
     var distance: Int
     var metric = false
+    /// A distance in miles ("0.3"), for the walking demo's turn page; nil for feet and metres.
+    var miles: String? = nil
 
     /// About 20 s before the corner: 80 ft, or 25 m.
-    var inTapWindow: Bool { distance <= (metric ? 25 : 80) }
-    var unit: String { metric ? "m" : "ft" }
+    var inTapWindow: Bool { miles == nil && distance <= (metric ? 25 : 80) }
+    var unit: String { miles != nil ? "mi" : (metric ? "m" : "ft") }
+    var distanceText: String { miles ?? "\(distance)" }
 
     /// VoiceOver: "Right on W 84th St, in 300 feet".
     var spoken: String {
-        let measure = metric ? (distance == 1 ? "metre" : "metres") : (distance == 1 ? "foot" : "feet")
-        if kind == .home { return "Home, in \(distance) \(measure)" }
-        return "\(lead) \(street), in \(distance) \(measure)"
+        let measure: String
+        if let miles { measure = "\(miles) miles" } else if metric {
+            measure = "\(distance) " + (distance == 1 ? "metre" : "metres")
+        } else {
+            measure = "\(distance) " + (distance == 1 ? "foot" : "feet")
+        }
+        if kind == .home { return "Home, in \(measure)" }
+        return "\(lead) \(street), in \(measure)"
     }
 
     static func right(_ id: Int, _ street: String, _ distance: Int, metric: Bool = false) -> WatchTurn {
@@ -55,6 +63,15 @@ struct WatchTurn: Equatable {
     }
     static func home(_ id: Int, _ distance: Int) -> WatchTurn {
         WatchTurn(id: id, kind: .home, lead: "", street: "Home", distance: distance)
+    }
+    /// The walking demo's turn page, from the phone's "Right on W 84th St" and "0.3 mi".
+    static func page(_ words: String, _ distance: String) -> WatchTurn {
+        let left = words.hasPrefix("Left")
+        let parts = words.split(separator: " ", maxSplits: 2).map(String.init)
+        let lead = parts.count > 2 ? parts[0] + " " + parts[1] : (left ? "Left on" : "Right on")
+        let street = parts.count > 2 ? parts[2] : words
+        let miles = distance.replacingOccurrences(of: " mi", with: "")
+        return WatchTurn(id: -1, kind: left ? .left : .right, lead: lead, street: street, distance: 0, miles: miles)
     }
 }
 
@@ -79,27 +96,24 @@ struct TurnArrowShape: Shape {
     }
 }
 
-/// Solid white, with a soft glow in the mode's colour (none in Always On). Left turns mirror it.
+/// Solid white with the boards' small dark shadow (0 1 6, #0B0D2E at 40 %), so it keeps its light on
+/// every ground. Left turns mirror it.
 struct TurnArrow: View {
     var left: Bool
-    var glow: Color
     var size: CGFloat
-    var glowing = true
+
+    /// A mirrored arrow's box moves right by this much, so its ink starts where the right arrow's does
+    /// (D18, D19: the left arrow's box sits 7.3 pt right of the right arrow's).
+    static func leftShift(_ size: CGFloat) -> CGFloat { 7.3 * size / 50 }
 
     var body: some View {
         let s = size / 50
-        ZStack {
-            if glowing {
-                TurnArrowShape()
-                    .stroke(glow.opacity(0.5), style: StrokeStyle(lineWidth: 13.5 * s, lineCap: .round, lineJoin: .round))
-                    .blur(radius: 3 * s)
-            }
-            TurnArrowShape()
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 7.5 * s, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: size, height: size)
-        .scaleEffect(x: left ? -1 : 1, y: 1)
-        .accessibilityHidden(true)
+        TurnArrowShape()
+            .stroke(Color.white, style: StrokeStyle(lineWidth: 7.5 * s, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+            .scaleEffect(x: left ? -1 : 1, y: 1)
+            .figmaShadow(Color(0x0B0D2E, 0.4), y: 1, blur: 6)
+            .accessibilityHidden(true)
     }
 }
 
@@ -142,50 +156,69 @@ struct CardSpec {
     var street: CGPoint
     var streetSize: CGFloat
     var streetLines: Int
+    /// The header naming the mode ("Nightwalk"), DM Sans SemiBold 15, beside the arrow; nil where the
+    /// board leaves it out (Larger Text, the longest names).
+    var mode: CGPoint? = nil
+    /// Her door (D7): the mode, the distance and "Home" beside a 46 pt white disc.
+    var home = CardHome()
 
-    /// D2 (46 mm), D11 (42 mm), D12 (Larger Text), D14 (longest names), D27 (42 mm, largest text).
-    static func pick(small: Bool, ax: Bool, longName: Bool) -> CardSpec {
+    /// D2 (46 mm), D11 (42 mm), D12 and D13 (Larger Text), D14 (longest names), D27 (42 mm, largest
+    /// text). Every card fills the main area of the grid (15, 46, 178 x 120; 42 mm 13.5, 41, 160 x 108).
+    static func pick(small: Bool, ax: Bool, longName: Bool, mediumName: Bool) -> CardSpec {
         if small {
             if ax {
-                return CardSpec(frame: CGRect(x: 13.5, y: 40, width: 160, height: 113), radius: 25,
-                                arrow: CGRect(x: 3.5, y: 2, width: 40, height: 40), distance: CGPoint(x: 47.6, y: 0.8),
-                                distanceSize: 30, unitSize: 17, unitDrop: 14.28, lead: CGPoint(x: 12.74, y: 41.01), leadSize: 18,
-                                street: CGPoint(x: 11.67, y: 63.15), streetSize: 19, streetLines: 2)
+                return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 112), radius: 25,
+                                arrow: CGRect(x: 3.5, y: 1, width: 40, height: 40), distance: CGPoint(x: 47.6, y: -0.2),
+                                distanceSize: 30, unitSize: 17, unitDrop: 14.3, lead: CGPoint(x: 12.7, y: 40), leadSize: 18,
+                                street: CGPoint(x: 11.7, y: 62.2), streetSize: 19, streetLines: 2)
             }
             if longName {
-                return CardSpec(frame: CGRect(x: 13.5, y: 41.4, width: 160, height: 108), radius: 25,
+                return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 108), radius: 25,
                                 arrow: CGRect(x: 4, y: 4, width: 36, height: 36), distance: CGPoint(x: 44.6, y: 2.5),
                                 distanceSize: 28, unitSize: 16, unitDrop: 13.3, lead: CGPoint(x: 12.8, y: 40.5), leadSize: 17,
                                 street: CGPoint(x: 11.8, y: 62), streetSize: 17, streetLines: 2)
             }
-            return CardSpec(frame: CGRect(x: 13.5, y: 41.4, width: 160, height: 108), radius: 25,
-                            arrow: CGRect(x: 2.31, y: 5, width: 45, height: 45), distance: CGPoint(x: 50.91, y: 5.66),
-                            distanceSize: 31, unitSize: 17, unitDrop: 15.3, lead: CGPoint(x: 12.81, y: 52.31), leadSize: 17,
-                            street: CGPoint(x: 12.8, y: 71.95), streetSize: 20, streetLines: 1)
+            return CardSpec(frame: CGRect(x: 13.5, y: 41, width: 160, height: 108), radius: 25,
+                            arrow: CGRect(x: 2.3, y: 5, width: 45, height: 45), distance: CGPoint(x: 50.9, y: 16.2),
+                            distanceSize: 31, unitSize: 17, unitDrop: 15.3, lead: CGPoint(x: 12.8, y: 52.3), leadSize: 17,
+                            street: CGPoint(x: 12.8, y: 72), streetSize: 20, streetLines: 1,
+                            mode: CGPoint(x: 51.1, y: 3.9), home: CardHome(scale: 187.0 / 208.0))
         }
         if ax {
             if longName {
-                return CardSpec(frame: CGRect(x: 15, y: 44, width: 178, height: 124), radius: 28,
+                return CardSpec(frame: CGRect(x: 15, y: 46, width: 178, height: 122), radius: 28,
                                 arrow: CGRect(x: 4, y: 3, width: 42, height: 42), distance: CGPoint(x: 52, y: 1),
                                 distanceSize: 34, unitSize: 19, unitDrop: 16.32, lead: CGPoint(x: 13.5, y: 46), leadSize: 19,
                                 street: CGPoint(x: 13, y: 69), streetSize: 19, streetLines: 2)
             }
-            return CardSpec(frame: CGRect(x: 15, y: 44, width: 178, height: 124), radius: 28,
-                            arrow: CGRect(x: 3.07, y: 4, width: 46, height: 46), distance: CGPoint(x: 53.22, y: -1.6),
-                            distanceSize: 40, unitSize: 22, unitDrop: 20.38, lead: CGPoint(x: 13.55, y: 50.16), leadSize: 21,
-                            street: CGPoint(x: 13.74, y: 73.14), streetSize: 26, streetLines: 1)
+            // D13: a name like Columbus Ave drops to 22 pt and still fits on one line.
+            return CardSpec(frame: CGRect(x: 15, y: 46, width: 178, height: 122), radius: 28,
+                            arrow: CGRect(x: 3.1, y: 4, width: 46, height: 46), distance: CGPoint(x: 53.2, y: -1.6),
+                            distanceSize: 40, unitSize: 22, unitDrop: 20.4, lead: CGPoint(x: 13.6, y: 50.2), leadSize: 21,
+                            street: CGPoint(x: mediumName ? 13.3 : 13.7, y: mediumName ? 75.2 : 73.1),
+                            streetSize: mediumName ? 22 : 26, streetLines: 1)
         }
         if longName {
             return CardSpec(frame: CGRect(x: 15, y: 46, width: 178, height: 120), radius: 28,
                             arrow: CGRect(x: 4.5, y: 4, width: 40, height: 40), distance: CGPoint(x: 49.6, y: 2.8),
-                            distanceSize: 30, unitSize: 17, unitDrop: 14.28, lead: CGPoint(x: 13.81, y: 44.31), leadSize: 17,
-                            street: CGPoint(x: 12.74, y: 67.48), streetSize: 18, streetLines: 2)
+                            distanceSize: 30, unitSize: 17, unitDrop: 14.3, lead: CGPoint(x: 13.8, y: 44.3), leadSize: 17,
+                            street: CGPoint(x: 12.7, y: 67.5), streetSize: 18, streetLines: 2)
         }
         return CardSpec(frame: CGRect(x: 15, y: 46, width: 178, height: 120), radius: 28,
-                        arrow: CGRect(x: 2.13, y: 6, width: 50, height: 50), distance: CGPoint(x: 56.14, y: 7.24),
-                        distanceSize: 34, unitSize: 19, unitDrop: 16.32, lead: CGPoint(x: 13.81, y: 59.31), leadSize: 17,
-                        street: CGPoint(x: 13.78, y: 79.42), streetSize: 22, streetLines: 1)
+                        arrow: CGRect(x: 2.1, y: 6, width: 50, height: 50), distance: CGPoint(x: 56.1, y: 19.1),
+                        distanceSize: 34, unitSize: 19, unitDrop: 16.3, lead: CGPoint(x: 13.8, y: 59.3), leadSize: 17,
+                        street: CGPoint(x: 13.8, y: 79.4), streetSize: 22, streetLines: 1,
+                        mode: CGPoint(x: 56.5, y: 4.4))
     }
+}
+
+/// D7, her door, relative to the card (46 mm; 42 mm scales it).
+struct CardHome {
+    var scale: CGFloat = 1
+    var disc: CGRect { CGRect(x: 14 * scale, y: 24 * scale, width: 46 * scale, height: 46 * scale) }
+    var mode: CGPoint { CGPoint(x: 68.9 * scale, y: 19.9 * scale) }
+    var distance: CGPoint { CGPoint(x: 68.6 * scale, y: 33.5 * scale) }
+    var street: CGPoint { CGPoint(x: 12.5 * scale, y: 72.8 * scale) }
 }
 
 // MARK: - The card
@@ -198,10 +231,10 @@ struct TurnCard: View {
     var lastShared: String
     var spec: CardSpec
     var k: CGFloat
-    var glow: Color
+    /// The mode: its name in the header, and its opaque fill.
+    var tint: QuietTint
     /// watchOS 10 and 11, or Reduce Transparency: an opaque card (D26).
     var opaque: Bool
-    var opaqueFill: Color
     /// Always On (D25): the arrow and street stay; the distance waits until it is current.
     var dimmed: Bool
 
@@ -213,15 +246,12 @@ struct TurnCard: View {
                     shape.fill(Color.white.opacity(0.05))
                         .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
                 } else if opaque {
-                    shape.fill(opaqueFill)
+                    shape.fill(tint.opaqueCard)
                         .overlay(shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
                         .figmaShadow(Color(0x0B0D2E, 0.16), y: 8, blur: 24)
                 } else {
-                    Color.clear
-                        .glassEffect(.regular.tint(Color.white.opacity(0.13)), in: shape)
-                        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0.06)],
-                                                                   startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                        .figmaShadow(Color(0x0B0D2E, 0.16), y: 8, blur: 24)
+                    // Clear glass: information, not a button.
+                    GlassShape(shape: shape, tint: Color.white.opacity(0.12), clear: true)
                 }
             }
             .frame(width: spec.frame.width, height: spec.frame.height)
@@ -238,8 +268,7 @@ struct TurnCard: View {
                 homeContent(turn)
             } else if dimmed {
                 // D25: the arrow and the words stay; no distance until it is current again.
-                TurnArrow(left: turn.kind == .left, glow: glow, size: spec.arrow.width, glowing: false)
-                    .offset(x: spec.arrow.minX, y: spec.arrow.minY)
+                arrow(turn)
                 Text(turn.lead)
                     .font(QType.dm(spec.leadSize + 2, .semibold))
                     .foregroundStyle(.white)
@@ -247,8 +276,8 @@ struct TurnCard: View {
                     .offset(x: spec.distance.x, y: spec.arrow.minY + 10.66 * k)
                 street(turn.street, y: spec.street.y - 18.25 * k)
             } else {
-                TurnArrow(left: turn.kind == .left, glow: glow, size: spec.arrow.width)
-                    .offset(x: spec.arrow.minX, y: spec.arrow.minY)
+                arrow(turn)
+                if let at = spec.mode { modeName(at) }
                 distance(turn)
                     .offset(x: spec.distance.x, y: spec.distance.y)
                 Text(turn.lead)
@@ -280,9 +309,25 @@ struct TurnCard: View {
         }
     }
 
+    private func arrow(_ turn: WatchTurn) -> some View {
+        let left = turn.kind == .left
+        return TurnArrow(left: left, size: spec.arrow.width)
+            .offset(x: spec.arrow.minX + (left ? TurnArrow.leftShift(spec.arrow.width) : 0), y: spec.arrow.minY)
+    }
+
+    /// The header: "Nightwalk", "Commute", "Night out" or "Traveling".
+    private func modeName(_ at: CGPoint) -> some View {
+        Text(tint.modeName)
+            .font(QType.dm(15, .semibold))
+            .foregroundStyle(tint.modeInk)
+            .lineLimit(1)
+            .fixedSize()
+            .offset(x: at.x, y: at.y)
+    }
+
     private func distance(_ turn: WatchTurn) -> some View {
         HStack(alignment: .top, spacing: 0.9 * k) {
-            Text("\(turn.distance)")
+            Text(turn.distanceText)
                 .font(QType.manrope(spec.distanceSize))
                 .tracking(-0.03 * spec.distanceSize)
                 .monospacedDigit()
@@ -308,17 +353,25 @@ struct TurnCard: View {
             .offset(x: spec.street.x, y: y)
     }
 
-    /// D7: her door is the last card, a white disc with the house.
+    /// D7: her door is the last card, a white disc with the house, the mode and the distance beside it.
     @ViewBuilder private func homeContent(_ turn: WatchTurn) -> some View {
-        let disc = 46 * k * spec.arrow.width / (spec.arrow.width < 46 ? 40 : 50)
+        let h = spec.home
+        let disc = h.disc.width
         Circle().fill(Color.white)
             .frame(width: disc, height: disc)
             .overlay(Icon(name: .house, size: disc * 24 / 46, color: Color(0x1B2A5E), cut: .white, filled: true, lineWidth: 1.75 * disc / 46))
-            .offset(x: 14 * k, y: 24 * k)
+            .offset(x: h.disc.minX, y: h.disc.minY)
         if !dimmed {
+            if spec.mode != nil { modeName(h.mode) }
             distance(turn)
-                .offset(x: 14 * k + disc + 8.64 * k, y: 23.24 * k)
+                .offset(x: h.distance.x, y: h.distance.y)
         }
-        street(turn.street, y: 72.84 * k)
+        Text(turn.street)
+            .font(QType.manrope(spec.streetSize))
+            .tracking(-0.3)
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+            .offset(x: h.street.x, y: h.street.y)
     }
 }
