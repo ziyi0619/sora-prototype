@@ -258,7 +258,7 @@ struct HomeB1Overlay: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(model.b1Back ? "Next walk" : "Tonight").textStyle(.b1SheetTitle, midnight ? .white : Ink.navy)
                         Text(model.b1Back ? "From home" : "From \(model.tonightStart)")
-                            .textStyle(.b1From, midnight ? Color.white.opacity(0.72) : Ink.body)
+                            .textStyle(.b1From, midnight ? Color(0xC3CAE8) : Ink.body)
                     }
                     .contentShape(Rectangle())
                 }
@@ -285,7 +285,7 @@ struct HomeB1Overlay: View {
                 .padding(.top, 12)
                 .id(model.tonight)
                 .transition(.opacity)
-            people.padding(.top, 20)
+            people.padding(.top, 16)
             recent.padding(.top, 16)
         }
         .padding(.horizontal, 20)
@@ -352,8 +352,8 @@ struct HomeB1Overlay: View {
 
     // MARK: Your people and Recent walks
 
-    private var cardFill: Color { midnight ? Color.white.opacity(0.08) : .white }
-    private var cardStroke: Color { midnight ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.06) }
+    private var cardFill: Color { midnight ? Color.white.opacity(0.07) : .white }
+    private var cardStroke: Color { midnight ? Color.white.opacity(0.16) : Color(0x1B2A5E, 0.06) }
     private var text: Color { midnight ? .white : Ink.navy }
 
     private var people: some View {
@@ -380,16 +380,15 @@ struct HomeB1Overlay: View {
             }
             .scrollClipDisabled()
             .padding(.trailing, -20)
-            .padding(.top, 6)
         }
     }
 
     private func person(_ face: String, _ name: String, time: String?, status: String, kind: StatusLine.Kind) -> some View {
         let tint: Color = {
             switch kind {
-            case .homeSafe: return Color(0x1A8565)
-            case .standingBy, .walking: return midnight ? Color(0xC9D2FF) : Color(0x4558BF)
-            case .takingBreak: return midnight ? Color(0xAEB4CC) : Ink.body
+            case .homeSafe: return midnight ? Color(0x7FDCB8) : Color(0x1A8565)
+            case .standingBy, .walking: return midnight ? Color(0xAFBDFF) : Color(0x4558BF)
+            case .takingBreak: return midnight ? Color(0xC3CAE8) : Ink.body
             }
         }()
         return VStack(alignment: .leading, spacing: 0) {
@@ -397,13 +396,13 @@ struct HomeB1Overlay: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).textStyle(.b1Name, text)
                 Spacer(minLength: 4)
-                if let time { Text(time).textStyle(.b1Time, midnight ? Color(0xAEB4CC) : Color(0x6B7290)).lineLimit(1) }
+                if let time { Text(time).textStyle(.b1Time, midnight ? Color(0xC3CAE8) : Color(0x6B7290)).lineLimit(1) }
             }
             .padding(.top, 6)
             HStack(spacing: 6) {
                 switch kind {
                 case .homeSafe:
-                    Circle().fill(Color(0x1A8565)).frame(width: 16, height: 16)
+                    Circle().fill(midnight ? Color(0x7FDCB8) : Color(0x1A8565)).frame(width: 16, height: 16)
                         .overlay(Icon(name: .check, size: 10, color: .white, lineWidth: 1.6))
                 case .standingBy, .walking:
                     Icon(name: .moon, size: 16, color: tint, filled: true, lineWidth: 1.2)
@@ -427,7 +426,7 @@ struct HomeB1Overlay: View {
             VStack(spacing: 0) {
                 walkRow(icon: .moon, disc: Color(0xECEFFF), ink: Color(0x4D61B4), title: "Home safe",
                         when: "Last night at 11:42 PM", faces: ["mom", "lia"])
-                Rectangle().fill(midnight ? Color.white.opacity(0.08) : Color(0x1B2A5E, 0.07)).frame(height: 1)
+                Rectangle().fill(midnight ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.07)).frame(height: 1)
                     .padding(.leading, 64)
                 walkRow(icon: .train, disc: Color(0xE4F5EF), ink: Color(0x1F7A6B), title: "Arrived",
                         when: "Today at 8:15 AM", faces: ["mom"])
@@ -440,11 +439,11 @@ struct HomeB1Overlay: View {
 
     private func walkRow(icon: IconName, disc: Color, ink: Color, title: String, when: String, faces: [String]) -> some View {
         HStack(spacing: 12) {
-            Circle().fill(midnight ? ink.opacity(0.28) : disc).frame(width: 36, height: 36)
+            Circle().fill(midnight ? ink.opacity(0.30) : disc).frame(width: 36, height: 36)
                 .overlay(Icon(name: icon, size: 18, color: midnight ? .white : ink, filled: true, lineWidth: 1.2))
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.b1Name, text)
-                Text(when).textStyle(.b1Sub, midnight ? Color(0xAEB4CC) : Ink.body)
+                Text(when).textStyle(.b1Sub, midnight ? Color(0xC3CAE8) : Ink.body)
             }
             Spacer(minLength: 0)
             HStack(spacing: 4) {
