@@ -59,7 +59,8 @@ extension WalkModel: MapDriving {
         }
     }
     /// Home (B1) shows no route until she starts; then it draws from her dot.
-    var showsRoute: Bool { !(screen == .pick && homeB1) }
+    /// At the bar there's no route yet: live location starts when she heads home (N1).
+    var showsRoute: Bool { !(screen == .pick && homeB1) && tools != .nightBar }
     func face(_ who: String) -> FaceStage { who == "mom" ? momFace : liaFace }
     var noSignal: Bool { signalLost }
     /// While walking, chips stay clear of the docked card (y 56 to 173).

@@ -270,6 +270,9 @@ final class WalkModel {
     /// B1's start: the map holds Home's framing while the route draws from her dot (M2, M3),
     /// then eases into the walking zoom (M4).
     var b1Drawing = false
+    /// The recorder steps through the start: it holds at M2 (route drawn, faces not yet landed)
+    /// until the demo moves on to M3 and M4.
+    var b1Stepped = false
     /// Home's ways out: her face opens You, the offer opens Your circle, Ana's strip opens her walk,
     /// and + New mode opens Modes. The app's root sets these.
     @ObservationIgnored var onYou: (() -> Void)?
@@ -300,7 +303,8 @@ final class WalkModel {
 
     /// B1's start, in place: the sheet becomes the walk sheet, Mom and Lia land beside her the
     /// moment she taps, then the map eases into the walking zoom (M2 to M4).
-    func startFromHome(fromUser: Bool = true) {
+    func startFromHome(fromUser: Bool = true, stepped: Bool = false) {
+        b1Stepped = stepped
         circle = tonightCircle
         dating = tonight == .nightOut
         commute = tonight == .commute
@@ -330,6 +334,7 @@ final class WalkModel {
         // M3: the people walking with her land beside her as the route reaches home. In quiet mode
         // on the bus nobody's face is on her map.
         let quiet = quietMode
+        guard !stepped else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             guard let self else { return }
             if quiet { self.momFace = .away; self.liaFace = .away } else { self.landFaces() }
@@ -338,6 +343,12 @@ final class WalkModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
             withAnimation(.easeInOut(duration: 0.35)) { self?.b1Drawing = false }
         }
+    }
+
+    /// The recorder's steps after M2: Mom and Lia land (M3), then the walking zoom (M4).
+    func b1Step(_ step: Int) {
+        if step == 3 { b1Stepped = false; if !quietMode { landFaces() } }
+        if step == 4 { b1Stepped = false; withAnimation(.easeInOut(duration: 0.35)) { b1Drawing = false } }
     }
 
     /// Back on Home, the prototype has one walk per place: its button goes back to tonight's
@@ -1066,6 +1077,9 @@ final class WalkModel {
 
     /// One face lands (0 Mom, 1 Lia), once per start.
     func landFace(_ index: Int) {
+        // Nobody's face is on her map while Lia is on standby at the bar (N1) or in quiet mode on
+        // the bus (C1), nor while the recorder holds the start at M2.
+        guard !b1Stepped, tools != .nightBar, tools != .commuteBus else { return }
         if index == 0 {
             guard momFace == .away else { return }
             momFace = .landed

@@ -283,28 +283,34 @@ enum PhoneDemos {
             at(2.6) { m.statusSecondLine = "It's 7:13 AM for her"; m.showPhrase(true, fromUser: false) }
             shot(3.8, "T2")
             at(5.0) { m.showPhrase(false, fromUser: false) }
+            time(6.0, "9:19")
             at(6.0) {
-                m.statusSecondLine = nil
-                m.turnDistance = "380 m"
-                m.helpAt = "9:13"; m.helpRaised = true
-                withAnimation(Motion.sheet) { m.help = .sent }
-            }
-            shot(7.4, "T4")
-            at(8.6) { withAnimation(Motion.sheet) { m.help = .none } }
-            time(9.2, "9:19")
-            at(9.2) {
                 m.stretchFrom = 0.93
                 m.arrival = .oneMinute; m.progress = 0.93
                 m.eta = "1 min"; m.miles = "0.1 km"; m.turnDistance = "80 m"; m.turnStreet = "The hotel is on your left"; m.turnIsHome = true
                 m.setCountdown(192)
             }
-            time(10.9, "9:20")
-            at(10.6) { m.arriveAtDoor() }
-            at(10.8) { m.circleLetsGo() }
-            at(11.2) { m.foldIntoCard() }
-            at(11.5) { m.showHomeSafe() }
-            shot(13.0, "T3")
-            at(14.6) { d.end() }
+            time(7.7, "9:20")
+            at(7.4) { m.arriveAtDoor() }
+            at(7.6) { m.circleLetsGo() }
+            at(8.0) { m.foldIntoCard() }
+            at(8.3) { m.showHomeSafe() }
+            shot(9.8, "T3")
+            // Then the other branch, back on the walk at 9:13: if she holds for help in Tokyo (T4).
+            time(11.2, "9:13")
+            at(11.2) {
+                m.arrival = .none; m.homeTextShown = false; m.doorSheet = false; m.heartFromMom = false
+                m.screen = .walking; m.chromeShown = true; m.walkStarted = true
+                m.momFace = .away; m.liaFace = .away
+                m.travelWalking()
+                m.startPreset = false; m.progress = Route.tokyo912
+                m.turnDistance = "380 m"; m.statusSecondLine = nil
+                m.landFaces()
+                m.helpAt = "9:13"; m.helpRaised = true
+                withAnimation(Motion.sheet) { m.help = .sent }
+            }
+            shot(12.8, "T4")
+            at(14.4) { d.end() }
 
         case "report":
             // Flow 14: Home safe after a walk where she asked for help, then the report sheet.
@@ -870,11 +876,14 @@ enum PhoneDemos {
         shot(1.2, "2.0")
         // B1's start, in place: the sheet becomes the walk sheet (M2), Mom and Lia land beside her
         // as she taps (M3), then the map eases into the walking zoom (M4).
-        at(2.4) { m.startFromHome(fromUser: false) }
-        shot(2.68, "B1-M2")
-        shot(3.32, "B1-M3")
-        shot(4.8, "B1-M4")
-        shot(7.0, "2.2")
+        // Stepped, so each still catches its moment however long the recorder takes.
+        at(2.4) { m.startFromHome(fromUser: false, stepped: true) }
+        shot(3.4, "B1-M2")
+        at(4.2) { m.b1Step(3) }
+        shot(5.0, "B1-M3")
+        at(5.8) { m.b1Step(4) }
+        shot(6.8, "B1-M4")
+        shot(7.2, "2.2")
         // Each opener shows in the card's status row for 3 s, her face ringed, then the row goes back.
         at(8.0) { m.flashStatus(.opened("mom")) }
         shot(8.8, "2.3")
