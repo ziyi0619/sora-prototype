@@ -32,6 +32,7 @@ struct Root: View {
     @State private var mom = MomModel()
     @State private var stage = StageModel()
     @State private var circle = CircleModel()
+    @State private var you = YouModel()
     @State private var started = false
     private let demo = Launch.demo
 
@@ -44,10 +45,13 @@ struct Root: View {
             case .stage:
                 StageScreen(model: stage)
             case .home:
-                HomeCScreen(model: home, onWalk: { walkMeHome(fromUser: true) }, onAna: { openAna(fromUser: true) })
+                HomeCScreen(model: home, onWalk: { walkMeHome(fromUser: true) }, onAna: { openAna(fromUser: true) },
+                            onYou: { openYou() })
                     .simultaneousGesture(TapGesture().onEnded { home.takeOver() })
             case .circle:
                 CircleScreen(model: circle)
+            case .you:
+                YouScreen(model: you, midnight: youMidnight)
             case .walker:
                 WalkerScreen(model: walk)
                     .simultaneousGesture(TapGesture().onEnded { walk.takeOver() })
@@ -70,10 +74,19 @@ struct Root: View {
     private var deepGlass: Bool {
         switch router.screen {
         case .home: return true
+        case .you: return youMidnight
         case .walker:
             return walk.screen == .homeSafe || walk.fakeCallShown || (walk.arrival != .none && walk.arrival != .oneMinute)
         default: return false
         }
+    }
+
+    private var youMidnight: Bool { Launch.midnight || demo == "you-midnight" }
+
+    /// Her face on Home opens You. Back goes home; Your circle comes back to You.
+    private func openYou() {
+        home.takeOver()
+        router.screen = .you
     }
 
     /// Ready for a new walk on the pick sheet, from 72 St.
@@ -123,6 +136,13 @@ struct Root: View {
         guard !started else { return }
         started = true
         walk.onDone = { backHome() }
+        you.onBack = { router.screen = .home }
+        you.onCircle = {
+            circle.onBack = { router.screen = .you }
+            router.screen = .circle
+        }
+        circle.onBack = { router.screen = .home }
+        circle.onOpenWalk = { openAna(fromUser: true) }
         switch demo {
         case _ where demo.hasPrefix("mom"):
             router.screen = .watcher
@@ -145,6 +165,9 @@ struct Root: View {
         case "circle":
             router.screen = .circle
             circle.director.run(PhoneDemos.circle(circle))
+        case "you", "you-midnight":
+            router.screen = .you
+            you.director.run(PhoneDemos.you(you, midnight: demo == "you-midnight"))
         case "film":
             // By 10:44, back on Home, Ana is walking.
             home.anaWalking = true

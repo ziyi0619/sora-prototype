@@ -167,6 +167,9 @@ struct DuressPreview: View {
             .ignoresSafeArea()
         }
         .environment(\.colorScheme, .light)
+        .onReceive(NotificationCenter.default.publisher(for: .soraPreviewNext)) { _ in
+            withAnimation(.easeOut(duration: 0.25)) { page = 1 }
+        }
     }
 
     private static func herPhone() -> WalkModel {
@@ -185,4 +188,9 @@ struct DuressPreview: View {
         m.screen = .watching; m.eta = "7 min"; m.miles = "0.4 mi"; m.card = .duress
         return m
     }
+}
+
+extension Notification.Name {
+    /// The You demo turns the duress preview to Mom's phone.
+    static let soraPreviewNext = Notification.Name("soraPreviewNext")
 }

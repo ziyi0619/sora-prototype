@@ -282,6 +282,8 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" ana ana "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" commute commute "11:40"
 xcrun simctl status_bar "$PHONE_UDID" override --cellularBars 4 > /dev/null 2>&1 || true
 demo "$PHONE_UDID" "$PHONE_BUNDLE" circle circle "10:44"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" you you "10:45"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" you-midnight you-midnight "10:45"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" circle-walk circle-walk "10:34"
 # Mom's phone
 demo "$PHONE_UDID" "$PHONE_BUNDLE" mom-start mom-start "10:29"

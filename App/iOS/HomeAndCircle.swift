@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which phone screen is up. Most demos stay on one; the film moves between them.
-enum RootScreen: Equatable { case walker, watcher, stage, home, circle }
+enum RootScreen: Equatable { case walker, watcher, stage, home, circle, you }
 
 @MainActor
 @Observable

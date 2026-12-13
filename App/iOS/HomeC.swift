@@ -49,6 +49,8 @@ struct HomeCScreen: View {
     var model: HomeModel
     var onWalk: () -> Void
     var onAna: () -> Void
+    /// Her face opens You (board 17).
+    var onYou: () -> Void = {}
     @State private var map = HomeCMapModel()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -190,8 +192,15 @@ struct HomeCScreen: View {
                 .fill(RadialGradient(colors: [Color(0x8FA2FF, 0.34), Color(0x8FA2FF, 0)], center: .center, startRadius: 0, endRadius: 75))
                 .frame(width: 150, height: 150)
                 .position(x: 177, y: height / 2)
-            Face(name: "mei", size: 46, ring: 2.5)
-                .position(x: 177, y: height / 2)
+            Button(action: onYou) {
+                Face(name: "mei", size: 46, ring: 2.5)
+                    .frame(width: 56, height: 56)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(Pressable())
+            .accessibilityLabel("You")
+            .accessibilityHint("Opens your settings.")
+            .position(x: 177, y: height / 2)
             HomeChip(name: "Hi Life · open").offset(x: 28, y: ana ? 48 : 35)
             HomeChip(name: "The Gin Mill · open").offset(x: 166, y: ana ? 148 : 135)
         }

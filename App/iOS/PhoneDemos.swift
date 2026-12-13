@@ -383,6 +383,37 @@ enum PhoneDemos {
 
     // MARK: Flow 11: Only she decides
 
+    /// Board 17: You, from her face on Home. 17.1a, then each safety control's own screen.
+    static func you(_ m: YouModel, midnight: Bool) -> [Cue] {
+        let d = m.director
+        var cues: [Cue] = []
+        func at(_ t: Double, _ a: @escaping () -> Void) { cues.append(Cue(t: t, action: a)) }
+        func shot(_ t: Double, _ name: String) { at(t) { d.shot(name) } }
+        at(0) { d.time("10:45") }
+        if midnight {
+            shot(1.2, "17.2a")
+            at(2.4) { d.end() }
+            return cues
+        }
+        shot(1.2, "17.1a")
+        // 17.3 Duress PIN, and See what happens: her phone (17.3b), then Mom's (17.3c).
+        at(2.2) { m.open(.duress, fromUser: false) }
+        shot(3.2, "17.3")
+        at(4.2) { m.open(.preview, fromUser: false) }
+        shot(6.2, "17.3b")
+        at(7.0) { NotificationCenter.default.post(name: .soraPreviewNext, object: nil) }
+        shot(8.6, "17.3c")
+        at(9.4) { m.close(fromUser: false) }
+        // 17.4 Safety reset, then 17.4b when it's only partly done.
+        at(10.2) { m.open(.reset, fromUser: false) }
+        shot(11.2, "17.4")
+        at(12.2) { m.open(.resetPartly, fromUser: false) }
+        shot(13.0, "17.4b")
+        at(14.2) { m.close(fromUser: false) }
+        at(15.0) { d.end() }
+        return cues
+    }
+
     static func circle(_ m: CircleModel) -> [Cue] {
         let d = m.director
         var cues: [Cue] = []
