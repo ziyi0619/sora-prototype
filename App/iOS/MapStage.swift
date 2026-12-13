@@ -512,6 +512,7 @@ struct MapStage: UIViewRepresentable {
 
         /// Called whenever the model changes.
         var lastWashMode: SoraMode?
+        var lastCommuteChrome: Bool?
 
         func sync() {
             guard let map else { return }
@@ -581,13 +582,27 @@ struct MapStage: UIViewRepresentable {
             setPlaces(visible: wantPlaces)
             let pinOffset = model.busPinOffset ?? (model.mapPreset == .pick ? CGPoint(x: 34.4, y: 19) : CGPoint(x: 39, y: 35))
             if let pin = map.view(for: busStop) { pin.centerOffset = pinOffset }
-            // The stop's name beside its pin (C1, C1b, C2).
-            let wantStopName = wantBus && model.stopLabel != nil
+            // The stop's name beside its pin; on the commute's own screens (C1, C2) the stop is the
+            // chip itself, its bus badge on the stop.
+            let walkTools: WalkModel.Tools = (model as? WalkModel).map { $0.commute ? $0.tools : WalkModel.Tools.none } ?? WalkModel.Tools.none
+            let commuteChrome = walkTools != WalkModel.Tools.none
+            if lastCommuteChrome != commuteChrome {
+                // Home's mint pill and the stop chip are different views: ask MapKit for them again.
+                lastCommuteChrome = commuteChrome
+                if map.annotations.contains(where: { $0 === home }) { map.removeAnnotation(home); map.addAnnotation(home) }
+                if map.annotations.contains(where: { $0 === stopName }) { map.removeAnnotation(stopName) }
+            }
+            let chipStop = walkTools == .commuteBus || walkTools == .commuteStop
+            let wantStopName = (wantBus && model.stopLabel != nil) || chipStop
             let hasStopName = map.annotations.contains { $0 === stopName }
             if wantStopName && !hasStopName { map.addAnnotation(stopName) }
             if !wantStopName && hasStopName { map.removeAnnotation(stopName) }
-            if let v = map.view(for: stopName), let o = model.stopLabel {
-                v.centerOffset = CGPoint(x: pinOffset.x + o.x, y: pinOffset.y + o.y)
+            if let v = map.view(for: stopName) {
+                if chipStop {
+                    v.centerOffset = CGPoint(x: 105 / 2 - 17, y: 0)
+                } else if let o = model.stopLabel {
+                    v.centerOffset = CGPoint(x: pinOffset.x + o.x, y: pinOffset.y + o.y)
+                }
             }
             // At her door her own face marks home, so the house pin steps aside.
             let atDoor = model.lastStretch && model.progress >= 0.999
