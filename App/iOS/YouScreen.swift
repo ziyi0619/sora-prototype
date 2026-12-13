@@ -2,9 +2,8 @@ import SwiftUI
 
 // MARK: - 17 You (Settings)
 
-/// You: her name and when SORA shares her location, then only what she controls: her circle, her
-/// modes, check-ins, help and safety. No walk history, no stats. It opens from her face on Home,
-/// with a back button and no tab bar.
+/// You: her name, privacy, modes, her watch, accessibility and help. No walk history, no stats.
+/// The safety sheets stay here for the "you" demo and for Home's face; Protect opens them too.
 @MainActor
 @Observable
 final class YouModel {
@@ -50,7 +49,7 @@ final class YouModel {
     }
 }
 
-/// Day and Midnight (17.2): the same screen on the deep ground, with glass cards.
+/// Day and Midnight (17.2): the same screen on the deep ground, with see-through cards.
 private struct YouPalette {
     var midnight: Bool
     var text: Color { midnight ? .white : Ink.navy }
@@ -60,23 +59,50 @@ private struct YouPalette {
     var rule: Color { midnight ? Color.white.opacity(0.10) : Color(0x1B2A5E, 0.08) }
     var discAlpha: Double { midnight ? 0.22 : 0.30 }
     var switchOn: Color { midnight ? Color(0x6F86D6) : Ink.periwinkle }
+    var version: Color { midnight ? Color.white.opacity(0.72) : Ink.body }
+    var tag: Color { midnight ? Color.white.opacity(0.12) : Color(0x1B2A5E, 0.06) }
+
+    /// The tinted discs: periwinkle, rose, mint, violet and slate, each with its glyph's ink.
+    enum Tint { case blue, rose, mint, violet, slate }
+    func disc(_ t: Tint) -> Color {
+        switch t {
+        case .blue: return Color(0x8FA2FF, discAlpha)
+        case .rose: return Color(0xF29BBB, discAlpha)
+        case .mint: return Color(0x6FD3BC, discAlpha)
+        case .violet: return Color(0xBBA3F5, discAlpha)
+        case .slate: return Color(0x9AA3C7, discAlpha)
+        }
+    }
+    func glyph(_ t: Tint) -> Color {
+        switch t {
+        case .blue: return midnight ? Color(0xC9D2FF) : Color(0x4558BF)
+        case .rose: return midnight ? Color(0xF29BBB) : Color(0xB4477F)
+        case .mint: return midnight ? Color(0x6FD3BC) : Color(0x146B52)
+        case .violet: return midnight ? Color(0xBBA3F5) : Color(0x6A4BB8)
+        case .slate: return midnight ? Color(0x9AA3C7) : Ink.body
+        }
+    }
 }
 
 private extension TextStyle {
-    static let youTitle = TextStyle(manrope: true, size: 17, lineHeight: 22, tracking: 0, relativeTo: .headline)
-    static let youName = TextStyle(manrope: true, size: 24, lineHeight: 30, tracking: 0, relativeTo: .title)
+    static let youName = TextStyle(manrope: true, size: 22, lineHeight: 28, tracking: 0, relativeTo: .title2)
     static let youLink = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
-    static let youRow = TextStyle(manrope: false, weight: .medium, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let youSection = TextStyle(manrope: true, size: 20, lineHeight: 24, tracking: 0, relativeTo: .title3)
+    static let youRow = TextStyle(manrope: false, weight: .medium, size: 17, lineHeight: 24, tracking: 0, relativeTo: .body)
+    static let youValue = TextStyle(manrope: false, size: 17, lineHeight: 24, tracking: 0, relativeTo: .body)
     static let youDetail = TextStyle(manrope: false, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
-    static let youNote = TextStyle(manrope: false, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
-    static let youSegment = TextStyle(manrope: false, weight: .medium, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
-    static let youSegmentOn = TextStyle(manrope: false, weight: .semibold, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
-    static let youSignOut = TextStyle(manrope: false, weight: .semibold, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let youTag = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
+    static let youVersion = TextStyle(manrope: false, size: 13, lineHeight: 16, tracking: 0, relativeTo: .footnote)
+    static let youDiscLetter = TextStyle(manrope: true, size: 15, lineHeight: 20, tracking: 0, relativeTo: .subheadline)
 }
 
+/// You (17.1, 17.1a, 17.2): the fourth tab. Her name, privacy, modes, her watch, accessibility and
+/// help, one line each. The safety tools moved to Protect. As a tab root it has a large title and
+/// no back button; opened from Home's face outside the tabs (`asTab: false`), it keeps Back.
 struct YouScreen: View {
     @Bindable var model: YouModel
     var midnight = false
+    var asTab = true
     @Bindable private var safety = SafetySettings.shared
 
     private var p: YouPalette { YouPalette(midnight: midnight) }
@@ -87,11 +113,25 @@ struct YouScreen: View {
             ScrollView {
                 content
                     .padding(.horizontal, 24)
-                    .padding(.top, 108)
-                    .padding(.bottom, 22)
+                    .padding(.top, asTab ? 100 : 108)
+                    .padding(.bottom, asTab ? 128 : 34)
             }
+            .scrollIndicators(.hidden)
             .ignoresSafeArea()
             .accessibilityHidden(model.sheet != .none)
+            if asTab {
+                // The page fades out above the floating tab bar.
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    let edge = midnight ? Color(0x0D1220) : Color(0xDFE7FF)
+                    LinearGradient(stops: [.init(color: edge.opacity(0), location: 0), .init(color: edge.opacity(0.9), location: 0.12),
+                                           .init(color: edge, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 100)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             topBar
             sheets
             if model.quickExit {
@@ -100,342 +140,188 @@ struct YouScreen: View {
         }
     }
 
-    // The list scrolls under a near-solid top bar that keeps Back and You in place.
+    // The status bar sits on a fixed band; the page scrolls under it. Outside the tabs, Back sits on it.
     private var topBar: some View {
-        ZStack {
-            Text("You").textStyle(.youTitle, p.text).accessibilityAddTraits(.isHeader)
-            HStack {
-                Button { model.takeOver(); model.onBack?() } label: {
-                    Icon(name: .chevron, size: 24, color: p.text, lineWidth: 1.75).rotationEffect(.degrees(180))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(Pressable())
-                .accessibilityLabel("Back")
-                Spacer()
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(midnight ? Color(0x0F1430, 0.96) : Color(0xE6DEFC, 0.96))
+                .frame(height: asTab ? 54 : 104)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+            if !asTab {
+                GlassBackButton(midnight: midnight) { model.takeOver(); model.onBack?() }
+                    .padding(.leading, 16)
+                    .padding(.top, 56)
             }
-            .padding(.leading, 12)
         }
-        .frame(height: 44)
-        .padding(.top, 56)
-        .padding(.bottom, 4)
-        .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(colors: [midnight ? Color(0x0F1430, 0.96) : Color(0xE6DEFC, 0.96),
-                                    midnight ? Color(0x0F1430, 0.0) : Color(0xE6DEFC, 0.0)],
-                           startPoint: .init(x: 0.5, y: 0.78), endPoint: .bottom)
-        )
         .ignoresSafeArea()
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            top
-            section("Your circle") {
-                Button { model.takeOver(); model.onCircle?() } label: {
-                    HStack(spacing: 10) {
-                        ZStack(alignment: .leading) {
-                            ForEach(Array(["mom", "lia", "ana-close"].enumerated()), id: \.offset) { i, who in
-                                Face(name: who, size: 25, ring: 1.5).offset(x: CGFloat(i) * 20)
-                            }
-                        }
-                        .frame(width: 68, height: 28, alignment: .leading)
-                        Text("Mom, Lia, Ana and 2 more").textStyle(.youRow, p.text)
-                        Spacer(minLength: 0)
-                        chevron
-                    }
-                    .padding(.leading, 16).padding(.trailing, 12)
-                    .frame(minHeight: 64)
-                    .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 24) {
+            Text("You").textStyle(.tabTitle, p.text).accessibilityAddTraits(.isHeader)
+            profile
+            section("Privacy") {
+                Button { model.open(.explainer) } label: {
+                    row(.shield, .blue, filled: true, "How sharing works") { chevron }
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Opens Your circle.")
+                rule
+                toggleRow(.house, .blue, filled: true, "Home privacy", "When on, viewers see only the area around your door", $safety.homePrivacy)
+                rule
+                toggleRow(.lock, .blue, filled: false, "Lock Screen status", nil, $safety.showWhoWalks)
             }
-            section("Modes") { modes }
-            section("Check-ins") { checkIns }
-            section("Hold for help") { holdForHelp }
-            card {
+            section("Modes") {
+                modeRow(.moon, .blue, "Nightwalk", faces: ["mom", "lia"])
+                rule
+                modeRow(.glass, .rose, "Night out", faces: ["lia"], tag: "Vibrates")
+                rule
+                modeRow(.train, .mint, "Commute", faces: ["mom"])
+                rule
+                modeRow(.suitcase, .violet, "Traveling", faces: ["lia"])
+                rule
                 Button(action: notBuilt) {
-                    row(icon: .phone, tint: Color(0x5972C3, midnight ? 0.18 : 0.12), ink: p.link, title: "Call me away",
-                        lines: ["Pretend call from Lia in 5 seconds · Lia isn't called."], chevron: true)
+                    row(.plus, .slate, filled: false, "New mode", titleInk: p.link) { EmptyView() }
                 }
                 .buttonStyle(.plain)
             }
-            section("Safety") { safetyCard }
             section("Apple Watch") {
-                HStack(spacing: 12) {
-                    Text("Mei's Apple Watch").textStyle(.youRow, p.text)
-                    Spacer(minLength: 0)
-                    Text("Connected").textStyle(.body, p.secondary)
+                row(.check, .mint, filled: false, "Mei's Apple Watch") {
+                    Text("Connected").textStyle(.youValue, p.secondary)
                 }
-                .padding(.leading, 16).padding(.trailing, 14)
-                .frame(minHeight: 56)
                 .accessibilityElement(children: .combine)
                 rule
-                toggle("Double Tap answers a check-in", "Designed for Series 9 and later", $safety.doubleTap)
-            }
-            section("Lock Screen and Dynamic Island") {
-                toggle("Show who walks with you", nil, $safety.showWhoWalks)
+                toggleRow(.hand, .blue, filled: false, "Double Tap for I'm OK", nil, $safety.doubleTap)
             }
             section("Accessibility") {
-                Text("Text size, contrast and motion follow your iPhone settings.").textStyle(.body, p.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                letterRow("Aa", "Text size and motion")
             }
             section("Help") {
-                plainRow("Help center")
+                letterRow("?", "Help center")
                 rule
-                plainRow("Report what happened")
-                rule
-                plainRow("Privacy")
-                rule
-                plainRow("Terms")
-            }
-            VStack(spacing: 12) {
-                card {
-                    Button(action: notBuilt) {
-                        Text("Sign out").textStyle(.youSignOut, p.text).frame(maxWidth: .infinity, minHeight: 56)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                                    }
-                Text("Version 2.4.1 (Build 492)").textStyle(.youDetail, p.secondary).frame(maxWidth: .infinity)
-            }
-        }
-    }
-
-    private var top: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 0) {
-                Face(name: "mei", size: 79, ring: 4.3)
-                    .shadow(color: .black.opacity(0.22), radius: 5, y: 3.5)
-                Text("Mei").textStyle(.youName, p.text).padding(.top, 12)
                 Button(action: notBuilt) {
-                    Text("Edit profile").textStyle(.youLink, p.link).padding(.horizontal, 16).frame(minHeight: 44)
-                }
-                .buttonStyle(Pressable())
-                            }
-            .frame(maxWidth: .infinity)
-            card {
-                HStack(spacing: 12) {
-                    disc(.eyeoff, Color(0x5972C3, midnight ? 0.20 : 0.14), p.link, size: 22)
-                    Text("SORA shares your location only during a walk you start.").textStyle(.youRow, p.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(16)
-                rule
-                Button { model.open(.explainer) } label: {
-                    HStack(spacing: 4) {
-                        Text("How sharing works").textStyle(.youLink, p.link)
-                        Icon(name: .chevron, size: 16, color: p.link, lineWidth: 1.17)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, 16)
-                    .frame(minHeight: 48)
-                    .contentShape(Rectangle())
+                    row(.shield, .slate, filled: true, "Privacy policy") { chevron }
                 }
                 .buttonStyle(.plain)
+                rule
+                letterRow("T", "Terms")
+            }
+            VStack(spacing: 16) {
+                QuietButton(title: "Sign out", height: 54, theme: midnight ? .night : .day) { notBuilt() }
+                Text("Version 2.4.1 (Build 492)").textStyle(.youVersion, p.version).frame(maxWidth: .infinity)
             }
         }
     }
 
-    private var modes: some View {
+    private var profile: some View {
         VStack(spacing: 0) {
+            Face(name: "mei", size: 80, ring: 4)
+                .shadow(color: .black.opacity(0.22), radius: 5.2, y: 3.5)
+            Text("Mei").textStyle(.youName, p.text).padding(.top, 12)
             Button(action: notBuilt) {
-                row(icon: .moon, tint: Color(0x8FA2FF, p.discAlpha), ink: Color(0x4558BF), filled: true, title: "Nightwalk",
-                    lines: ["Mom & Lia walk with you"], chevron: true)
-            }.buttonStyle(.plain)
-            ruleInset68
-            Button(action: notBuilt) {
-                row(icon: .glass, tint: Color(0xF29BBB, p.discAlpha), ink: Color(0xB4477F), filled: true, title: "Night out",
-                    lines: ["Lia walks with you · Call me away", "Vibrates instead of playing a sound"], chevron: true)
-            }.buttonStyle(.plain)
-            ruleInset68
-            Button(action: notBuilt) {
-                row(icon: .train, tint: Color(0x6FD3BC, p.discAlpha), ink: Color(0x146B52), filled: true, title: "Commute",
-                    lines: ["Mom walks with you"], chevron: true)
-            }.buttonStyle(.plain)
-            ruleInset68
-            Button(action: notBuilt) {
-                row(icon: .suitcase, tint: Color(0xBBA3F5, p.discAlpha), ink: Color(0x6A4BB8), filled: true, title: "Traveling",
-                    lines: ["Lia walks with you"], chevron: true)
-            }.buttonStyle(.plain)
-            ruleInset68
-            Button(action: notBuilt) {
-                HStack(spacing: 12) {
-                    disc(.plus, Color(0x5972C3, midnight ? 0.18 : 0.12), p.link, size: 20)
-                    Text("New mode").textStyle(.youRow, p.link)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 16).padding(.trailing, 14)
-                .frame(minHeight: 56)
-                .contentShape(Rectangle())
+                Text("Edit profile").textStyle(.youLink, p.link).padding(.horizontal, 16).frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Pressable())
         }
-    }
-
-    private var checkIns: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Check in every").textStyle(.youRow, p.text)
-            HStack(spacing: 0) {
-                ForEach([5, 10, 20], id: \.self) { m in
-                    let on = safety.checkInMinutes == m
-                    Button { model.takeOver(); withAnimation(.easeOut(duration: 0.2)) { safety.checkInMinutes = m } } label: {
-                        Text("\(m) min").textStyle(on ? .youSegmentOn : .youSegment, on ? p.text : p.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                            .background {
-                                if on {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(midnight ? Color.white.opacity(0.20) : Color.white)
-                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .strokeBorder(midnight ? Color(0xC9D2FF) : Color(0x4558BF), lineWidth: 1.5))
-                                }
-                            }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
-                }
-            }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(midnight ? Color.white.opacity(0.08) : Color(0x112E63, 0.06)))
-            Text("If you miss one, SORA alerts the people walking with you. At one minute your phone plays a sound, or vibrates in Night out. After 2 minutes, they can call emergency services for you, and you can too.")
-                .textStyle(.youNote, p.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(16)
-    }
-
-    private var holdForHelp: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                disc(.hand, midnight ? Color(0xFF8FA3, 0.20) : Color(0xFBE9EC), midnight ? Color(0xFFB3C0) : Ink.coralInk, size: 22)
-                Text("Hold for 2 seconds to alert the people walking with you.").textStyle(.youRow, p.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            rule
-            Button(action: notBuilt) {
-                row(title: "Practice Hold for help", lines: ["A practice run. No one is notified."], chevron: true)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var safetyCard: some View {
-        VStack(spacing: 0) {
-            toggle("Home privacy", "When on, people following your walk see an area within 200 m, not your door", $safety.homePrivacy)
-            rule
-            Button { model.open(.duress) } label: {
-                row(title: "Duress PIN",
-                    lines: ["A second PIN. Your alert looks canceled, but SORA keeps sending it to the people walking with you."],
-                    value: safety.duressPIN ? "On" : "Off", chevron: true)
-            }
-            .buttonStyle(.plain)
-            rule
-            Button { model.quickExitNow() } label: {
-                row(title: "Quick exit", lines: ["Hides SORA behind a plain screen at once. Your circle keeps its access."], chevron: true)
-            }
-            .buttonStyle(.plain)
-            rule
-            Button { model.open(.reset) } label: {
-                row(title: "Safety reset", lines: ["Remove everyone, sign out other devices"], chevron: true)
-            }
-            .buttonStyle(.plain)
-        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: Pieces
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).textStyle(.section, p.text).accessibilityAddTraits(.isHeader)
-            card { content() }
+            Text(title).textStyle(.youSection, p.text).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { content() }
+                .frame(maxWidth: .infinity)
+                .tabCard(midnight)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }
 
-    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(spacing: 0) { content() }
-            .frame(maxWidth: .infinity)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-                if midnight {
-                    shape.fill(Color.white.opacity(0.08))
-                        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)],
-                                                                   startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                } else {
-                    shape.fill(Color.white.opacity(0.9)).floatShadow()
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private var rule: some View { Rectangle().fill(p.rule).frame(height: 1).padding(.leading, 16).accessibilityHidden(true) }
-    private var ruleInset68: some View { Rectangle().fill(p.rule).frame(height: 1).padding(.leading, 68).accessibilityHidden(true) }
+    private var rule: some View { Rectangle().fill(p.rule).frame(height: 1).padding(.leading, 60).accessibilityHidden(true) }
     private var chevron: some View { Icon(name: .chevron, size: 16, color: p.chevron, lineWidth: 1.17).accessibilityHidden(true) }
 
-    private func disc(_ icon: IconName, _ fill: Color, _ ink: Color, filled: Bool = false, size: CGFloat) -> some View {
-        Circle().fill(fill).frame(width: 40, height: 40)
-            .overlay(Icon(name: icon, size: size, color: ink, filled: filled, lineWidth: 1.5))
+    private func disc<G: View>(_ tint: YouPalette.Tint, @ViewBuilder _ glyph: () -> G) -> some View {
+        Circle().fill(p.disc(tint)).frame(width: 32, height: 32)
+            .overlay(glyph())
             .accessibilityHidden(true)
     }
 
-    private func row(icon: IconName? = nil, tint: Color = .clear, ink: Color = .clear, filled: Bool = false,
-                     title: String, lines: [String], value: String? = nil, chevron showsChevron: Bool) -> some View {
+    /// One 56 pt row: a 32 pt tinted disc, the title, and what sits at the end.
+    private func row<Trailing: View>(_ icon: IconName, _ tint: YouPalette.Tint, filled: Bool, _ title: String,
+                                     titleInk: Color? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 12) {
-            if let icon { disc(icon, tint, ink, filled: filled, size: 20) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.youRow, p.text)
-                ForEach(lines, id: \.self) { line in
-                    Text(line).textStyle(.youDetail, p.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
-            if let value { Text(value).textStyle(.body, p.secondary) }
-            if showsChevron { chevron }
+            disc(tint) { Icon(name: icon, size: 18, color: p.glyph(tint), filled: filled, lineWidth: 1.4) }
+            Text(title).textStyle(.youRow, titleInk ?? p.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
         }
-        .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 11)
-        .frame(minHeight: 64)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 
-    private func plainRow(_ title: String) -> some View {
+    /// Help's rows and Accessibility: a letter in the slate disc ("Aa", "?", "T").
+    private func letterRow(_ letter: String, _ title: String) -> some View {
         Button(action: notBuilt) {
             HStack(spacing: 12) {
-                Text(title).textStyle(.youRow, p.text)
-                Spacer(minLength: 0)
+                disc(.slate) { Text(letter).textStyle(.youDiscLetter, p.glyph(.slate)) }
+                Text(title).textStyle(.youRow, p.text).frame(maxWidth: .infinity, alignment: .leading)
                 chevron
             }
-            .padding(.leading, 16).padding(.trailing, 14)
+            .padding(.horizontal, 16).padding(.vertical, 12)
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private func modeRow(_ icon: IconName, _ tint: YouPalette.Tint, _ title: String, faces: [String], tag: String? = nil) -> some View {
+        Button(action: notBuilt) {
+            row(icon, tint, filled: true, title) {
+                HStack(spacing: 12) {
+                    ZStack(alignment: .leading) {
+                        ForEach(Array(faces.enumerated()), id: \.offset) { i, who in
+                            Face(name: who, size: 21.5, ring: 1.25).offset(x: CGFloat(i) * 16)
+                        }
+                    }
+                    .frame(width: CGFloat(24 + 16 * (faces.count - 1)), height: 24, alignment: .leading)
+                    if let tag {
+                        Text(tag).textStyle(.youTag, p.secondary)
+                            .padding(.horizontal, 8).frame(height: 24)
+                            .background(Capsule().fill(p.tag))
+                    }
+                    chevron
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func toggleRow(_ icon: IconName, _ tint: YouPalette.Tint, filled: Bool, _ title: String, _ detail: String?,
+                           _ isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            disc(tint) { Icon(name: icon, size: 18, color: p.glyph(tint), filled: filled, lineWidth: 1.4) }
+            Toggle(isOn: isOn) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).textStyle(.youRow, p.text)
+                    if let detail {
+                        Text(detail).textStyle(.youDetail, p.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .tint(p.switchOn)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(minHeight: 56)
     }
 
     /// A row whose screen isn't on the boards yet says so for a moment.
     private func notBuilt() {
         model.takeOver()
         PrototypeNote.show()
-    }
-
-    private func toggle(_ title: String, _ detail: String?, _ isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.youRow, p.text)
-                if let detail {
-                    Text(detail).textStyle(.youDetail, p.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .tint(p.switchOn)
-        .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 11)
-        .frame(minHeight: 56)
     }
 
     // MARK: Sheets

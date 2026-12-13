@@ -8,8 +8,20 @@ import SwiftUI
 @Observable
 final class CircleModel {
     enum Sheet: Equatable { case none, card(String), confirm(String), explainer }
+    /// Screens pushed inside the Circle tab: See all opens Your people (11.1).
+    enum Route: Hashable { case people }
 
     var sheet: Sheet = .none
+    var path: [Route] = []
+    /// The Circle tab's scroll, for the demo.
+    var scroll = ScrollPosition(edge: .top)
+    /// Day three (11.6b): Nia has had alerts for two days, and a calm card asks once.
+    var dayThree = false
+    /// She chose Share on walks for Nia on day three.
+    var niaShares = false
+    /// In the Circle tab, sheets rise in a full-screen cover over the tab bar.
+    var coverShown = false
+    var sheetUp = false
     /// People she removed; their rows fold away.
     var removed: Set<String> = []
     /// Who walks with her by default. Applies to future walks, not one in progress.
@@ -99,6 +111,27 @@ final class CircleModel {
         }
     }
 
+    /// See all: Your people, pushed in 350 ms. Back returns to the Circle tab.
+    func seeAll(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        path.append(.people)
+    }
+
+    func back(fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        if !path.isEmpty { path.removeLast() }
+    }
+
+    /// Day three: the card stays until she picks, then folds away in 300 ms. Keep alerts only changes
+    /// nothing.
+    func chooseNia(share: Bool, fromUser: Bool = true) {
+        if fromUser { takeOver() }
+        withAnimation(.easeInOut(duration: 0.3)) {
+            dayThree = false
+            niaShares = share
+        }
+    }
+
     func showExplainer(_ on: Bool, fromUser: Bool = true) {
         if fromUser { takeOver() }
         withAnimation(on ? .easeOut(duration: 0.35) : .easeIn(duration: 0.3)) { sheet = on ? .explainer : .none }
@@ -112,41 +145,66 @@ extension TextStyle {
     static let circleCount = TextStyle(manrope: true, size: 22, lineHeight: 28, tracking: 0, relativeTo: .title2)
     static let circleSmall = TextStyle(manrope: false, size: 13, lineHeight: 18, tracking: 0, relativeTo: .footnote)
     static let circleSees = TextStyle(manrope: true, size: 17, lineHeight: 22, tracking: 0, relativeTo: .headline)
+    /// Your people's title: Manrope ExtraBold 34/38.
+    static let circlePeople = TextStyle(manrope: true, extraBold: true, size: 34, lineHeight: 38, tracking: 0, relativeTo: .largeTitle)
+    static let circleName = TextStyle(manrope: true, semibold: true, size: 17, lineHeight: 22, tracking: 0, relativeTo: .headline)
 }
 
+/// 11.1 Your people: everyone who walks with her by default and everyone else, each with what
+/// they're doing now. Pushed from the Circle tab's See all (`inTab`), with Back; on its own it is the
+/// "circle" demo's screen, where Back calls `onBack`.
 struct CircleScreen: View {
     @Bindable var model: CircleModel
+    var midnight = false
+    var inTab = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var sheetUp: Bool { model.sheet != .none }
+    private var p: TabPalette { TabPalette(midnight: midnight) }
 
     var body: some View {
         ZStack(alignment: .top) {
-            HomeGround()
+            TabGround(midnight: midnight)
             ScrollView {
                 list
                     .padding(.horizontal, 24)
-                    .padding(.top, 56)
-                    .padding(.bottom, 24)
+                    .padding(.top, 104)
+                    .padding(.bottom, inTab ? 126 : 24)
             }
-            .scrollDisabled(!typeSize.isAccessibilitySize)
+            .scrollDisabled(!inTab && !typeSize.isAccessibilitySize)
+            .scrollIndicators(.hidden)
             .ignoresSafeArea()
             .accessibilityHidden(sheetUp)
 
+            // Back and Add in person float on a band under the status bar.
+            ZStack(alignment: .topLeading) {
+                p.topBar.frame(height: 54).frame(maxWidth: .infinity).accessibilityHidden(true)
+                GlassBackButton(midnight: midnight) {
+                    if inTab { model.back() } else { model.takeOver(); model.onBack?() }
+                }
+                .padding(.leading, 16).padding(.top, 56)
+                HStack {
+                    Spacer()
+                    addInPerson.padding(.trailing, 10).padding(.top, 60)
+                }
+            }
+            .ignoresSafeArea()
+
             if let note = model.toast {
                 ToastView(toast: .init(text: note))
-                    .position(x: 201, y: 805)
+                    .position(x: 201, y: inTab ? 750 : 805)
                     .ignoresSafeArea()
                     .transition(.opacity)
                     .accessibilityAddTraits(.updatesFrequently)
             }
 
-            if sheetUp {
+            // In the tab, the Circle tab raises the sheets over the tab bar instead.
+            if sheetUp && !inTab {
                 Color(0x1B2A5E, 0.30).ignoresSafeArea()
                     .transition(.opacity)
                     .onTapGesture { model.close() }
                     .accessibilityHidden(true)
-                VStack { Spacer(); sheetContent }
+                VStack { Spacer(); CircleSheetContent(model: model) }
                     .ignoresSafeArea()
                     .transition(.move(edge: .bottom))
             }
@@ -157,86 +215,106 @@ struct CircleScreen: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Button { model.onBack?() } label: {
-                    Icon(name: .chevron, size: 24, color: Ink.navy, lineWidth: 1.75).rotationEffect(.degrees(180))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(Pressable())
-                .padding(.leading, -12)
-                .accessibilityLabel("Back")
-                Spacer()
-                addInPerson
-            }
-            Text("Your circle").textStyle(.display, Ink.navy).padding(.top, 4)
+            Text("Your people").textStyle(.circlePeople, p.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("Walk with you by default").textStyle(.section, Ink.navy).padding(.top, 16)
+            Text("Walk with you by default").textStyle(.section, p.text).padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            group(model.walkWith).padding(.top, 6)
+            CirclePeopleCard(model: model, people: model.walkWith, midnight: midnight).padding(.top, 10)
             if !model.others.isEmpty {
-                Text("Others").textStyle(.section, Ink.navy).padding(.top, 18)
+                Text("Others").textStyle(.section, p.text).padding(.top, 14)
                     .accessibilityAddTraits(.isHeader)
-                group(model.others).padding(.top, 6)
+                CirclePeopleCard(model: model, people: model.others, midnight: midnight).padding(.top, 10)
             }
-            Text("Circles are made face to face.\nAnyone can leave anytime.").textStyle(.circleSmall, Ink.body)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 16)
             Button { model.showExplainer(true) } label: {
                 HStack(spacing: 2) {
-                    Text("How sharing works").textStyle(.circleChip, link)
-                    Icon(name: .chevron, size: 16, color: link, lineWidth: 1.17)
+                    Text("How sharing works").textStyle(.circleChip, p.link)
+                    Icon(name: .chevron, size: 16, color: p.link, lineWidth: 1.17)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(Pressable())
-            .padding(.top, 4)
+            .padding(.top, 8)
         }
         .animation(.easeInOut(duration: 0.3), value: model.removed)
         .animation(Motion.sheet, value: model.defaults)
     }
 
     private var addInPerson: some View {
-        Button { PrototypeNote.show() } label: {
-            HStack(spacing: 6) {
-                Icon(name: .plus, size: 16, color: link, lineWidth: 1.17)
-                Text("Add in person").textStyle(.circleChip, link)
-            }
-            .padding(.horizontal, 18)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(Color.white.opacity(0.9)))
-            .overlay(Capsule().strokeBorder(Color(0x1B2A5E, 0.08), lineWidth: 1))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(Pressable())
-        .accessibilityHint("Adds someone when you're together, face to face.")
+        QuietButton(title: "Add in person", height: 44, theme: p.theme,
+                    hint: "Adds someone when you're together, face to face.") { model.takeOver(); PrototypeNote.show() }
+            .frame(width: 150)
     }
+}
 
-    private func group(_ people: [String]) -> some View {
+/// The sheet that is up: a person's card (11.2, 11.6), Remove? (11.3) or How sharing works (11.5).
+struct CircleSheetContent: View {
+    var model: CircleModel
+
+    var body: some View {
+        switch model.sheet {
+        case .card(let who) where who == "nia": NiaCard(model: model).transition(.move(edge: .bottom))
+        case .card(let who): PersonCard(model: model, who: who).transition(.move(edge: .bottom))
+        case .confirm(let who): RemoveConfirm(model: model, who: who).transition(.move(edge: .bottom))
+        case .explainer: HowSharingWorksSheet { model.showExplainer(false) }.transition(.move(edge: .bottom))
+        case .none: EmptyView()
+        }
+    }
+}
+
+/// A card of people rows with hairlines 76 pt in.
+struct CirclePeopleCard: View {
+    var model: CircleModel
+    var people: [String]
+    var midnight: Bool
+
+    var body: some View {
+        let p = TabPalette(midnight: midnight)
         VStack(spacing: 0) {
             ForEach(Array(people.enumerated()), id: \.element) { i, who in
                 if i > 0 {
-                    Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 77)
+                    Rectangle().fill(p.rule).frame(height: 1).padding(.leading, 76).accessibilityHidden(true)
                 }
-                CircleRow(model: model, who: who)
+                CircleRow(model: model, who: who, midnight: midnight)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.9)))
+        .tabCard(midnight)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .floatShadow()
+    }
+}
+
+/// What each person is doing now, in its own color, with the time on a second line.
+struct PersonStatus: View {
+    var model: CircleModel
+    var who: String
+    var midnight = false
+    var centered = false
+
+    var body: some View {
+        let s = status
+        VStack(alignment: centered ? .center : .leading, spacing: 2) {
+            HStack(spacing: who == "nia" ? 4 : 6) {
+                Icon(name: s.icon, size: 14, color: s.ink, filled: s.filled, lineWidth: who == "nia" ? 1.02 : 1.3)
+                Text(s.text).textStyle(.statusLine, s.ink)
+            }
+            if let second = s.second {
+                Text(second).textStyle(.circleSmall, midnight ? Color.white.opacity(0.82) : Ink.body)
+                    .padding(.leading, centered ? 0 : s.indent)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: Sheets
-
-    @ViewBuilder private var sheetContent: some View {
-        switch model.sheet {
-        case .card(let who) where who == "nia": NiaCard(model: model)
-        case .card(let who): PersonCard(model: model, who: who)
-        case .confirm(let who): RemoveConfirm(model: model, who: who)
-        case .explainer: HowSharingWorksSheet { model.showExplainer(false) }
-        case .none: EmptyView()
+    private var status: (icon: IconName, filled: Bool, ink: Color, text: String, second: String?, indent: CGFloat) {
+        switch who {
+        case "ana": return (.locate, true, midnight ? Color(0xC9D2FF) : Color(0x4558BF), "Walking home", "6 min from home", 0)
+        case "lia": return (.check, false, midnight ? Color(0x6FD3BC) : Color(0x1C8A73), "Home safe", "9:58 PM", 20)
+        case "mom": return (.moon, true, midnight ? Color.white.opacity(0.82) : Ink.body, "Standing by", nil, 0)
+        case "dad": return (.clock, false, midnight ? Color(0xF2C46B) : Color(0x8A5A00), "Taking a break", "Until 8 AM", 20)
+        default:
+            let violet = midnight ? Color(0xBBA3F5) : Color(0x7656C4)
+            if model.dayThree { return (.eyeoff, false, violet, "Alerts only", nil, 0) }
+            return (.eyeoff, false, violet, "Soft view", "2 days", 18)
         }
     }
 }
@@ -245,15 +323,17 @@ struct CircleScreen: View {
 private struct CircleRow: View {
     var model: CircleModel
     var who: String
+    var midnight: Bool
 
     var body: some View {
-        HStack(spacing: 14) {
+        let p = TabPalette(midnight: midnight)
+        HStack(spacing: 16) {
             Button { model.open(who) } label: {
-                HStack(spacing: 14) {
-                    Face(name: model.photo(who), size: 44, ring: 2.5)
+                HStack(spacing: 16) {
+                    Face(name: model.photo(who), size: 43, ring: 2.5)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.name(who)).textStyle(.personName, Ink.navy)
-                        status
+                        Text(model.name(who)).textStyle(.circleName, p.text)
+                        PersonStatus(model: model, who: who, midnight: midnight)
                     }
                     Spacer(minLength: 0)
                 }
@@ -262,64 +342,51 @@ private struct CircleRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens \(model.name(who))'s card.")
-            trailing
+            trailing(p)
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: who == "ana" || who == "nia" ? 80 : 72)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: who == "ana" ? 80 : (who == "mom" || (who == "nia" && model.dayThree) ? 72 : 86))
     }
 
-    @ViewBuilder private var status: some View {
+    @ViewBuilder private func trailing(_ p: TabPalette) -> some View {
         switch who {
         case "ana":
-            StatusLine(kind: .walking, text: "Walking home")
-            Text("6 min from home").textStyle(.circleSmall, Ink.metaLine).padding(.leading, 20)
-        case "lia": StatusLine(kind: .homeSafe, text: "Home safe · 9:58 PM")
-        case "mom": StatusLine(kind: .standingBy, text: "Standing by")
-        case "dad": StatusLine(kind: .takingBreak, text: "Taking a break · until 8 AM")
-        default:
-            HStack(spacing: 4) {
-                Icon(name: .eyeoff, size: 14, color: Ink.metaLine, lineWidth: 1.02)
-                Text("Soft view · 2 days").textStyle(.statusLine, Ink.metaLine)
+            PrimaryButton(title: "Open walk", height: 44, hint: "Opens Ana's walk home.") {
+                model.takeOver(); model.onOpenWalk?()
             }
-            .accessibilityElement(children: .combine)
-            Text("Alerts only").textStyle(.circleSmall, Ink.metaLine).padding(.leading, 18)
-        }
-    }
-
-    @ViewBuilder private var trailing: some View {
-        switch who {
-        case "ana":
-            Button { model.takeOver(); model.onOpenWalk?() } label: {
-                Text("Open walk").textStyle(.circleChip, .white)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(LinearGradient(colors: [Color(0x5165C8), Color(0x4152B8)], startPoint: .top, endPoint: .bottom)))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(Pressable())
-            .accessibilityHint("Opens Ana's walk home.")
+            .frame(width: 124)
         case "lia", "mom":
-            let emoji = who == "lia" ? "💜" : "👋"
-            let done = model.sent == who
-            Button { model.send(who) } label: {
-                ZStack {
-                    if done {
-                        Icon(name: .check, size: 16, color: Ink.navy, lineWidth: 1.6).transition(.opacity)
-                    } else {
-                        Text(emoji).font(.system(size: 17)).transition(.opacity)
-                    }
-                }
-                .frame(width: 55, height: 36)
-                .background(Capsule().fill(Color.white))
-                .overlay(Capsule().strokeBorder(Color(0x1B2A5E, 0.10), lineWidth: 1))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(Pressable())
-            .accessibilityLabel(done ? "Sent" : (who == "lia" ? "Send love to Lia" : "Wave to Mom"))
+            SendButton(emoji: who == "lia" ? "💜" : "👋", sent: model.sent == who, midnight: midnight) { model.send(who) }
+                .accessibilityLabel(model.sent == who ? "Sent" : (who == "lia" ? "Send love to Lia" : "Wave to Mom"))
         default:
-            Icon(name: .chevron, size: 16, color: Ink.meta, lineWidth: 1.17)
+            Icon(name: .chevron, size: 16, color: p.chevron, lineWidth: 1.17)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// 💜 and 👋: the kit's Secondary glass button, 64 by 44. It shows a check for 2 s once sent.
+struct SendButton: View {
+    var emoji: String
+    var sent: Bool
+    var midnight: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if sent {
+                    Icon(name: .check, size: 16, color: midnight ? .white : Ink.navy, lineWidth: 1.6).transition(.opacity)
+                } else {
+                    Text(emoji).font(.system(size: 17)).transition(.opacity)
+                }
+            }
+            .frame(width: 64, height: 44)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(midnight ? Color(0x2A3354, 0.9) : Color(0xEEF0FB, 0.92)).interactive(), in: Capsule())
     }
 }
 
@@ -349,7 +416,7 @@ private struct PersonCard: View {
                         .frame(minHeight: 58)
                         Rectangle().fill(Color(0x1B2A5E, 0.08)).frame(height: 1).padding(.leading, 16)
                         Button { model.askRemove(who) } label: {
-                            Text("Remove from circle").textStyle(.bodyMedium, Ink.coralInk)
+                            Text("Remove from circle").textStyle(.button, Color(0xB3263F))
                                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                                 .padding(.leading, 16)
                                 .contentShape(Rectangle())
@@ -366,13 +433,8 @@ private struct PersonCard: View {
         }
     }
 
-    @ViewBuilder private var statusLine: some View {
-        switch who {
-        case "ana": StatusLine(kind: .walking, text: "Walking home · 6 min from home")
-        case "lia": StatusLine(kind: .homeSafe, text: "Home safe · 9:58 PM")
-        case "mom": StatusLine(kind: .standingBy, text: "Standing by")
-        default: StatusLine(kind: .takingBreak, text: "Taking a break · until 8 AM")
-        }
+    private var statusLine: some View {
+        PersonStatus(model: model, who: who, centered: true)
     }
 }
 
@@ -393,7 +455,7 @@ private struct NiaCard: View {
                             .accessibilityAddTraits(.isHeader)
                         HStack(spacing: 12) {
                             Icon(name: .eyeoff, size: 18, color: Ink.navy, lineWidth: 1.3)
-                            Text("Alerts only · no location").textStyle(.bodyMedium, Ink.navy)
+                            Text("Alerts only").textStyle(.bodyMedium.sized(17, 22), Ink.navy)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 16)
@@ -401,12 +463,12 @@ private struct NiaCard: View {
                         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(0x112E63, 0.05)))
                         .accessibilityElement(children: .combine)
                         .padding(.top, 8)
-                        Text("New people start with alerts only. After 2 days, you can choose to share your location with Nia on a future walk. Nothing changes on its own.")
+                        Text("Alerts only for 2 days. Then you choose.")
                             .textStyle(.circleSmall, Ink.body)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 8)
                         Button { model.askRemove("nia") } label: {
-                            Text("Remove from circle").textStyle(.bodyMedium, Ink.coralInk)
+                            Text("Remove from circle").textStyle(.button, Color(0xB3263F))
                                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                                 .padding(.leading, 16)
                                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(0x112E63, 0.05)))
@@ -415,7 +477,6 @@ private struct NiaCard: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Asks first.")
                         .padding(.top, 16)
-                        Text("SORA won't notify Nia.").textStyle(.circleSmall, Ink.body).padding(.top, 8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 24)
