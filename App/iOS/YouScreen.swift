@@ -205,10 +205,8 @@ struct YouScreen: View {
                 rule
                 letterRow("T", "Terms")
             }
-            VStack(spacing: 16) {
-                QuietButton(title: "Sign out", height: 54, theme: midnight ? .night : .day) { notBuilt() }
-                Text("Version 2.4.1 (Build 492)").textStyle(.youVersion, p.version).frame(maxWidth: .infinity)
-            }
+            // The page ends at Sign out.
+            QuietButton(title: "Sign out", height: 54, theme: midnight ? .night : .day) { notBuilt() }
         }
     }
 

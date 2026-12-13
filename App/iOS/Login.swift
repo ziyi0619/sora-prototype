@@ -46,21 +46,24 @@ struct LoginScreen: View {
                     .padding(.top, 18)
                     .padding(.horizontal, 24)
                 Spacer(minLength: 24)
-                // Floating kit buttons: Sign in on light glass with a dark label, then the dark glass.
+                // Floating glass, in her original's hierarchy: Sign in in white glass with an indigo
+                // label, then "I don't have an account" in clear glass with a white label.
                 VStack(spacing: 12) {
                     Button(action: onSignIn) {
                         Text("Sign in")
-                            .textStyle(.button, Ink.navy)
+                            .textStyle(.button, Color(0x264486))
                             .frame(maxWidth: .infinity, minHeight: 54)
-                            .glass(Capsule(), fill: Color(0xEEF0FB, 0.92), interactive: true)
+                            .glass(Capsule(), fill: Color.white.opacity(0.94), interactive: true)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(KitPress())
                     Button { PrototypeNote.show() } label: {
                         Text("I don't have an account")
-                            .textStyle(.button, Color(0xF2F4FF))
+                            .textStyle(.button, .white)
                             .frame(maxWidth: .infinity, minHeight: 54)
-                            .glass(Capsule(), fill: Color(0x2A3354, 0.90), interactive: true)
+                            .glass(Capsule(), fill: Color.white.opacity(0.18), interactive: true)
+                            .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0.12)],
+                                                                           startPoint: .top, endPoint: .bottom), lineWidth: 1))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(KitPress())

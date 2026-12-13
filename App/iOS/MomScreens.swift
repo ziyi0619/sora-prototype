@@ -281,6 +281,11 @@ struct MomScreen: View {
                 PrimaryButton(title: callLabel(model.watchedName), fill: Ink.coral, hint: "Calls \(model.watchedName) now.") {
                     simulateCall(model.watchedName)
                 }
+            } else if actions == .stale {
+                // Her location isn't updating (M4.1c, C4): Call Mei is the primary, on the right.
+                PrimaryButton(title: callLabel(model.watchedName), hint: "Calls \(model.watchedName) now.") {
+                    simulateCall(model.watchedName)
+                }
             } else {
                 QuietButton(title: callLabel(model.watchedName), height: 54) { simulateCall(model.watchedName) }
                     .frame(width: 132)
@@ -289,9 +294,17 @@ struct MomScreen: View {
             PrimaryButton(title: callLabel("911"), fill: Ink.coral,
                           hint: "Asks first, then calls your local emergency number.") { confirm911 = true }
         case .love:
-            PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
-                          hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
-                .animation(.easeOut(duration: 0.2), value: model.loveSent)
+            if actions == .stale {
+                // Send love steps back to secondary, on the left.
+                QuietButton(title: model.loveSent ? "Sent" : "Send love", height: 54, hint: model.loveSent ? "" : "Sends a heart.") {
+                    model.sendLove()
+                }
+                .frame(width: 132)
+            } else {
+                PrimaryButton(title: model.loveSent ? "Sent" : "Send love", icon: model.loveSent ? IconName.check : nil,
+                              hint: model.loveSent ? "" : "Sends a heart.") { model.sendLove() }
+                    .animation(.easeOut(duration: 0.2), value: model.loveSent)
+            }
         }
     }
 
