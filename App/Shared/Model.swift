@@ -516,8 +516,13 @@ final class WalkModel {
         people.map { $0 == "mom" ? "Mom" : ($0 == "lia" ? "Lia" : $0.capitalized) }.joined(separator: " & ")
     }
 
-    /// Home safe's line: "10:42 PM · 13 min with Mom & Lia".
-    var arrivalLine: String { "\(homeSafeTime) · \(walkMinutes) with \(circleNames)" }
+    /// One person's name from their face: "mom" is Mom, "ana-close" is Ana.
+    static func displayName(_ face: String) -> String {
+        face == "mom" ? "Mom" : (face == "lia" ? "Lia" : face.replacingOccurrences(of: "-close", with: "").capitalized)
+    }
+
+    /// Home safe's line: "10:42 PM, 13 min with Mom & Lia".
+    var arrivalLine: String { "\(homeSafeTime), \(walkMinutes) with \(circleNames)" }
 
     var isMissed: Bool { missed != .none }
     var isHelp: Bool { help != .none }

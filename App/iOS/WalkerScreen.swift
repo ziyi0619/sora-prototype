@@ -162,7 +162,6 @@ struct WalkerScreen: View {
                 HomeSafeGlass(model: model, settled: settled)
                     .transition(.opacity)
                     .accessibilityHidden(model.report != .none)
-                LoveRising(shown: model.heartFromMom)
                 if let note = model.homeToast {
                     ToastView(toast: .init(text: note))
                         .position(x: 201, y: 636)

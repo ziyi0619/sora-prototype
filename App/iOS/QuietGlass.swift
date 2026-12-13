@@ -28,24 +28,38 @@ enum GlassMode: Equatable {
     /// The glow at the top left (620 x 560).
     var bloom: Color {
         switch self {
-        case .nightwalk: return Color(0x7D8CFF, 0.40)
-        case .midnight: return Color(0x4F5FD8, 0.26)
-        case .dating: return Color(0xE58BC0, 0.42)
-        case .commute: return Color(0x5FD3A8, 0.30)
-        case .traveling: return Color(0xB79CFF, 0.42)
+        case .nightwalk: return Color(0x6F7FE0, 0.32)
+        case .midnight: return Color(0x4E5DB8, 0.19)
+        case .dating: return Color(0xE05C9A, 0.35)
+        case .commute: return Color(0x3FBF95, 0.35)
+        case .traveling: return Color(0x8E74E8, 0.35)
         }
     }
 
     /// The softer glow low on the right (460 x 400).
     var secondBloom: Color {
         switch self {
-        case .nightwalk: return Color(0xD987C2, 0.18)
+        case .nightwalk: return Color(0x6F7FE0, 0.26)
         case .midnight: return Color(0x7A55B8, 0.10)
-        case .dating: return Color(0x8E7BFF, 0.18)
-        case .commute: return Color(0x7D8CFF, 0.16)
-        case .traveling: return Color(0xE3A6E8, 0.16)
+        case .dating: return Color(0xE05C9A, 0.28)
+        case .commute: return Color(0x3FBF95, 0.28)
+        case .traveling: return Color(0x8E74E8, 0.28)
         }
     }
+
+    /// Light at home on Home safe, in the mode's hue (1.3, N5, C5, T3, 1.4M).
+    var homeLight: Color {
+        switch self {
+        case .nightwalk: return Color(0xA9B8FF, 0.36)
+        case .midnight: return Color(0x8FA2FF, 0.22)
+        case .dating: return Color(0xFF8CBF, 0.42)
+        case .commute: return Color(0x7FE0C0, 0.42)
+        case .traveling: return Color(0xC4B5FF, 0.42)
+        }
+    }
+
+    /// Send love back: solid on Nightwalk and Midnight, glass at 70 % in the other modes.
+    var primaryIsGlass: Bool { self == .dating || self == .commute || self == .traveling }
 
     var name: String {
         switch self {
@@ -103,9 +117,9 @@ enum GlassMode: Equatable {
         switch self {
         case .nightwalk: return Color(0xD3DAFF)
         case .midnight: return Color(0xAFBDFF)
-        case .dating: return Color(0xFFD6E5)
-        case .commute: return Color(0xCFF5E6)
-        case .traveling: return Color(0xE4DAFF)
+        case .dating: return Color(0xFFD6E6)
+        case .commute: return Color(0xCFF3E5)
+        case .traveling: return Color(0xE4DBFF)
         }
     }
 
@@ -205,9 +219,8 @@ struct HomeLight: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Rectangle()
-                .fill(EllipticalGradient(stops: [.init(color: mode.homeWarm.opacity(0.38), location: 0),
-                                                 .init(color: mode.homeSoft.opacity(0.14), location: 0.45),
-                                                 .init(color: mode.homeSoft.opacity(0), location: 1)],
+                .fill(EllipticalGradient(stops: [.init(color: mode.homeLight, location: 0),
+                                                 .init(color: mode.homeLight.opacity(0), location: 1)],
                                          center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
                 .frame(width: 760, height: 640)
                 .offset(x: -179, y: 280)
@@ -300,12 +313,57 @@ struct GlassPrimaryButton: View {
             }
             .padding(.horizontal, 30).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 60)
-            .background(Capsule().fill(mode.primaryFill))
-            .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.6), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-            .figmaShadow(mode.litGlow.opacity(0.40), y: 10, blur: 28)
+            .modifier(GlassPrimaryFill(mode: mode))
         }
         .buttonStyle(Pressable())
         .accessibilityHint(hint)
+    }
+}
+
+/// Send love back's capsule: the mode's light fill, as Liquid Glass at 70 % in Night out, Commute
+/// and Traveling.
+private struct GlassPrimaryFill: ViewModifier {
+    var mode: GlassMode
+
+    func body(content: Content) -> some View {
+        if mode.primaryIsGlass {
+            content.glass(Capsule(), fill: mode.primaryFill.opacity(0.70), interactive: true)
+        } else {
+            content
+                .background(Capsule().fill(mode.primaryFill))
+                .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.6), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+                .figmaShadow(mode.litGlow.opacity(0.40), y: 10, blur: 28)
+        }
+    }
+}
+
+/// Love from her circle on Home safe: 64 pt faces, each name with a heart beside it (1.3, 1.4).
+struct LoveFromRow: View {
+    var faces: [String]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 40) {
+            ForEach(faces, id: \.self) { face in
+                VStack(spacing: 8) {
+                    Face(name: face, size: 70, ring: 3, shadow: false)
+                    HStack(spacing: 8) {
+                        Text(WalkModel.displayName(face)).textStyle(.glassName, .white)
+                        Circle().fill(Color.white).frame(width: 24, height: 24)
+                            .overlay(
+                                ZStack {
+                                    Icon(name: .heart, size: 14, color: Color(0x1B2A5E), filled: true, lineWidth: 1.2)
+                                    Icon(name: .heart, size: 14, color: Color(0xE2508A), lineWidth: 1.2)
+                                }
+                            )
+                            .accessibilityHidden(true)
+                    }
+                    .frame(height: 24)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(WalkModel.displayName(face)) sent you a heart")
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -400,6 +458,13 @@ struct HomeSafeGlass: View {
                 ScrollView { content.padding(.bottom, 24) }
             } else {
                 content
+                    .overlay(alignment: .topLeading) {
+                        if settled {
+                            LoveFromRow(faces: model.circle)
+                                .padding(.top, 452)
+                                .transition(.opacity)
+                        }
+                    }
             }
         }
         .frame(width: 402, height: 874, alignment: .topLeading)
