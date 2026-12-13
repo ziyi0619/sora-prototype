@@ -559,13 +559,13 @@ struct ReportSheet: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color(0x1B2A5E, 0.30).ignoresSafeArea()
+            Color(0x1B2A5E, 0.50).ignoresSafeArea()
                 .onTapGesture { model.closeReport() }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Capsule().fill(Color(0x1B2A5E, 0.20)).frame(width: 36, height: 5)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
                     .accessibilityHidden(true)
                 ZStack(alignment: .topLeading) {
                     switch model.report {
@@ -575,14 +575,16 @@ struct ReportSheet: View {
                     case .none: EmptyView()
                     }
                 }
-                .padding(.top, 22)
                 .animation(Motion.content, value: model.report)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 34)
+            // 14.2 to 14.4: the kit's sheet, 16 pt in, glass at 82 %; its buttons are in-sheet.
+            .environment(\.kitSurface, .inSheet)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .frame(width: 370)
+            .glass(RoundedRectangle(cornerRadius: 32, style: .continuous), fill: Color.white.opacity(0.82))
+            .padding(.bottom, 16)
             .frame(width: 402)
-            .background(Corners(tl: 32, tr: 32, br: 55, bl: 55).fill(Color.white.opacity(0.97)))
-            .figmaShadow(Color(0x1B2A5E, 0.10), y: -8, blur: 32)
             .accessibilityAddTraits(.isModal)
             if streetLight {
                 StreetLightScreen(onBack: { withAnimation(.easeOut(duration: 0.3)) { streetLight = false } },
@@ -604,9 +606,8 @@ struct ReportSheet: View {
             Text("Report what happened").textStyle(.title, Ink.navy)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("Optional. Nothing is sent unless you choose.").textStyle(.body, Ink.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
+                .padding(.top, 20)
+            DangerCallLine().frame(minHeight: 44).padding(.top, 4)
             group {
                 row("Someone followed me", nil) { model.chooseReason("Someone followed me") }
                 hairline
@@ -614,7 +615,7 @@ struct ReportSheet: View {
                 hairline
                 row("Something felt unsafe", nil) { model.chooseReason("Something felt unsafe") }
             }
-            .padding(.top, 18)
+            .padding(.top, 4)
             // One about her street: a street light that was out (14.5).
             group {
                 Button {
@@ -637,7 +638,7 @@ struct ReportSheet: View {
                 .accessibilityHint("Opens a map to mark where the light was out.")
             }
             .padding(.top, 12)
-            footer
+            notNow.padding(.top, 16)
         }
     }
 
@@ -646,20 +647,20 @@ struct ReportSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { model.reportBack() } label: {
                 HStack(spacing: 2) {
-                    Icon(name: .chevron, size: 18, color: Color(0x4558BF), lineWidth: 1.31)
+                    Icon(name: .chevron, size: 18, color: Color(0x3646A6), lineWidth: 1.31)
                         .rotationEffect(.degrees(180))
-                    Text("Report what happened").textStyle(.bodyMedium, Color(0x4558BF))
+                    Text("Report what happened").textStyle(.reportBack, Color(0x3646A6))
                 }
-                .padding(.vertical, 4)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(Pressable())
             .accessibilityLabel("Back to Report what happened")
             Text(reason).textStyle(.title, Ink.navy)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
+                .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
-            DangerCallLine().padding(.top, 14)
+            DangerCallLine().frame(minHeight: 44).padding(.top, 4)
             group {
                 row("Your NYPD precinct", "Police, not urgent") { model.chooseService("Your NYPD precinct", site: "nyc.gov/nypd") }
                 hairline
@@ -669,18 +670,13 @@ struct ReportSheet: View {
                     row("Stop AAPI Hate", "Anti-Asian hate, victim or witness") { model.chooseService("Stop AAPI Hate", site: "stopaapihate.org") }
                 }
             }
-            .padding(.top, 14)
-            notNow.padding(.top, 18)
+            .padding(.top, 4)
+            notNow.padding(.top, 16)
         }
     }
 
     private var notNow: some View {
-        Button { model.closeReport() } label: {
-            Text("Not now").textStyle(.button, Color(0x1B2A5E, 0.8))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable())
+        QuietButton(title: "Not now", height: 54) { model.closeReport() }
     }
 
     // 14.3a2
@@ -689,10 +685,7 @@ struct ReportSheet: View {
             Text("Add the time and place from tonight's walk?").textStyle(.title, Ink.navy)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("SORA copies the time and the street corner where you asked for help, and nothing else.")
-                .textStyle(.body, Ink.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+                .padding(.top, 20)
             HStack(spacing: 8) {
                 Icon(name: .clock, size: 18, color: Ink.navy, lineWidth: 1.5)
                 Text("\(model.helpAt) PM\nAmsterdam Ave at W 80th St").textStyle(.bodyMedium, Ink.navy)
@@ -700,20 +693,15 @@ struct ReportSheet: View {
             }
             .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
             .accessibilityElement(children: .combine)
             .padding(.top, 16)
-            Button { model.copyReportDetails(service: service) } label: {
-                Text("Copy time and place").textStyle(.button, Color(0x1B2A5E, 0.8))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(Pressable())
-            .padding(.top, 20)
+            QuietButton(title: "Copy time and place", height: 54) { model.copyReportDetails(service: service) }
+                .padding(.top, 16)
             PrimaryButton(title: "Continue without details", height: 54, hint: "Opens \(service) with nothing copied.") {
                 model.continueReport(service: service)
             }
-            .padding(.top, 8)
+            .padding(.top, 12)
         }
     }
 
@@ -733,7 +721,7 @@ struct ReportSheet: View {
 
     private func group<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
         VStack(spacing: 0) { rows() }
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(0x112E63, 0.05)))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
     }
 
     private var hairline: some View {
@@ -748,14 +736,14 @@ struct ReportSheet: View {
                     Text(title).textStyle(.reportChoice, Ink.navy)
                         .fixedSize(horizontal: false, vertical: true)
                     if let note {
-                        Text(note).textStyle(.meta, Ink.meta)
+                        Text(note).textStyle(.reportDescriptor, Color(0x6B7290))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Icon(name: .chevron, size: 16, color: Ink.meta, lineWidth: 1.17)
             }
-            .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 14)
+            .padding(16)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressable())
@@ -765,7 +753,9 @@ struct ReportSheet: View {
 }
 
 extension TextStyle {
-    static let reportChoice = TextStyle(manrope: false, weight: .semibold, size: 16, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let reportChoice = TextStyle(manrope: false, weight: .semibold, size: 17, lineHeight: 22, tracking: 0, relativeTo: .body)
+    static let reportDescriptor = TextStyle(manrope: false, weight: .medium, size: 13, lineHeight: 18, tracking: 0.1, relativeTo: .footnote)
+    static let reportBack = TextStyle(manrope: false, weight: .medium, size: 17, lineHeight: 20, tracking: 0, relativeTo: .body)
 }
 
 // MARK: - Flow 16: Dating & Nights Out
