@@ -33,6 +33,8 @@ struct Root: View {
     @State private var stage = StageModel()
     @State private var circle = CircleModel()
     @State private var you = YouModel()
+    @State private var login = LoginModel()
+    @State private var protect = ProtectModel()
     @State private var started = false
     private let demo = Launch.demo
 
@@ -44,13 +46,19 @@ struct Root: View {
                     .simultaneousGesture(TapGesture().onEnded { mom.takeOver() })
             case .stage:
                 StageScreen(model: stage)
+            case .login:
+                // Sign in goes to Home.
+                LoginRoot(model: login) {
+                    prepareWalk()
+                    router.screen = .home
+                }
             case .home, .walker, .protect, .circle, .you:
                 // The tabs. Home is the walk's own map, so the walk starts in place, and the tab bar
                 // slides away while she walks.
                 MainTabs(router: router, walk: walk, midnight: Launch.midnight) {
-                    ProtectPlaceholder()
+                    ProtectTab(model: protect, midnight: Launch.midnight)
                 } circle: {
-                    CircleScreen(model: circle)
+                    CircleTab(model: circle, midnight: Launch.midnight)
                 } you: {
                     YouScreen(model: you, midnight: youMidnight)
                 }
@@ -74,6 +82,7 @@ struct Root: View {
     /// White status text over Home's sky band, the deep glass of her door and Home safe, and the fake call.
     private var deepGlass: Bool {
         switch router.screen {
+        case .login: return true
         case .you: return youMidnight
         case .circle, .protect: return Launch.midnight
         case .home, .walker:
@@ -145,16 +154,17 @@ struct Root: View {
         guard !started else { return }
         started = true
         walk.onDone = { backHome() }
-        // Home's ways out: her face opens You, the offer opens Your circle, Ana's strip her walk.
+        // Home's ways out: her face opens You, See all opens Your people in the Circle tab, Ana's
+        // strip her walk. The offer opens 2.1 in place.
         walk.onYou = { openYou() }
         walk.onCircle = {
-            circle.onBack = { router.screen = .home }
+            circle.path = [.people]
             router.screen = .circle
         }
         walk.onAna = { openAna(fromUser: true) }
         you.onBack = { router.screen = .home }
         you.onCircle = {
-            circle.onBack = { router.screen = .you }
+            circle.path = [.people]
             router.screen = .circle
         }
         circle.onBack = { router.screen = .home }
@@ -183,8 +193,19 @@ struct Root: View {
             prepareWalk()
             walk.director.run(PhoneDemos.arc(walk, router: router))
         case "circle":
+            // 11.1 Your people, pushed in the Circle tab as from See all.
+            circle.path = [.people]
             router.screen = .circle
             circle.director.run(PhoneDemos.circle(circle))
+        case "circle-tab":
+            router.screen = .circle
+            circle.director.run(PhoneDemos.circleTab(circle))
+        case "login":
+            router.screen = .login
+            login.director.run(PhoneDemos.login(login))
+        case "protect":
+            router.screen = .protect
+            protect.director.run(PhoneDemos.protect(protect))
         case "commute":
             walk.director.run(PhoneDemos.commuteModes(walk, mom: mom, router: router))
         case "newmode":
@@ -197,8 +218,9 @@ struct Root: View {
         case "film":
             walk.director.run(PhoneDemos.film(walk, mom: mom, router: router, open: { openAna(fromUser: false) }))
         case "":
+            // A tester starts at the beginning: Login, then Home.
             prepareWalk()
-            router.screen = .home
+            router.screen = .login
         default:
             walk.director.run(PhoneDemos.mei(demo.replacingOccurrences(of: "-rm", with: ""), walk))
         }

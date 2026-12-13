@@ -134,13 +134,3 @@ extension WalkModel {
         }
     }
 }
-
-/// Protect, until its own screens arrive.
-struct ProtectPlaceholder: View {
-    var body: some View {
-        ZStack {
-            HomeGround()
-            Text("Protect").textStyle(.title, Ink.navy)
-        }
-    }
-}

@@ -257,7 +257,8 @@ sleep 25
 xcrun simctl io "$PHONE_UDID" screenshot out/warmup-phone.png > /dev/null 2>&1 || true
 xcrun simctl terminate "$PHONE_UDID" "$PHONE_BUNDLE" > /dev/null 2>&1 || true
 
-# Home C, quiet glass: before she walks, Ana walking, back on Home; Midnight; Dating & Nights Out
+# Login, then Home: before she walks, pulled up, Choose tonight, Ana walking, back on Home; Midnight; the modes
+demo "$PHONE_UDID" "$PHONE_BUNDLE" login login "10:28"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" home home "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" home-midnight home-midnight "10:29"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" home-nightout home-nightout "11:08"
@@ -286,6 +287,9 @@ demo "$PHONE_UDID" "$PHONE_BUNDLE" ana ana "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" commute commute "11:31"
 xcrun simctl status_bar "$PHONE_UDID" override --cellularBars 4 > /dev/null 2>&1 || true
 demo "$PHONE_UDID" "$PHONE_BUNDLE" circle circle "10:44"
+# The Protect and Circle tabs
+demo "$PHONE_UDID" "$PHONE_BUNDLE" protect protect "10:45"
+demo "$PHONE_UDID" "$PHONE_BUNDLE" circle-tab circle-tab "10:44"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" you you "10:45"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" you-midnight you-midnight "10:45"
 demo "$PHONE_UDID" "$PHONE_BUNDLE" circle-walk circle-walk "10:34"
