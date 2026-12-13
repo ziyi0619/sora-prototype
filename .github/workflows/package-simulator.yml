@@ -56,14 +56,16 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent SORA.app "$GITHUB_WORKSPACE/SORA-simulator.zip"
           ls -la "$GITHUB_WORKSPACE/SORA-simulator.zip"
 
+      # Served as is, so GitHub's download is SORA-simulator.zip itself, with SORA.app at its root,
+      # ready for Appetize. (Uploading the .app folder would zip it again without the folder
+      # entries the ditto zip keeps.)
       - name: Upload the app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: SORA-simulator-app
           path: SORA-simulator.zip
+          archive: false
           if-no-files-found: error
           retention-days: 30
-          compression-level: 0
 
       - name: Upload the build log
         if: failure()
