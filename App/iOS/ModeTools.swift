@@ -219,7 +219,7 @@ private struct CommuteTools: View {
                 .transition(.opacity)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(Text("Your usual way").font(TextStyle.toolSubBold.font).foregroundStyle(mintInk))\(Text(" · saved on this phone"))")
+                Text("\(Text("Your usual way").font(TextStyle.toolSubBold.font).foregroundStyle(mintInk))")
                     .textStyle(.toolSub, toolSubInk)
                 Text("Bus to W 74 St, then 13 min on foot").textStyle(.toolCardTitle, Ink.navy)
                     .fixedSize(horizontal: false, vertical: true)

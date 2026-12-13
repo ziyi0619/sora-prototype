@@ -120,6 +120,12 @@ struct TurnStatusCard: View {
     }
 
     // Who can see her: 24 pt faces (or the no-signal clock) and one line, 44 pt.
+    /// " until you're home", or ". Sharing stopped" for any other note.
+    static func joined(_ secondary: String) -> String {
+        if secondary.hasPrefix("Until ") { return " u" + secondary.dropFirst() }
+        return secondary.isEmpty ? "" : ". " + secondary
+    }
+
     private var statusRow: some View {
         HStack(spacing: 8) {
             ZStack(alignment: .leading) {
@@ -135,10 +141,6 @@ struct TurnStatusCard: View {
                 line.id(primary + secondary).transition(.opacity)
             }
             Spacer(minLength: 0)
-            if onTapStatus != nil {
-                Icon(name: .chevron, size: 16, color: night ? Ink.midMeta : Ink.meta, lineWidth: 1.17)
-                    .accessibilityHidden(true)
-            }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 44)
@@ -171,7 +173,9 @@ struct TurnStatusCard: View {
     }
 
     private var line: some View {
-        Text("\(Text(primary).font(TextStyle.rowPrimary.font).foregroundStyle(night ? Ink.midText : Ink.navy))\(Text(" · " + secondary))")
+        // "Mom & Lia can see you until you're home": the until-line runs on in lower case; any
+        // other note follows as its own sentence.
+        Text("\(Text(primary).font(TextStyle.rowPrimary.font).foregroundStyle(night ? Ink.midText : Ink.navy))\(Text(Self.joined(secondary)))")
             .textStyle(.pillSub, night ? Ink.midMeta : Ink.body)
             .fixedSize(horizontal: false, vertical: true)
     }

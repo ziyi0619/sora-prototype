@@ -76,7 +76,8 @@ struct CheckInRing: View {
             case .help:
                 Circle().fill(Ink.coral.opacity(0.1)).frame(width: drawn * 56 / 64, height: drawn * 56 / 64)
                 ring(track: Ink.coral.opacity(0.18), progress: Ink.coral, fraction: 1, glow: false)
-                Icon(name: .hand, size: 24 * k, color: Ink.coralInk, lineWidth: 1.8 * k)
+                // The alert has gone: the sent glyph (4.4).
+                Icon(name: .sent, size: 24 * k, color: Color(0xB22E44), lineWidth: 1.75 * k)
             }
         }
         .frame(width: drawn, height: drawn)
