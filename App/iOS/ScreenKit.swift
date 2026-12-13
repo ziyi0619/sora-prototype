@@ -91,21 +91,14 @@ struct GlyphDisc: View {
     }
 }
 
-/// The kit's round Back button: a 44 pt glass circle at the top left, 16 pt in and 56 pt down.
+/// The kit's round Back button: a 44 pt floating glass circle at the top left, 16 pt in and 56 pt
+/// down. It is the kit's own Icon button.
 struct GlassBackButton: View {
     var midnight: Bool
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Icon(name: .chevron, size: 24, color: midnight ? .white : Ink.navy, lineWidth: 2)
-                .rotationEffect(.degrees(180))
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(midnight ? Color(0x2A3354, 0.9) : Color.white.opacity(0.78)).interactive(), in: Circle())
-        .accessibilityLabel("Back")
+        KitIconButton(glyph: .back, theme: midnight ? .night : .day, label: "Back", action: action)
     }
 }
 

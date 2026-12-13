@@ -194,26 +194,6 @@ private struct CirclePage: View {
         .accessibilityHint("Opens Your people.")
     }
 
-    private var walkWithYou: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text("Walk with you by default").textStyle(.circleSection, p.text).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { model.seeAll() } label: {
-                    Text("See all").textStyle(.circleChip, p.link)
-                        .padding(.leading, 12)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(Pressable())
-                .accessibilityHint("Opens Your people.")
-            }
-            .frame(minHeight: 44)
-            // Ana's walk has its own card above, so she isn't listed twice.
-            CirclePeopleCard(model: model, people: model.walkWith.filter { $0 != "ana" }, midnight: midnight)
-        }
-    }
-
     private var places: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Places on your way").textStyle(.circleSection, p.text).accessibilityAddTraits(.isHeader)
