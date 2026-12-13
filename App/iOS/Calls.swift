@@ -262,3 +262,18 @@ extension PhoneDemos {
         return cues
     }
 }
+
+/// Call me away on its own (from Protect): Lia calls (N2), then the answered call (P7).
+struct CallMeAwayScreens: View {
+    var onEnd: () -> Void
+    @State private var answeredAt: Date?
+
+    var body: some View {
+        if let answeredAt {
+            InCallScreen(caller: "Lia", face: "lia", startedAt: answeredAt, onEnd: onEnd, onBack: onEnd)
+        } else {
+            IncomingCallScreen(caller: "Lia", face: "lia", onDecline: onEnd,
+                               onAccept: { withAnimation(.easeOut(duration: 0.25)) { answeredAt = Date() } })
+        }
+    }
+}

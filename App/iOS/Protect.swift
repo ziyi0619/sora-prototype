@@ -265,7 +265,7 @@ private struct ProtectCover: View {
         case .quickExit:
             QuickExitScreen(reopening: model.reopening) { model.reopen() }
         case .fakeCall:
-            FakeCallScreen { model.close() }
+            CallMeAwayScreens { model.close() }
         }
     }
 }

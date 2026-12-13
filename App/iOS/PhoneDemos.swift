@@ -237,36 +237,38 @@ enum PhoneDemos {
             time(2.4, "10:52")
             at(2.6) { m.showFakeCall(fromUser: false) }
             shot(3.6, "N2")
-            at(4.8) { m.endFakeCall(fromUser: false) }
-            time(6.0, "11:08")
-            at(6.0) { m.nightOutHeadingHome(land: true) }
-            shot(7.6, "N3")
-            time(8.6, "11:13")
-            at(8.8) {
+            at(4.0) { m.answerFakeCall(fromUser: false, secondsAgo: 11) }
+            shot(5.2, "P7")
+            at(6.2) { m.endFakeCall(fromUser: false) }
+            time(7.4, "11:08")
+            at(7.4) { m.nightOutHeadingHome(land: true) }
+            shot(9.0, "N3")
+            time(10.0, "11:13")
+            at(10.2) {
                 m.progress = Route.dating1114; m.eta = "6 min"; m.miles = "0.3 mi"
                 m.turnDistance = "200 ft"; m.turnStreet = "Left on W 84th St"
                 m.missCheckIn(at: "11:13")
             }
-            at(9.4) { withAnimation(.easeOut(duration: 0.25)) { m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59") } }
-            time(10.6, "11:14")
-            at(10.8) { m.playSound() }
-            shot(11.6, "N4")
-            at(12.8) { m.imOK(fromUser: false) }
-            at(14.2) { m.clearETANote() }
-            time(14.6, "11:19")
-            at(14.6) {
+            at(10.8) { withAnimation(.easeOut(duration: 0.25)) { m.missed = .alertSent; m.ring = .missed(fraction: 59 / 60, time: "0:59") } }
+            time(12.0, "11:14")
+            at(12.2) { m.playSound() }
+            shot(13.0, "N4")
+            at(14.2) { m.imOK(fromUser: false) }
+            at(15.6) { m.clearETANote() }
+            time(16.0, "11:19")
+            at(16.0) {
                 m.stretchFrom = Route.dating1119
                 m.arrival = .oneMinute; m.progress = Route.dating1119
                 m.eta = "1 min"; m.miles = "0.1 mi"; m.turnDistance = "200 ft"; m.turnStreet = "Home is on your right"; m.turnIsHome = true
                 m.setCountdown(192)
             }
-            time(16.3, "11:20")
-            at(16.0) { m.arriveAtDoor() }
-            at(16.2) { m.circleLetsGo() }
-            at(16.6) { m.foldIntoCard() }
-            at(16.9) { m.showHomeSafe() }
-            shot(18.4, "N5")
-            at(20.0) { d.end() }
+            time(17.7, "11:20")
+            at(17.4) { m.arriveAtDoor() }
+            at(17.6) { m.circleLetsGo() }
+            at(18.0) { m.foldIntoCard() }
+            at(18.3) { m.showHomeSafe() }
+            shot(19.8, "N5")
+            at(21.4) { d.end() }
 
         case "nightout-midnight":
             // D3: heading home with Lia, at Midnight.

@@ -260,11 +260,22 @@ struct WalkerScreen: View {
                     .zIndex(6)
             }
 
-            // 16.2: Lia "calls"; Decline or Accept takes her back to the walk.
+            // Call me away: Lia calls as iOS draws it (N2); answered, the call runs (P7). Decline or
+            // End takes her back to the walk; so does the SORA pill, with the call still going.
             if model.fakeCallShown {
-                FakeCallScreen { model.endFakeCall() }
-                    .transition(.opacity)
-                    .zIndex(7)
+                Group {
+                    if let started = model.callAnsweredAt {
+                        InCallScreen(caller: "Lia", face: "lia", startedAt: started,
+                                     onEnd: { model.endFakeCall() },
+                                     onBack: { model.takeOver(); withAnimation(.easeOut(duration: 0.3)) { model.fakeCallShown = false } })
+                    } else {
+                        IncomingCallScreen(caller: "Lia", face: "lia",
+                                           onDecline: { model.endFakeCall() },
+                                           onAccept: { model.answerFakeCall() })
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(7)
             }
 
             // 18.2 Who can see you, and the safety screens it opens (17.3, 17.4).

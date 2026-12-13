@@ -79,6 +79,8 @@ final class WalkModel {
     var dating = false
     /// 16.2: a simulated incoming call from Lia over the walk.
     var fakeCallShown = false
+    /// Call me away, answered (P7): when the call started.
+    var callAnsweredAt: Date?
     /// She asked for help on this walk, so Home safe offers Report what happened.
     var helpRaised = false
     /// Flow 14's sheet over Home safe.
@@ -598,10 +600,16 @@ final class WalkModel {
         withAnimation(.easeOut(duration: 0.3)) { fakeCallShown = true }
     }
 
-    /// Decline or Accept: back to the walk.
+    /// Accept (P7): the call runs, timed from now (the demo starts it a few seconds back).
+    func answerFakeCall(fromUser: Bool = true, secondsAgo: Double = 0) {
+        if fromUser { takeOver() }
+        withAnimation(.easeOut(duration: 0.25)) { callAnsweredAt = Date().addingTimeInterval(-secondsAgo) }
+    }
+
+    /// Decline or End: back to the walk.
     func endFakeCall(fromUser: Bool = true) {
         if fromUser { takeOver() }
-        withAnimation(.easeOut(duration: 0.3)) { fakeCallShown = false }
+        withAnimation(.easeOut(duration: 0.3)) { fakeCallShown = false; callAnsweredAt = nil }
     }
 
     func offerCall() {
