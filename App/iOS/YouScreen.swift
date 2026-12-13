@@ -233,8 +233,8 @@ struct YouScreen: View {
             Text(title).textStyle(.youSection, p.text).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content() }
                 .frame(maxWidth: .infinity)
-                .tabCard(midnight)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .tabCard(midnight)
         }
     }
 

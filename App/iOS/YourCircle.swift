@@ -278,8 +278,8 @@ struct CirclePeopleCard: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .tabCard(midnight)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .tabCard(midnight)
     }
 }
 

@@ -67,6 +67,7 @@ private struct CirclePage: View {
             }
             .scrollPosition($model.scroll)
             .scrollIndicators(.hidden)
+            .ignoresSafeArea()
             .accessibilityHidden(model.sheet != .none)
             // The page fades out above the floating tab bar.
             VStack(spacing: 0) {
@@ -217,8 +218,8 @@ private struct CirclePage: View {
                 }
                 .buttonStyle(.plain)
             }
-            .tabCard(midnight)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .tabCard(midnight)
         }
     }
 

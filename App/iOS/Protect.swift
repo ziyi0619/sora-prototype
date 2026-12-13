@@ -307,6 +307,7 @@ private struct ProtectPage: View {
             }
             .scrollPosition($model.scroll)
             .scrollIndicators(.hidden)
+            .ignoresSafeArea()
             // The page fades out above the floating tab bar.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -836,6 +837,7 @@ struct PushedPage<Content: View>: View {
                     .padding(.bottom, 120)
             }
             .scrollIndicators(.hidden)
+            .ignoresSafeArea()
             TabPalette(midnight: midnight).topBar.frame(height: 54).frame(maxWidth: .infinity)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
