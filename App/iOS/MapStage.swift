@@ -519,6 +519,7 @@ struct MapStage: UIViewRepresentable {
             tools == .commuteStop ? CGPoint(x: 80.5, y: 19) : CGPoint(x: 105 / 2 - 17, y: 0)
         }
         var lastCommuteChrome: Bool?
+        var lastHouseLeading: Bool?
 
         func sync() {
             guard let map else { return }
@@ -594,11 +595,16 @@ struct MapStage: UIViewRepresentable {
             // chip itself, its bus badge on the stop.
             let walkTools: WalkModel.Tools = (model as? WalkModel).map { $0.commute ? $0.tools : WalkModel.Tools.none } ?? WalkModel.Tools.none
             let commuteChrome = walkTools != WalkModel.Tools.none
-            if lastCommuteChrome != commuteChrome {
+            // Home's mint pill keeps its house away from her route: leading on the bus and at the stop,
+            // trailing off her way and on foot.
+            let houseLeading = walkTools == .commuteBus || walkTools == .commuteStop
+            if lastCommuteChrome != commuteChrome || (commuteChrome && lastHouseLeading != houseLeading) {
                 // Home's mint pill and the stop chip are different views: ask MapKit for them again.
+                if lastCommuteChrome != commuteChrome,
+                   map.annotations.contains(where: { $0 === stopName }) { map.removeAnnotation(stopName) }
                 lastCommuteChrome = commuteChrome
+                lastHouseLeading = houseLeading
                 if map.annotations.contains(where: { $0 === home }) { map.removeAnnotation(home); map.addAnnotation(home) }
-                if map.annotations.contains(where: { $0 === stopName }) { map.removeAnnotation(stopName) }
             }
             let chipStop = walkTools == .commuteBus || walkTools == .commuteStop
             let wantStopName = (wantBus && model.stopLabel != nil) || chipStop
